@@ -69,6 +69,9 @@ public sealed unsafe partial class TerminalRenderer : IDisposable
     // the configured font lacks (it covers most of Symbols for Legacy Computing, which no Windows
     // font does, and flow draws its tabs with them). The fields below hold its cell at our font size, for fitting them.
     private readonly CanvasFontFace?[] _bundledFaces = new CanvasFontFace?[4];
+    // The same font as a text style, for the Nerd Font icons the configured font and the [font] fallback lack, because
+    // no Windows font has them.
+    private readonly GlyphAtlas.TextStyle?[] _bundledStyles = new GlyphAtlas.TextStyle?[4];
     private readonly Dictionary<(uint, int), int> _bundledGlyphCache = new();
     private float _bundledAdvance, _bundledLineHeight, _bundledBaseline;
 
@@ -274,6 +277,13 @@ public sealed unsafe partial class TerminalRenderer : IDisposable
             // (Not when it is the font, because what that lacks, it lacks.)
             var bundledMatches = bundled ? null : BundledFonts.Set(italic)?.GetMatchingFonts(BundledFonts.Family, weight, FontStretch.Normal, style).Fonts;
             _bundledFaces[v] = bundledMatches is { Count: > 0 } ? bundledMatches[0] : null;
+            _bundledStyles[v] = null;
+            if (_bundledFaces[v] != null)
+            {
+                var bundledStyle = new GlyphAtlas.TextStyle(BundledFonts.FormatFamily(italic), _fontSize, weightValue, italic);
+                GlyphAtlas.PrepareFormat(device, bundledStyle);
+                _bundledStyles[v] = bundledStyle;
+            }
 
             _fallbacks[v].Clear();
             foreach (var family in _config.FontFallbacks)
@@ -1117,25 +1127,39 @@ public sealed unsafe partial class TerminalRenderer : IDisposable
     }
 
     /// <summary>
-    /// The style a character the font lacks is drawn in, which is the first [font] fallback family that has it, or else
-    /// the font's own (where Windows picks).
+    /// The style a character the font lacks is drawn in, which is the first [font] fallback family that has it, then the
+    /// bundled font for a Nerd Font icon, or else the font's own (where Windows picks).
     /// </summary>
     private GlyphAtlas.TextStyle FallbackStyle(int codepoint, int variant)
     {
         var fallbacks = _fallbacks[variant];
-        if (fallbacks.Count == 0)
+        var icon = IsPrivateUse(codepoint) && _bundledStyles[variant] != null;
+        if (fallbacks.Count == 0 && !icon)
         {
             return _textStyles[variant];
         }
 
+        // An index past the [font] fallback families means the bundled font.
         if (!_fallbackFor.TryGetValue((codepoint, variant), out var index))
         {
             index = fallbacks.FindIndex(f => f.Face.HasCharacter((uint)codepoint));
+            if (index < 0 && icon && _bundledFaces[variant]!.HasCharacter((uint)codepoint))
+            {
+                index = fallbacks.Count;
+            }
+
             _fallbackFor[(codepoint, variant)] = index;
         }
 
-        return index >= 0 ? fallbacks[index].Style : _textStyles[variant];
+        return index < 0 ? _textStyles[variant] : index < fallbacks.Count ? fallbacks[index].Style : _bundledStyles[variant]!.Value;
     }
+
+    /// <summary>
+    /// Whether a codepoint is in a Private Use Area, where Nerd Fonts put their icons (Powerline, Font Awesome, Devicons,
+    /// Codicons, Material Design, and the rest).
+    /// </summary>
+    private static bool IsPrivateUse(int codepoint) =>
+        codepoint is >= 0xE000 and <= 0xF8FF or >= 0xF0000 and <= 0xFFFFD;
 
     /// <summary>
     /// Whether a fallback character shows in color, which it does for emoji presentation (VS16, a ZWJ sequence, a keycap)

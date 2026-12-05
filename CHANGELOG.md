@@ -21,6 +21,7 @@ made from.
 - Zinc takes in a program's output two to almost four times faster, which shows when a program prints a lot, like a build or `cat` on a big file. Zinc now uses libghostty-vt 1.0.1, Ghostty's terminal core, which parses faster and no longer slows down once the scrollback is full.
 
 ### Fixed
+- With a font that has no Nerd Font icons, like Fira Code or Consolas, the icons in a Powerline prompt or a file listing now show, drawn from the included Cascadia Mono NF. Before, they showed as empty boxes unless you added a Nerd Font in `Settings > Appearance > Font > Fallback fonts`.
 - Zinc no longer crashes when the scrollback drops its oldest lines while the cursor is on them, or when narrowing a pane cuts a wide character in two, like a CJK character or an emoji.
 - A Kitty graphics image with a negative z-index now shows under the text and over colored cell backgrounds, as the protocol says. Only a z-index below -1,073,741,824 puts an image under the backgrounds.
 - Selecting wide characters highlights exactly what gets copied, and a wide character that wrapped onto the next line is copied too.

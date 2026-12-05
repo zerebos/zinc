@@ -125,6 +125,7 @@ Each pane draws into a `CanvasSwapChain` through `SwapChainSurface`, which prese
 - When glyphs are drawn in one sprite batch, the padding's sub-pixel offset is rounded to 1/64 of a pixel before it becomes part of the atlas key. Without that, floating-point noise makes a new atlas for every window size.
 - A character the font lacks is drawn from a color font only when it's an emoji, meaning a pictograph in a wide cell, or a cluster with VS16 (U+FE0F), a zero-width joiner, or a keycap. Otherwise a text-style symbol like ✔ (U+2714) would turn into an emoji, and CJK would come out in an emoji font.
 - Nerd Font icons from an "NF" font overflow their cell on purpose, as they do in Windows Terminal, and the atlas keeps the overhang. The "NFM" variants don't overflow.
+- A character in a Private Use Area, where Nerd Fonts put their icons, comes from the bundled Cascadia Mono NF when neither the font nor a `[font] fallback` family has it, because no font that ships with Windows has the icons. Everything else the font lacks goes to Windows' font fallback, except the cell-filling shapes, which also come from the bundled font, stretched to the cell (`DrawBundled`).
 
 ### Kitty images
 
