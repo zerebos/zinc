@@ -52,7 +52,7 @@ public static partial class SettingsCatalog
                 Binding = Adjustment((c, a) => c with { AdjustBoxThickness = a }),
             },
         new("appearance", "Colors", "colors.theme", "Color scheme",
-            "About 650 schemes are included. Add your own to the themes folder next to config.toml.", SettingKind.Scheme, null)
+            "About 1,200 schemes are included. Add your own to the themes folder next to config.toml.", SettingKind.Scheme, null)
             { DefaultText = $"{ThemeLibrary.ZincScheme}, or {ThemeLibrary.ZincLightScheme} in light mode" },
         new("appearance", "Colors", "colors.palette-generate", "Match 256 colors to the scheme",
             "Programs that use the extended 256 colors (vim and htop themes) get shades made from the scheme's 16 colors instead of the standard ones.",

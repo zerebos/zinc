@@ -42,7 +42,7 @@ public static class OpenSourceNotices
             "MIT", "https://heroicons.com", @"Licenses\Heroicons.txt", []),
         new("Highway", "66486a1", "SIMD routines, in libghostty-vt",
             "BSD-3-Clause or Apache-2.0", "https://github.com/google/highway", @"Licenses\Highway.txt", []),
-        new("iTerm2-Color-Schemes", "99d9701", "The bundled color schemes",
+        new("iTerm2-Color-Schemes", "9ad0646", "The bundled color schemes",
             "MIT", "https://github.com/mbadolato/iTerm2-Color-Schemes", @"Themes\LICENSE.txt", []),
         new("SharpGen.Runtime", "2.4.2-beta", "Calls Direct3D from .NET (Vortice's runtime)",
             "MIT", "https://github.com/SharpGenTools/SharpGenTools", @"Licenses\SharpGen.txt",

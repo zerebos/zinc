@@ -13,7 +13,7 @@ namespace Zinc;
 // The color schemes page is a sub-page of Appearance (or of a profile's page), opened from the Color scheme card. It
 // shows the scheme in force (or the light/dark pair) with Edit, and then the library, which works like the shaders
 // page's. The library is Store-style, with pills for dark, light or yours, a search, New scheme… and a card per scheme,
-// in a grid that only builds the cards in view because there are about 650 schemes. A click on a scheme shows it in the
+// in a grid that only builds the cards in view because there are about 1,200 schemes. A click on a scheme shows it in the
 // preview above, and a second click takes it back. Use puts the scheme in place (with a pair, on one side).
 internal sealed partial class SettingsWindow
 {
