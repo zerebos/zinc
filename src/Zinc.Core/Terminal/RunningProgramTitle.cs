@@ -45,7 +45,7 @@ public sealed class RunningProgramTitle
 
     /// <summary>How long until the newest title leads, or null when it already does or there's none.</summary>
     public TimeSpan? UntilNewestLeads(DateTime now) =>
-        _latest != null && ShellTitle.UntilCommandLeads(_latestSet, now) is { } left && left > TimeSpan.Zero ? left : null;
+        _latest != null && ShellTitle.UntilLeads(_latestSet, now) is { } left && left > TimeSpan.Zero ? left : null;
 
     private bool HasLasted(DateTime now) => _latest != null && now - _latestSet >= ShellTitle.CommandLeadsAfter;
 }

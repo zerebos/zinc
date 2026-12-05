@@ -233,7 +233,7 @@ public sealed partial class TerminalControl : UserControl
     {
         _headerTimer?.Stop();
         var now = DateTime.UtcNow;
-        var waits = new[] { ShellTitle.UntilCommandLeads(running, now), _runningProgramTitle.UntilNewestLeads(now) };
+        var waits = new[] { ShellTitle.UntilLeads(running, now), _runningProgramTitle.UntilNewestLeads(now) };
         if (waits.Where(w => w > TimeSpan.Zero).Min() is { } left)
         {
             if (_headerTimer == null)

@@ -111,9 +111,9 @@ public class ShellTitleTests
             Header(false, @"C:\Users\JDoe\dev\zinc", "git status", ranSeconds: Leads - 0.01));
         Assert.Equal(new HeaderTitle("npm test", @"~\dev\zinc", DetailIsFolder: true),
             Header(false, @"C:\Users\JDoe\dev\zinc", "npm test", ranSeconds: Leads + 0.01));
-        Assert.Equal(ShellTitle.CommandLeadsAfter - TimeSpan.FromMilliseconds(50), ShellTitle.UntilCommandLeads(Now.AddMilliseconds(-50), Now));
-        Assert.Equal(TimeSpan.Zero, ShellTitle.UntilCommandLeads(Now.AddSeconds(-3), Now));
-        Assert.Null(ShellTitle.UntilCommandLeads(null, Now));
+        Assert.Equal(ShellTitle.CommandLeadsAfter - TimeSpan.FromMilliseconds(50), ShellTitle.UntilLeads(Now.AddMilliseconds(-50), Now));
+        Assert.Equal(TimeSpan.Zero, ShellTitle.UntilLeads(Now.AddSeconds(-3), Now));
+        Assert.Null(ShellTitle.UntilLeads(null, Now));
     }
 
     [Fact]

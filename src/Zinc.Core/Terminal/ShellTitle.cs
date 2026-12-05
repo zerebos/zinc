@@ -61,7 +61,7 @@ public static partial class ShellTitle
                 return (own, false);
             }
 
-            if (UntilCommandLeads(commandStarted, now) == TimeSpan.Zero && FirstLine(command) is { Length: > 0 } text)
+            if (UntilLeads(commandStarted, now) == TimeSpan.Zero && FirstLine(command) is { Length: > 0 } text)
             {
                 return (text, false);
             }
@@ -77,10 +77,10 @@ public static partial class ShellTitle
     public static readonly TimeSpan CommandLeadsAfter = TimeSpan.FromMilliseconds(300);
 
     /// <summary>
-    /// How long until a command started at <paramref name="started"/> leads a header (zero when it already does), or null
-    /// if none runs.
+    /// How long until a command or a program's title that started at <paramref name="started"/> leads (zero when it
+    /// already does), or null if there's none.
     /// </summary>
-    public static TimeSpan? UntilCommandLeads(DateTime? started, DateTime now)
+    public static TimeSpan? UntilLeads(DateTime? started, DateTime now)
     {
         if (started is not { } at)
         {
@@ -112,7 +112,7 @@ public static partial class ShellTitle
                 return Make(own, place, detailIsFolder: true);
             }
 
-            if (UntilCommandLeads(commandStarted, now) == TimeSpan.Zero && FirstLine(command) is { Length: > 0 } text)
+            if (UntilLeads(commandStarted, now) == TimeSpan.Zero && FirstLine(command) is { Length: > 0 } text)
             {
                 return Make(text, place, detailIsFolder: true);
             }
