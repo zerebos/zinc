@@ -215,6 +215,7 @@ public sealed partial class MainWindow : Window
         }
         else
         {
+            CloakUntilDrawn();
             WindowPlacement.Resize(this, 1100, 700);
         }
 
@@ -280,6 +281,7 @@ public sealed partial class MainWindow : Window
             _replayTimer?.Stop();
             _fadeOutTimer?.Stop();
             _shadowTimer?.Stop();
+            _uncloakTimer?.Stop();
             foreach (var tab in AllTabs().ToList())
             {
                 foreach (var pane in tab.Workspace.Tabs)

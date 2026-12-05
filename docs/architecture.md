@@ -216,6 +216,8 @@ Flyouts and menus are separate popup windows, so a capture of the main window do
 
 Alt plus a character beeps, because handling `KeyDown` doesn't stop the window's default menu-mnemonic lookup, and with no menu bar that lookup beeps. `MenuKeySuppressor` swallows the `WM_SYSCOMMAND` with `SC_KEYMENU` that starts it. Alt+Space (the system menu) and a bare Alt tap still pass through.
 
+A new main window starts cloaked (`MainWindow.FirstFrame.cs`). DWM keeps a cloaked window off the screen while it still renders, so the window shows up whole. Shown at once, it would be black until its backdrop came up, then the bare backdrop while the first frame loaded its panes. The window uncloaks on the third XAML frame after `Root.Loaded`, because the panes load during the first frame's layout. If it hasn't drawn a second after it was shown, a timer uncloaks it anyway. Windows' open animation plays while the window is cloaked, so the window appears without it. Hiding the window and showing it again to replay the animation doesn't work, because the window then redraws its backdrop and flashes dark. The quick terminal isn't cloaked, because it fades in. Captures with PrintWindow see a cloaked window's content, so a script that waits for a window can't tell it's still hidden.
+
 ## Keyboard input
 
 A key's `WM_CHAR` arrives after its `KeyDown` and before its `KeyUp`. The terminal skips the character only when `KeyDown` already dealt with that key (`_charHandledByKeyDown`), by encoding it or running a key binding, and clears the flag on `KeyUp`. Skipping every character after a `KeyDown` would eat input that comes only as characters, from on-screen keyboards and automation. Control characters that aren't skipped go to the program as they are.
