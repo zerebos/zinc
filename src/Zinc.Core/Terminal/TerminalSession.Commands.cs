@@ -282,6 +282,7 @@ public sealed unsafe partial class TerminalSession
             case 'A':
                 var signature = mark.Options ?? "";
                 _cOnEnter = signature.Split(';').Contains(COnEnter);
+                _enterBeforeInput = false;
                 _outerSignature ??= signature;
                 var entered = false;
                 if (signature != Signature(_nested.Count) && OuterLevel(signature) is { } outer)
@@ -317,6 +318,12 @@ public sealed unsafe partial class TerminalSession
                 break;
             case 'B' when last is { Input: 0 }:
                 last.Input = TrackCursor(atLineStart: false) ?? 0;
+                if (_enterBeforeInput && last.Input != 0)
+                {
+                    _enterPending = true;
+                }
+
+                _enterBeforeInput = false;
                 break;
             case 'C' when last is { Started: null }:
                 StartCommand(last, mark.CommandLine);
@@ -340,8 +347,9 @@ public sealed unsafe partial class TerminalSession
     }
 
     /// <summary>
-    /// The prompt-mark option of a shell that can't send C (cmd, whose PROMPT has no hook for Enter, and Zinc's PROMPT
-    /// sends this option). Zinc marks the command's start itself when Enter is pressed at its prompt.
+    /// The prompt-mark option of a shell that can't send C. That's cmd, whose PROMPT has no hook for Enter, and OSH, which
+    /// never shows PS0. Zinc's PROMPT for cmd sends this option, and so does its bash script under OSH. Zinc marks the
+    /// command's start itself when Enter is pressed at such a shell's prompt.
     /// </summary>
     public const string COnEnter = "zinc_c=enter";
 
@@ -352,6 +360,13 @@ public sealed unsafe partial class TerminalSession
     /// Enter went to a <see cref="COnEnter"/> shell typing a command, so its C goes after the next line break of output.
     /// </summary>
     private bool _enterPending;
+
+    /// <summary>
+    /// Enter went to a <see cref="COnEnter"/> shell between its prompt's start (A) and where typing starts (B). OSH sends
+    /// the two marks in separate writes, so a command typed ahead can arrive between them. Zinc then waits for the B
+    /// before it marks the command's start.
+    /// </summary>
+    private bool _enterBeforeInput;
 
     /// <summary>A command starts (C): where its output begins, when, and its text (the mark's, else read back).</summary>
     private void StartCommand(CommandRefs command, string? commandLine)
@@ -373,7 +388,9 @@ public sealed unsafe partial class TerminalSession
 
         lock (Lock)
         {
-            _enterPending = _commands.Count > 0 && _commands[^1] is { Closed: false, Started: null, Input: not 0 };
+            var prompt = _commands.Count > 0 && _commands[^1] is { Closed: false, Started: null } last ? last : null;
+            _enterPending = prompt is { Input: not 0 };
+            _enterBeforeInput = prompt is { Input: 0 } && _promptState == PromptState.Prompt;
         }
     }
 
