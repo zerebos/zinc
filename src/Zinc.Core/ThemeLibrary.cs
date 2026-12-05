@@ -119,12 +119,14 @@ public sealed class ThemeLibrary(string userFolder, string bundledFolder)
             .Order(StringComparer.OrdinalIgnoreCase)
             .ToList();
 
-    /// <summary>A folder's files, or none if it's missing or can't be read (a scheme folder isn't worth failing over).</summary>
+    /// <summary>
+    /// A folder's scheme files, or none if it's missing or can't be read (a scheme folder isn't worth failing over).
+    /// </summary>
     private static IReadOnlyList<string> Files(string folder)
     {
         try
         {
-            return Directory.Exists(folder) ? Directory.GetFiles(folder) : [];
+            return Directory.Exists(folder) ? Directory.GetFiles(folder).Where(f => !IsDocument(Path.GetFileName(f))).ToArray() : [];
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -132,6 +134,13 @@ public sealed class ThemeLibrary(string userFolder, string bundledFolder)
             return [];
         }
     }
+
+    /// <summary>
+    /// Whether a file beside the schemes is a license or a readme (the bundled folder's <c>LICENSE.txt</c>), which isn't
+    /// a scheme. Scheme files have no extension.
+    /// </summary>
+    private static bool IsDocument(string fileName) =>
+        fileName.EndsWith(".txt", StringComparison.OrdinalIgnoreCase) || fileName.EndsWith(".md", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Scheme <paramref name="name"/>'s file in one folder, or null.</summary>
     private static string? In(string folder, string name)
@@ -238,7 +247,7 @@ public sealed class ThemeLibrary(string userFolder, string bundledFolder)
     /// </summary>
     public string? Find(string name)
     {
-        if (name.Length == 0 || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+        if (name.Length == 0 || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || IsDocument(name))
         {
             return null;
         }

@@ -451,8 +451,8 @@ internal sealed partial class SettingsWindow
             var shown = SchemeCatalog.Filter(ofKind, SchemeKind.All, query);
             shownCards.Clear();
             grid.ItemsSource = shown.ToList();
-            libraryTitle.Text = query.Length > 0 ? $"Library · {shown.Count} of {ofKind.Count} schemes"
-                : ofKind.Count == 1 ? "Library · 1 scheme" : $"Library · {ofKind.Count} schemes";
+            libraryTitle.Text = query.Length > 0 ? $"Library · {shown.Count:N0} of {ofKind.Count:N0} schemes"
+                : ofKind.Count == 1 ? "Library · 1 scheme" : $"Library · {ofKind.Count:N0} schemes";
             SetText(status, shown.Count > 0 ? ""
                 : query.Length > 0 ? $"Nothing matches \"{query}\"."
                 : _schemeKind == SchemeKind.Yours ? "None yet. Editing any scheme's colors, or \"New scheme\" (+), makes one of yours."

@@ -18,11 +18,12 @@ made from.
 - A color scheme that follows light and dark mode now matches Zinc's windows when `Settings > Appearance > Window > Light or dark` is set to Light or Dark. With "Same as Windows", it follows Windows as before.
 - The welcome window's color scheme page starts with "Follow light and dark mode" on, set to Lit Cell and Lit Cell Light. Before, turning that on switched the dark scheme to Catppuccin Mocha.
 - Clearing the screen at a prompt with Ctrl+L now moves what was on the screen into the scrollback instead of erasing it, as Ghostty does. So does a `clear` that leaves the scrollback alone, like Fedora's. The scrollbar's marks and the bars beside failed commands move with those lines. A `clear` that also clears the scrollback, like bash's and PowerShell's, still erases everything.
-- The bundled color schemes are updated from iTerm2-Color-Schemes, which adds about 580 schemes and updates a few, like the GitHub and TokyoNight ones. Zenbones Light is gone from the collection, because it had the same colors as Zenbones. A config that names it gets a warning and Lit Cell's colors, so choose Zenbones instead.
+- The bundled color schemes are updated from iTerm2-Color-Schemes, which adds about 580 schemes and updates a few, like the GitHub and TokyoNight ones. Zenbones Light is gone from the collection, because it had the same colors as Zenbones. A config that names Zenbones Light gets a warning and Lit Cell's colors, so choose Zenbones instead.
 - Zinc takes in a program's output two to almost four times faster, which shows when a program prints a lot, like a build or `cat` on a big file. Zinc now uses libghostty-vt 1.0.1, Ghostty's terminal core, which parses faster and no longer slows down once the scrollback is full.
 
 ### Fixed
-- With a font that has no Nerd Font icons, like Fira Code or Consolas, the icons in a Powerline prompt or a file listing now show, drawn from the included Cascadia Mono NF. Before, they showed as empty boxes unless you added a Nerd Font in `Settings > Appearance > Font > Fallback fonts`.
+- With a font that has no Nerd Font icons, like Fira Code or Consolas, the icons in a Powerline prompt or a file listing now show, drawn from the Cascadia Mono NF that comes with Zinc. Before, they showed as empty boxes unless you added a Nerd Font in `Settings > Appearance > Font > Fallback fonts`.
+- The schemes' license file no longer shows as a color scheme called "LICENSE.txt" in `Settings > Appearance > Colors > Color scheme`, the command palette, or the welcome window.
 - Zinc no longer crashes when the scrollback drops its oldest lines while the cursor is on them, or when narrowing a pane cuts a wide character in two, like a CJK character or an emoji.
 - A Kitty graphics image with a negative z-index now shows under the text and over colored cell backgrounds, as the protocol says. Only a z-index below -1,073,741,824 puts an image under the backgrounds.
 - Selecting wide characters highlights exactly what gets copied, and a wide character that wrapped onto the next line is copied too.
@@ -30,7 +31,7 @@ made from.
 - Pasting several lines no longer adds a blank line or an extra Enter after each one.
 - Programs that follow the mouse, like file managers and system monitors, hear about the pointer once each time it enters a new cell, instead of every time it moves a pixel.
 - A pane header with a long title no longer shows a cut-off letter of the profile name after it.
-- The scrollbar's marks and the bars beside failed commands no longer show over a full-screen program like `btm` or `vim`. They come back when the program exits.
+- The scrollbar's marks and the bars beside failed commands no longer show over a full-screen app like `btm` or `vim`. They come back when the app exits.
 - When a program sets the same title as an earlier command, the tab now shows that title. Before, it showed the command you ran instead.
 - The new-workspace page fits a small window. In a short window, the Profile, Folder, and Layout lists shrink and scroll instead of being cut off at the bottom, and the Reopen chips keep to one row. In a narrow window, the layouts show only their pictures, with their names in a tooltip, and long names end in "…" instead of being cut off.
 - In a short window, the new-workspace page's heading gets smaller and its intro hides. In a narrow window, the page's "Show this page" box hides, so the controls at the bottom stay on one row and the lists keep their room. You can still turn the page off in `Settings > Layout > Workspaces > Start page for new workspaces`.
