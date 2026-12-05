@@ -171,15 +171,15 @@ public sealed partial class TerminalControl : UserControl
     /// command while one runs. Otherwise it's the title the program set, or "" for the profile's name.
     /// </summary>
     public string Title => ShellTitle.Choose(_config.ShellTitles, _config.ProgramTitles, _session?.AtPrompt, CurrentFolder,
-        RunningCommand?.Text, RunningCommand?.Started, DateTime.UtcNow, _programTitle, _programTitleSinceCommand, UserHome);
+        RunningCommand?.Text, RunningCommand?.Started, DateTime.UtcNow, _programTitle, _runningProgramTitle.Leading(DateTime.UtcNow), UserHome);
 
     /// <summary>Whether <see cref="Title"/> is the shell's folder, which a tab label then shortens from its start.</summary>
     public bool TitleIsFolder => ShellTitle.ChoosesFolder(_config.ShellTitles, _config.ProgramTitles, _session?.AtPrompt, CurrentFolder,
-        RunningCommand?.Text, RunningCommand?.Started, DateTime.UtcNow, _programTitle, _programTitleSinceCommand);
+        RunningCommand?.Text, RunningCommand?.Started, DateTime.UtcNow, _programTitle, _runningProgramTitle.Leading(DateTime.UtcNow));
 
     /// <summary>A one-tab pane header's title (<see cref="ShellTitle.Header"/>): what leads, and the quieter text after it.</summary>
     public HeaderTitle HeaderTitle(string profileName) => ShellTitle.Header(_config.ProgramTitles, _session?.AtPrompt, CurrentFolder,
-        RunningCommand?.Text, RunningCommand?.Started, DateTime.UtcNow, _programTitle, _programTitleSinceCommand, UserHome, profileName);
+        RunningCommand?.Text, RunningCommand?.Started, DateTime.UtcNow, _programTitle, _runningProgramTitle.Leading(DateTime.UtcNow), UserHome, profileName);
 
     /// <summary>The shell's folder to show after <paramref name="title"/> (<see cref="ShellTitle.FolderAfter"/>), if any.</summary>
     public string? FolderAfter(string title) => CurrentFolder is { } folder ? ShellTitle.FolderAfter(title, folder, UserHome) : null;
@@ -196,8 +196,8 @@ public sealed partial class TerminalControl : UserControl
 
     private string _programTitle = "";
 
-    /// <summary>The program's title was set while the running command ran (vim's own name wins over the command's).</summary>
-    private bool _programTitleSinceCommand;
+    /// <summary>The titles the running command's program set (vim's own name wins over the command's).</summary>
+    private readonly RunningProgramTitle _runningProgramTitle = new();
 
     /// <summary>When the command the title knows of started (a new one forgets the program's title).</summary>
     private DateTime? _titledCommand;
@@ -211,7 +211,7 @@ public sealed partial class TerminalControl : UserControl
         if (running != _titledCommand)
         {
             _titledCommand = running;
-            _programTitleSinceCommand = false;
+            _runningProgramTitle.Clear();
         }
 
         var title = Title;
@@ -225,14 +225,16 @@ public sealed partial class TerminalControl : UserControl
     }
 
     /// <summary>
-    /// Tells the app when <see cref="HeaderTitle"/> changed. Once a running command has run long enough to lead, it
-    /// checks again through NoteTitle, so the tab's title and the header both update. Headers are compared without the
-    /// profile's name, which only a config reload changes.
+    /// Tells the app when <see cref="HeaderTitle"/> changed. Once a running command, or the title its program set, has
+    /// waited long enough to lead, the pane checks again through NoteTitle, so the tab's title and the header both update.
+    /// Headers are compared without the profile's name, which only a config reload changes.
     /// </summary>
     private void NoteHeaderTitle(DateTime? running)
     {
         _headerTimer?.Stop();
-        if (ShellTitle.UntilCommandLeads(running, DateTime.UtcNow) is { } left && left > TimeSpan.Zero)
+        var now = DateTime.UtcNow;
+        var waits = new[] { ShellTitle.UntilCommandLeads(running, now), _runningProgramTitle.UntilNewestLeads(now) };
+        if (waits.Where(w => w > TimeSpan.Zero).Min() is { } left)
         {
             if (_headerTimer == null)
             {
@@ -650,7 +652,15 @@ public sealed partial class TerminalControl : UserControl
 
             _programTitle = title;
             NoteTitle(); // a new command's start first, so the title it set counts as the command's own
-            _programTitleSinceCommand = RunningCommand != null;
+            if (RunningCommand != null)
+            {
+                _runningProgramTitle.Set(title, DateTime.UtcNow);
+            }
+            else
+            {
+                _runningProgramTitle.Clear();
+            }
+
             NoteTitle();
         });
         session.Bell += () => dq.SafeEnqueue(OnBell);

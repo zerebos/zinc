@@ -13,7 +13,9 @@ public sealed record HeaderTitle(string Lead, string? Detail, bool LeadIsFolder 
 /// What a terminal's tab is called (<c>[terminal] shell-titles</c>, Ghostty's <c>title</c> feature). It's worked out from
 /// the marks instead of in each shell's script, so every shell that marks its prompt gets it. The tab shows the folder
 /// while the shell waits at its prompt, and the command while one runs. A title the running program sets itself (vim,
-/// htop) wins until it ends. Shells that mark nothing get the program's title.
+/// htop) wins until the program ends. The command and that title each wait <see cref="CommandLeadsAfter"/> before they
+/// show. The command's wait starts when the command starts, and the title's wait starts when the program sets it
+/// (<see cref="RunningProgramTitle"/>). Shells that mark nothing get the program's title.
 /// </summary>
 public static partial class ShellTitle
 {
@@ -24,24 +26,27 @@ public static partial class ShellTitle
     /// <param name="command">The running command's text, if known.</param>
     /// <param name="commandStarted">When the running command started, if one runs.</param>
     /// <param name="programTitle">The last title a program set ("" if none).</param>
-    /// <param name="programTitleSinceCommand">That title was set after the running command started.</param>
+    /// <param name="runningProgramTitle">
+    /// The title the running command's program set that may lead now (<see cref="RunningProgramTitle.Leading"/>), or null.
+    /// </param>
     /// <param name="home">The user's Windows home folder (shown as ~).</param>
     /// <returns>The title, or "" to leave it to the profile's name.</returns>
     /// <remarks>
     /// A command names the tab once it has run <see cref="CommandLeadsAfter"/>, and until then the folder stays, as in
-    /// a pane header. A title the running program set (vim) names it at once.
+    /// a pane header. A title the running program set (vim) names the tab instead of the command, once that title has
+    /// lasted that long.
     /// </remarks>
     public static string Choose(bool shellTitles, bool programTitles, bool? atPrompt, string? folder, string? command,
-        DateTime? commandStarted, DateTime now, string programTitle, bool programTitleSinceCommand, string? home) =>
-        Pick(shellTitles, programTitles, atPrompt, folder, command, commandStarted, now, programTitle, programTitleSinceCommand, home).Title;
+        DateTime? commandStarted, DateTime now, string programTitle, string? runningProgramTitle, string? home) =>
+        Pick(shellTitles, programTitles, atPrompt, folder, command, commandStarted, now, programTitle, runningProgramTitle, home).Title;
 
     /// <summary>Whether <see cref="Choose"/> names the tab by its folder (which then shortens from its start, as a header's).</summary>
     public static bool ChoosesFolder(bool shellTitles, bool programTitles, bool? atPrompt, string? folder, string? command,
-        DateTime? commandStarted, DateTime now, string programTitle, bool programTitleSinceCommand) =>
-        Pick(shellTitles, programTitles, atPrompt, folder, command, commandStarted, now, programTitle, programTitleSinceCommand, null).IsFolder;
+        DateTime? commandStarted, DateTime now, string programTitle, string? runningProgramTitle) =>
+        Pick(shellTitles, programTitles, atPrompt, folder, command, commandStarted, now, programTitle, runningProgramTitle, null).IsFolder;
 
     private static (string Title, bool IsFolder) Pick(bool shellTitles, bool programTitles, bool? atPrompt, string? folder, string? command,
-        DateTime? commandStarted, DateTime now, string programTitle, bool programTitleSinceCommand, string? home)
+        DateTime? commandStarted, DateTime now, string programTitle, string? runningProgramTitle, string? home)
     {
         var program = programTitles ? programTitle : "";
         if (!shellTitles || atPrompt == null)
@@ -51,9 +56,9 @@ public static partial class ShellTitle
 
         if (atPrompt == false)
         {
-            if (programTitleSinceCommand && program.Length > 0)
+            if (programTitles && runningProgramTitle is { Length: > 0 } own)
             {
-                return (program, false);
+                return (own, false);
             }
 
             if (UntilCommandLeads(commandStarted, now) == TimeSpan.Zero && FirstLine(command) is { Length: > 0 } text)
@@ -89,21 +94,22 @@ public static partial class ShellTitle
     /// <summary>
     /// A one-tab pane header's title: what leads, and quieter text after it. At the prompt the folder leads and the
     /// profile follows. Once a command has run <see cref="CommandLeadsAfter"/>, the command leads and the folder follows,
-    /// and a title the running program set (vim) leads at once. Without the marks, the program's title (or the profile's
-    /// name) leads and the profile follows. <c>shell-titles</c> is about tab labels and isn't read here.
+    /// and once a title the running program set (vim) has lasted that long, it leads instead. Without the marks, the
+    /// program's title (or the profile's name) leads and the profile follows. <c>shell-titles</c> is about tab labels and
+    /// isn't read here.
     /// </summary>
     /// <param name="commandStarted">When the running command started, if one runs.</param>
     /// <param name="profileName">The tab's profile ("PowerShell").</param>
     public static HeaderTitle Header(bool programTitles, bool? atPrompt, string? folder, string? command, DateTime? commandStarted,
-        DateTime now, string programTitle, bool programTitleSinceCommand, string? home, string profileName)
+        DateTime now, string programTitle, string? runningProgramTitle, string? home, string profileName)
     {
         var program = programTitles ? programTitle : "";
         var place = folder != null ? Folder(folder, home) : null;
         if (atPrompt == false)
         {
-            if (programTitleSinceCommand && program.Length > 0)
+            if (programTitles && runningProgramTitle is { Length: > 0 } own)
             {
-                return Make(program, place, detailIsFolder: true);
+                return Make(own, place, detailIsFolder: true);
             }
 
             if (UntilCommandLeads(commandStarted, now) == TimeSpan.Zero && FirstLine(command) is { Length: > 0 } text)

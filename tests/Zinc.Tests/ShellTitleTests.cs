@@ -9,7 +9,7 @@ public class ShellTitleTests
     private static string Title(bool? atPrompt, string? folder = null, string? command = null, string program = "",
         bool programSinceCommand = false, bool shellTitles = true, bool programTitles = true, double ranSeconds = 5) =>
         ShellTitle.Choose(shellTitles, programTitles, atPrompt, folder, command, atPrompt == false ? Now.AddSeconds(-ranSeconds) : null,
-            Now, program, programSinceCommand, Home);
+            Now, program, programSinceCommand ? program : null, Home);
 
     private static readonly double Leads = ShellTitle.CommandLeadsAfter.TotalSeconds;
 
@@ -20,15 +20,15 @@ public class ShellTitleTests
         // long enough to lead.
         Assert.Equal(@"~\dev\zinc", Title(false, @"C:\Users\JDoe\dev\zinc", "git status", ranSeconds: Leads - 0.05));
         Assert.True(ShellTitle.ChoosesFolder(true, true, false, @"C:\Users\JDoe\dev\zinc", "git status", Now.AddSeconds(-(Leads - 0.05)),
-            Now, "", false));
+            Now, "", null));
         Assert.Equal("npm test", Title(false, @"C:\Users\JDoe\dev\zinc", "npm test", ranSeconds: Leads + 0.01));
         Assert.False(ShellTitle.ChoosesFolder(true, true, false, @"C:\Users\JDoe\dev\zinc", "npm test", Now.AddSeconds(-(Leads + 0.01)),
-            Now, "", false));
+            Now, "", null));
 
-        // A program's own title still names it at once.
+        // A title the program set names the tab once that title has lasted long enough (RunningProgramTitle), however new the command.
         Assert.Equal("vim: notes.md", Title(false, @"C:\Users\JDoe", "vim notes.md", "vim: notes.md", programSinceCommand: true, ranSeconds: 0.01));
         Assert.False(ShellTitle.ChoosesFolder(true, true, false, @"C:\Users\JDoe", "vim notes.md", Now.AddSeconds(-0.01), Now,
-            "vim: notes.md", true));
+            "vim: notes.md", "vim: notes.md"));
     }
 
     [Fact]
@@ -94,7 +94,7 @@ public class ShellTitleTests
     private static HeaderTitle Header(bool? atPrompt, string? folder = null, string? command = null, double ranSeconds = 5,
         string program = "", bool programSinceCommand = false, bool programTitles = true) =>
         ShellTitle.Header(programTitles, atPrompt, folder, command, atPrompt == false ? Now.AddSeconds(-ranSeconds) : null, Now,
-            program, programSinceCommand, Home, "PowerShell");
+            program, programSinceCommand ? program : null, Home, "PowerShell");
 
     [Fact]
     public void HeaderLeadsWithTheFolderAtThePromptAndTheCommandWhileItRuns()
@@ -117,7 +117,7 @@ public class ShellTitleTests
     }
 
     [Fact]
-    public void HeaderLetsAProgramsOwnTitleLeadAtOnce()
+    public void HeaderLetsAProgramsOwnTitleLead()
     {
         Assert.Equal(new HeaderTitle("vim: notes.md", @"~\dev", DetailIsFolder: true),
             Header(false, @"C:\Users\JDoe\dev", "vim notes.md", ranSeconds: 0.01, program: "vim: notes.md", programSinceCommand: true));
@@ -161,8 +161,8 @@ public class ShellTitleTests
     public void TabLabelsKnowWhenTheyAreAFolder(bool shellTitles, bool? atPrompt, bool folder)
     {
         var started = atPrompt == false ? Now.AddSeconds(-5) : (DateTime?)null;
-        Assert.Equal(folder, ShellTitle.ChoosesFolder(shellTitles, true, atPrompt, @"C:\Users\JDoe\dev", "make", started, Now, "pwsh", false));
-        Assert.False(ShellTitle.ChoosesFolder(shellTitles, true, atPrompt, null, "make", started, Now, "pwsh", false));
+        Assert.Equal(folder, ShellTitle.ChoosesFolder(shellTitles, true, atPrompt, @"C:\Users\JDoe\dev", "make", started, Now, "pwsh", null));
+        Assert.False(ShellTitle.ChoosesFolder(shellTitles, true, atPrompt, null, "make", started, Now, "pwsh", null));
         if (folder)
         {
             Assert.Equal(@"~\dev", Title(atPrompt, @"C:\Users\JDoe\dev", shellTitles: shellTitles));
