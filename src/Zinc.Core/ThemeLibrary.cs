@@ -187,8 +187,8 @@ public sealed class ThemeLibrary(string userFolder, string bundledFolder)
     }
 
     /// <summary>
-    /// Why <paramref name="name"/> can't be a new scheme's name (it's empty, it's taken, or it has a character a file
-    /// name can't have), or null.
+    /// Why <paramref name="name"/> can't be a new scheme's name (it's empty, it's taken, it has a character a file
+    /// name can't have, or it ends like a document that the list leaves out), or null.
     /// </summary>
     public string? NameProblem(string name)
     {
@@ -201,6 +201,11 @@ public sealed class ThemeLibrary(string userFolder, string bundledFolder)
         if (name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || name.Contains(':') || name.Contains(','))
         {
             return "A name can't have \\ / : * ? \" < > | or a comma.";
+        }
+
+        if (IsDocument(name))
+        {
+            return "A name can't end in .txt or .md.";
         }
 
         return Find(name) != null ? $"There's a scheme called \"{name}\" already." : null;
