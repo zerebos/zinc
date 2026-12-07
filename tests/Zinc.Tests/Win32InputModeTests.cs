@@ -11,6 +11,9 @@ public class Win32InputModeTests
     [InlineData("\e[?9001h text \e[?9001l", false)] // the last change wins
     [InlineData("plain output", null)]
     [InlineData("\e[?9001", null)] // cut off at the end of a read
+    [InlineData("\e[?9001h text \e[?9001", true)] // a cut-off sequence after a change doesn't hide it
+    [InlineData("\e[?9001h text \e[?9001;1004h", true)]
+    [InlineData("\e[?9001l text \e[?9001;1004h", false)] // ConPTY sends `?9001` on its own, so a sequence that sets it with other modes is skipped
     public void FindsWhereConptyTurnsTheModeOnOrOff(string output, bool? expected) =>
         Assert.Equal(expected, Win32InputMode.FindChange(Encoding.UTF8.GetBytes(output)));
 

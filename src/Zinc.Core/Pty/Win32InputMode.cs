@@ -33,20 +33,23 @@ public static partial class Win32InputMode
     /// Whether <paramref name="output"/> from ConPTY turns the mode on (true) or off (false), going by the last change
     /// in it, or null when it does neither.
     /// </summary>
+    /// <remarks>
+    /// A change split across two reads is missed. ConPTY turns the mode on in a small write of its own when it starts,
+    /// which arrives in one read, and a missed change only leaves Zinc sending input as it did before the change.
+    /// </remarks>
     public static bool? FindChange(ReadOnlySpan<byte> output)
     {
-        var i = output.LastIndexOf(ModePrefix);
-        if (i < 0 || i + ModePrefix.Length >= output.Length)
+        // The last complete sequence, skipping one that's cut off at the end of the read or that names more modes.
+        for (var end = output.Length; output[..end].LastIndexOf(ModePrefix) is var i and >= 0; end = i)
         {
-            return null;
+            var final = i + ModePrefix.Length < output.Length ? output[i + ModePrefix.Length] : (byte)0;
+            if (final is (byte)'h' or (byte)'l')
+            {
+                return final == 'h';
+            }
         }
 
-        return output[i + ModePrefix.Length] switch
-        {
-            (byte)'h' => true,
-            (byte)'l' => false,
-            _ => null,
-        };
+        return null;
     }
 
     /// <summary>
