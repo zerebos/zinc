@@ -240,7 +240,7 @@ A release is a self-contained, trimmed publish. The first five of these settings
 - **`EnableMsixTooling=true`.** Without it, `dotnet publish` of an unpackaged WinUI app leaves out `Zinc.pri` and the `.xbf` files, and the published exe dies at startup with `0xC000027B`.
 - **`TrimMode=partial`.** Only assemblies marked trimmable are trimmed (.NET and the Windows SDK projection), and everything else, Zinc's own assemblies included, stays whole. Reflection over framework types, such as `JsonSerializer` without source generation, can still break in a publish only, so check the publish log for `warning IL`.
 - **`PublishReadyToRun=true`.** Trimming rewrites the assemblies it trims and drops their precompiled ReadyToRun code. Without this setting, a publish JIT-compiles everything it runs at startup, the framework included, so it starts slower than a `bin/` build. With the setting, the publish compiles every assembly ahead of time again, which makes the download about a fifth bigger and shows the first window about a third sooner.
-- **`BuiltInComInteropSupport=true`.** Trimming turns built-in COM off, and the `[ComImport]` interfaces (such as the taskbar progress, the folder picker, and console handoff) then throw when they're used.
+- **`BuiltInComInteropSupport=true`.** Trimming turns built-in COM off, and the `[ComImport]` interfaces (such as the taskbar progress, the folder picker, console handoff, and the search for Visual Studio installs) then throw when they're used.
 - **The `DropUnusedFromPublish` target** leaves out the .NET debugger's files and WebView2, which Zinc doesn't use. Bring WebView2 back if a tab ever shows web content.
 
 Two more choices affect every build.

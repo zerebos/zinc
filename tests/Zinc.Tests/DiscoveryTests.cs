@@ -149,7 +149,7 @@ public class DiscoveryTests
         var config = Parse("""
             [discover]
             ssh = false
-            visual-studio = false
+            visual-studio = true
             teleporter = true
             wsl = "yes"
             """, settings =>
@@ -158,9 +158,20 @@ public class DiscoveryTests
             return [];
         });
 
-        Assert.Equal(new DiscoverySettings(Ssh: false, VisualStudio: false), asked);
+        Assert.Equal(new DiscoverySettings(Ssh: false, VisualStudio: true), asked);
         Assert.Contains("config.toml:4: unknown [discover] source \"teleporter\"", config.Warnings);
         Assert.Contains(config.Warnings, w => w.StartsWith("config.toml:5: [discover] takes"));
+    }
+
+    [Fact]
+    public void SettingsShowTheSearchDefaultsTheReaderUses()
+    {
+        foreach (var search in Zinc.Settings.SettingsCatalog.Discovery)
+        {
+            Assert.Equal(ProfileDiscovery.IsOn(new DiscoverySettings(), search.Path[1]), search.Default);
+        }
+
+        Assert.False(new DiscoverySettings().VisualStudio);
     }
 
     [Fact]

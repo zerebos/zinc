@@ -36,7 +36,8 @@
     <!-- Trimming drops the precompiled code of the assemblies it rewrites, so without this a publish JIT-compiles
          everything it runs at startup, the framework included. -->
     <PublishReadyToRun>true</PublishReadyToRun>
-    <!-- Trimming turns built-in COM off, and TaskbarProgress, FolderDialog, TerminalHandoff, and ClearBackdrop use it. -->
+    <!-- Trimming turns built-in COM off, and TaskbarProgress, FolderDialog, TerminalHandoff, ClearBackdrop, and
+         ProfileDiscovery's Visual Studio search use it. -->
     <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
     <!-- IL2050 warns that COM interfaces might be trimmed. Zinc's aren't, because partial mode leaves this assembly whole. -->
     <NoWarn>$(NoWarn);IL2050</NoWarn>

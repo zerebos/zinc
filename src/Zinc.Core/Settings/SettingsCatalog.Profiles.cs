@@ -16,7 +16,7 @@ public static partial class SettingsCatalog
         new("profiles", "General", "hidden", "Hidden", "Keeps the profile out of the menus. Its tabs still reopen.", SettingKind.Toggle, false),
     ];
 
-    /// <summary>Where Zinc looks for shells (<c>[discover]</c>), each on by default.</summary>
+    /// <summary>Where Zinc looks for shells (<c>[discover]</c>). The defaults match <see cref="DiscoverySettings"/>'s.</summary>
     public static IReadOnlyList<SettingDef> Discovery { get; } =
     [
         new("profiles", "Find shells on this PC", "discover.wsl", "WSL distributions", "", SettingKind.Toggle, true),
@@ -24,7 +24,7 @@ public static partial class SettingsCatalog
         new("profiles", "Find shells on this PC", "discover.cmd", "Command Prompt", "", SettingKind.Toggle, true),
         new("profiles", "Find shells on this PC", "discover.git-bash", "Git Bash", "", SettingKind.Toggle, true),
         new("profiles", "Find shells on this PC", "discover.msys2", "MSYS2", "", SettingKind.Toggle, true),
-        new("profiles", "Find shells on this PC", "discover.visual-studio", "Visual Studio developer shells", "", SettingKind.Toggle, true),
+        new("profiles", "Find shells on this PC", "discover.visual-studio", "Visual Studio developer shells", "Adds Developer PowerShell and Developer Command Prompt for each Visual Studio install, Build Tools included.", SettingKind.Toggle, false),
         new("profiles", "Find shells on this PC", "discover.ssh", "SSH hosts", "Reads hosts from `~/.ssh/config`.", SettingKind.Toggle, true),
     ];
 }

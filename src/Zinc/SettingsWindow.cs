@@ -777,6 +777,9 @@ internal sealed partial class SettingsWindow : Window
     private static string SearchLabel(string? source) =>
         SettingsCatalog.Discovery.FirstOrDefault(d => d.Path[1] == source)?.Label ?? source ?? "";
 
+    private static bool SearchIsOnByDefault(string source) =>
+        SettingsCatalog.Discovery.FirstOrDefault(d => d.Path[1] == source)?.Default is true;
+
     /// <summary>
     /// The button that fixes a profile that can't open. It turns the profile's search back on or, when the profile is
     /// gone for good, deletes the profile after a confirmation.
@@ -786,7 +789,7 @@ internal sealed partial class SettingsWindow : Window
         if (profile.Missing == ProfileMissing.SearchOff && profile.Source is { } source)
         {
             var on = new Button { Content = $"Turn on \"{SearchLabel(source)}\"" };
-            on.Click += (_, _) => Write(["discover", source], null); // on is the default, so the line is removed
+            on.Click += (_, _) => Write(["discover", source], SearchIsOnByDefault(source) ? null : true); // null removes the line
             return on;
         }
 
@@ -857,7 +860,7 @@ internal sealed partial class SettingsWindow : Window
         {
             label.Text = kept > 0
                 ? $"Off. {kept} profile{(kept == 1 ? "" : "s")} you changed can't open until \"{SearchLabel(source)}\" is on again."
-                : _config.ValueOf($"discover.{source}") is not false ? "Nothing found on this PC." : "Off.";
+                : (_config.ValueOf($"discover.{source}") as bool? ?? SearchIsOnByDefault(source)) ? "Nothing found on this PC." : "Off.";
         }
 
         return line;
