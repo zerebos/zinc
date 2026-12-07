@@ -508,7 +508,7 @@ public sealed unsafe partial class TerminalSession : IDisposable
         if (report != null)
         {
             PtyReplyObserver?.Invoke(report);
-            _pty?.Write(report);
+            _pty?.WriteReply(report);
         }
     }
 
@@ -779,7 +779,7 @@ public sealed unsafe partial class TerminalSession : IDisposable
         }
 
         NoteEnter(data);
-        _pty?.Write(data);
+        _pty?.WriteInput(data);
     }
 
     public void SendInput(string text) => SendInput(Encoding.UTF8.GetBytes(text));
@@ -1616,12 +1616,12 @@ public sealed unsafe partial class TerminalSession : IDisposable
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
     private static void OnWritePty(nint terminal, nint userdata, byte* data, nuint len)
     {
-        // Replies to queries (DSR, DA, DECRQM and others). ConPTY itself sends a DSR
-        // cursor position query at startup and waits for this answer.
+        // Replies to queries (DSR, DA, DECRQM and others), from the program or from ConPTY itself, which asks for the
+        // device attributes when it starts and for the cursor position when it loses track of it.
         var session = FromUserdata(userdata);
         var bytes = new ReadOnlySpan<byte>(data, (int)len);
         session.PtyReplyObserver?.Invoke(bytes.ToArray());
-        session._pty?.Write(bytes);
+        session._pty?.WriteReply(bytes);
     }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
