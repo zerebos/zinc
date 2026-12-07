@@ -214,8 +214,24 @@ public static class ProfileDiscovery
                 break;
             }
 
-            var instance = one[0];
-            installs.Add((instance.GetInstanceId(), instance.GetDisplayName(CultureInfo.CurrentUICulture.LCID), instance.GetInstallationPath()));
+            // A broken or half-removed install may not report its id, name, or path. That install is skipped, so the
+            // others are still found.
+            try
+            {
+                var instance = one[0];
+                var (id, name, path) = (instance.GetInstanceId(), instance.GetDisplayName(CultureInfo.CurrentUICulture.LCID), instance.GetInstallationPath());
+                if (string.IsNullOrEmpty(id) || string.IsNullOrEmpty(name) || string.IsNullOrEmpty(path))
+                {
+                    Log.Write("discovery: skipped a Visual Studio install with no id, name, or path");
+                    continue;
+                }
+
+                installs.Add((id, name, path));
+            }
+            catch (Exception ex)
+            {
+                Log.Write($"discovery: skipped a Visual Studio install: {ex.Message}");
+            }
         }
 
         return _visualStudio = VisualStudioProfiles(installs).ToList();
