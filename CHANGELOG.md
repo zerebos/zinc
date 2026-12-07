@@ -19,7 +19,7 @@ made from.
 - The welcome window's color scheme page starts with "Follow light and dark mode" on, set to Lit Cell and Lit Cell Light. Before, turning that on switched the dark scheme to Catppuccin Mocha.
 - Clearing the screen at a prompt with Ctrl+L now moves what was on the screen into the scrollback instead of erasing it, as Ghostty does. So does a `clear` that leaves the scrollback alone, like Fedora's. The scrollbar's marks and the bars beside failed commands move with those lines. A `clear` that also clears the scrollback, like bash's and PowerShell's, still erases everything.
 - The bundled color schemes are updated from iTerm2-Color-Schemes, which adds about 580 schemes and updates a few, like the GitHub and TokyoNight ones. Zenbones Light is gone from the collection, because it had the same colors as Zenbones. A config that names Zenbones Light gets a warning and Lit Cell's colors, so choose Zenbones instead.
-- Zinc starts about half a second faster, because the installed app now comes with its code compiled ahead of time. That makes the installer about 10 MB bigger.
+- Zinc starts about 0.6 seconds faster, because the installed app now comes with its code compiled ahead of time, and Zinc prepares its fonts while it builds the window. The compiled code makes the installer about 10 MB bigger.
 - Zinc takes in a program's output two to almost four times faster, which shows when a program prints a lot, like a build or `cat` on a big file. Zinc now uses libghostty-vt 1.0.1, Ghostty's terminal core, which parses faster and no longer slows down once the scrollback is full.
 
 ### Fixed

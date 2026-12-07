@@ -578,7 +578,7 @@ internal sealed partial class WelcomeWindow : Window
     /// <summary>Installed fixed-width families, sorted.</summary>
     internal static IEnumerable<string> MonospaceFamilies()
     {
-        var set = CanvasFontSet.GetSystemFontSet();
+        var set = Terminal.SystemFonts.Get();
         foreach (var family in CanvasTextFormat.GetSystemFontFamilies().Order(StringComparer.OrdinalIgnoreCase))
         {
             bool mono;
