@@ -5,6 +5,7 @@ Zinc is a terminal for Windows, a WinUI 3 app in C# (.NET 10, Windows App SDK 2.
 ## Rules for agents
 
 - **Before changing an area, read its section of `docs/architecture.md`.** When your change makes that section wrong, fix it in the same commit. The same goes for `docs/development.md` when you change the build, the scripts, the tests, or the release.
+- **Keep logic out of windows and controls.** Code that can be tested without a window goes in `Zinc.Core` with a test, and Core never names a WinUI, `Windows.UI`, or Win2D type (`docs/architecture.md`, "What goes in Core").
 - **Before you say a change is done**, run `dotnet build Zinc.slnx --no-incremental` with 0 warnings, then `dotnet test`. `dotnet test` doesn't build the app, so it can pass with a compile error in `src/Zinc`. When you check the app itself, make sure the `zinc.exe` and `Zinc.Core.dll` you launched are fresh from that build.
 - **Set `ZINC_CONFIG` on every run of Zinc you start**, pointing at a scratch file. Without it, a dev build opens a window inside the installed Zinc instead of running, and it reads and writes the real config.
 - **Stop only dev builds of Zinc**, never every `zinc.exe`. The person you're working with may be using Zinc, and your own session may be running in it. This stops only copies running from a build folder:
