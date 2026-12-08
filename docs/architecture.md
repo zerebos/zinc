@@ -52,6 +52,16 @@ The rest of the repo:
 - `assets/` has the bundled fonts, color schemes, shaders, shell integration scripts, and license texts.
 - `scripts/` has the build, dev, and release scripts, which [development.md](development.md#the-scripts) lists.
 
+## What goes in Core
+
+Zinc is split so that what the terminal does and how WinUI shows it are separate, and most of the code could run under another front end. `Zinc.Core` holds the first part and `src/Zinc` the second.
+
+Code that can be tested without a window goes in `Zinc.Core`, with a test. A window or a control turns events into calls on Core types, and turns what they return into what's on screen. `KeyDecision` decides what a key press does, and `TerminalControl` carries it out. `PaneTree` owns a workspace's layout, and `MainWindow` builds the `Grid`s for it. It's tempting to write a decision next to the event handler that needs it, but the tests load Core alone, so logic left in a WinUI class has no tests.
+
+Core itself uses no UI framework. Nothing in it names a type from WinUI (`Microsoft.UI`), `Windows.UI`, or Win2D (`Microsoft.Graphics.Canvas`), and `CoreReferencesTests` fails when one appears. Core does call Windows, and each call lives in a type named for what that type does, like `ConPty`, `Keyboard`, and `UserPath`. Most of those types are in `Pty/` and `Shell/`. Other Core code calls those types instead of Windows. Two Windows types are used outside them. The key bindings name keys with `VirtualKey`, and `KittyImages` decodes pictures with the WinRT image decoder.
+
+The app makes the same split on its side. A Windows feature that isn't UI, like the tray icon, the global hotkey, the jump list, or taskbar progress, has a file and a type of its own (`TrayIcon`, `HotkeyListener`, `JumpListWriter`, `TaskbarProgress`), apart from the window classes.
+
 ## Threads and the terminal lock
 
 A shell's output is read and parsed on ConPTY's reader thread, one thread per pane. The UI thread draws and encodes input. Both touch the same libghostty terminal, so **every libghostty call that touches a terminal holds `TerminalSession.Lock`**. libghostty's terminal isn't thread-safe, so a call without the lock races the reader's next write.
