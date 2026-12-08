@@ -1,12 +1,12 @@
 namespace Zinc.Terminal;
 
-/// <summary>Where new tabs and splits start when the workspace has no folder of its own. Config: <c>[window] start-in</c>.</summary>
+/// <summary>Where splits start, and new tabs in a workspace without a folder of its own. Config: <c>[window] start-in</c>.</summary>
 public enum NewTerminalFolder
 {
     /// <summary>The focused terminal's current folder (as its shell last reported it), else the profile's.</summary>
     Current,
 
-    /// <summary>The profile's own folder.</summary>
+    /// <summary>The workspace's folder for a split, or else the profile's own folder.</summary>
     Profile,
 }
 
@@ -37,8 +37,8 @@ public enum StartSource
 /// <summary>
 /// The folders a new terminal tries, in order (the first one its shell can reach wins). New tabs follow the
 /// workspace's folder, splits sit beside a terminal and start where it is, and a duplicate starts where the original
-/// is now. Without a workspace folder, new tabs also start where you are, unless the setting is
-/// <see cref="NewTerminalFolder.Profile"/>.
+/// is now. Without a workspace folder, new tabs also start where you are. With the setting at
+/// <see cref="NewTerminalFolder.Profile"/>, new tabs and splits start in the workspace's folder, or else the profile's.
 /// </summary>
 public static class NewTerminalStart
 {

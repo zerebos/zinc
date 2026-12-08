@@ -675,7 +675,8 @@ public sealed record Config
     public Zinc.Panes.WorkspaceColorMode WorkspaceColors { get; init; }
 
     /// <summary>
-    /// Where new tabs start in a workspace without a folder of its own. A split always starts where you are.
+    /// Where splits start, and new tabs in a workspace without a folder of its own. With <c>current</c> that's where you
+    /// are, and with <c>profile</c> it's the workspace's folder, or else the profile's.
     /// Config: <c>[window] start-in = current | profile</c>.
     /// </summary>
     public Zinc.Terminal.NewTerminalFolder StartIn { get; init; }
