@@ -73,7 +73,8 @@ public class ShellDirectoryTests
     [InlineData("~", Wsl, "/home/jdoe", "~")]
     [InlineData("/etc", Wsl, "/home/jdoe", "/etc")]
     [InlineData("src/../docs", Wsl, "/home/jdoe", "/home/jdoe/docs")]     // relative to where the shell is
-    [InlineData(@"C:\Users\JDoe\src", Wsl, "/home/jdoe", "/mnt/c/Users/JDoe/src")]
+    [InlineData(@"C:\Users\JDoe\src", Wsl, "/home/jdoe", @"C:\Users\JDoe\src")] // wsl.exe translates a Windows folder itself
+    [InlineData("c:/Users/JDoe/../Public", Wsl, "/home/jdoe", @"C:\Users\Public")]
     [InlineData("~", Pwsh, @"C:\x", Home)]
     [InlineData("~/src", Pwsh, @"C:\x", @"C:\Users\JDoe\src")]
     [InlineData(@"D:\work", Pwsh, @"C:\x", @"D:\work")]

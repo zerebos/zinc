@@ -33,7 +33,8 @@ public class WorkspaceFolderTests
         Assert.Equal(("cmd.exe", @"C:\Users\JDoe\dev"), folder.LaunchFor("cmd.exe", null));
         Assert.Equal((Pwsh, @"C:\Users\JDoe\dev"), folder.LaunchFor(Pwsh, null));
         Assert.Equal((GitBash, @"C:\"), new WorkspaceFolder("/mnt/c", "Ubuntu").LaunchFor(GitBash, null));
-        Assert.Equal(("wsl.exe --cd \"/mnt/c/Users/JDoe/dev\" --distribution-id {abc}", (string?)null), folder.LaunchFor(Fedora, "Fedora"));
+        // Another distro gets the Windows folder, which wsl.exe translates with that distro's own mount settings.
+        Assert.Equal(("wsl.exe --cd \"C:\\Users\\JDoe\\dev\" --distribution-id {abc}", @"C:\Users\JDoe\dev"), folder.LaunchFor(Fedora, "Fedora"));
         // The distro's own shells keep its path (a custom mount root would make /mnt/c an ordinary folder).
         Assert.Equal(("wsl.exe --cd \"/mnt/c/Users/JDoe/dev\" -d Ubuntu", (string?)null), folder.LaunchFor("wsl.exe -d Ubuntu", "Ubuntu"));
     }
@@ -44,7 +45,7 @@ public class WorkspaceFolderTests
         var folder = new WorkspaceFolder(@"C:\Users\JDoe\dev");
         Assert.Equal((Pwsh, @"C:\Users\JDoe\dev"), folder.LaunchFor(Pwsh, null));
         Assert.Equal((GitBash, @"C:\Users\JDoe\dev"), folder.LaunchFor(GitBash, null));
-        Assert.Equal(("wsl.exe --cd \"/mnt/c/Users/JDoe/dev\" --distribution-id {abc}", (string?)null), folder.LaunchFor(Fedora, "Fedora"));
+        Assert.Equal(("wsl.exe --cd \"C:\\Users\\JDoe\\dev\" --distribution-id {abc}", @"C:\Users\JDoe\dev"), folder.LaunchFor(Fedora, "Fedora"));
     }
 
     [Fact]

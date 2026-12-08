@@ -66,8 +66,9 @@ public static class ShellDirectory
 
     /// <summary>
     /// How to start <paramref name="command"/> in <paramref name="directory"/> (as <see cref="Parse"/>
-    /// returns it): WSL gets a Linux path via <c>--cd</c> (replacing any it had), a Windows path
-    /// becomes the working directory, and an MSYS path (<c>/c/Users</c>) is mapped to its drive.
+    /// returns it). WSL gets a Linux path, or a folder on a Windows drive, through <c>--cd</c> in place of any it had,
+    /// and a drive folder is its working directory too. For other shells, a Windows path becomes the working
+    /// directory, and an MSYS path (<c>/c/Users</c>) is mapped to its drive.
     /// Null when the directory can't be used with this command (the caller falls back).
     /// </summary>
     public static (string Command, string? WorkingDirectory)? LaunchIn(string command, string directory)
@@ -75,7 +76,15 @@ public static class ShellDirectory
         if (IsWsl(command))
         {
             // POSIX, or home-relative, because wsl --cd understands "~" and "~/sub" (checked).
-            return IsLinuxPath(directory) ? (WithCd(command, directory), null) : null; // null for a Windows path, where the tab's usual start works
+            if (IsLinuxPath(directory))
+            {
+                return (WithCd(command, directory), null);
+            }
+
+            // wsl.exe translates a folder on a Windows drive with the distro's own mount settings. The folder is the
+            // working directory too, so the caller checks that it exists, as it does for other shells. Anything else,
+            // like a network share, gets null, so the tab starts where it usually does.
+            return IsOnDrive(directory) ? (WithCd(command, directory), directory) : null;
         }
 
         if (directory.Length >= 2 && directory[1] == ':' || directory.StartsWith(@"\\"))
@@ -120,6 +129,10 @@ public static class ShellDirectory
     public static bool IsLinuxPath(string folder) =>
         folder.StartsWith('/') || folder == "~" || folder.StartsWith("~/", StringComparison.Ordinal);
 
+    /// <summary>Whether <paramref name="folder"/> is an absolute path on a Windows drive (<c>C:\src</c>).</summary>
+    private static bool IsOnDrive(string folder) =>
+        folder.Length >= 3 && char.IsAsciiLetter(folder[0]) && folder[1] == ':' && folder[2] is '\\' or '/';
+
     /// <summary>A WSL command with <paramref name="directory"/> as its <c>--cd</c>, in place of any it had.</summary>
     private static string WithCd(string command, string directory)
     {
@@ -130,7 +143,8 @@ public static class ShellDirectory
 
     /// <summary>
     /// A folder someone typed, in the form <see cref="LaunchIn"/> takes for <paramref name="command"/>.
-    /// For WSL that's a Linux path (<c>~</c> kept for WSL to expand, <c>C:\x</c> becoming <c>/mnt/c/x</c>).
+    /// For WSL that's a Linux path (<c>~</c> kept for WSL to expand), or a folder on a Windows drive, which stays a
+    /// Windows path for wsl.exe to translate.
     /// Otherwise it's a Windows path (<c>~</c> is the user's home, environment variables expand) or an
     /// MSYS one (<c>/c/src</c>). A relative path starts from <paramref name="current"/> (where the
     /// shell is, as reported). Null if the text can't be a folder.
@@ -153,7 +167,7 @@ public static class ShellDirectory
             var drive = System.Text.RegularExpressions.Regex.Match(s, @"^([a-zA-Z]):[\\/]?(.*)$");
             if (drive.Success)
             {
-                return JoinPosix($"/mnt/{char.ToLowerInvariant(drive.Groups[1].Value[0])}", drive.Groups[2].Value.Replace('\\', '/'));
+                return Path.GetFullPath($@"{char.ToUpperInvariant(drive.Groups[1].Value[0])}:\{drive.Groups[2].Value}");
             }
 
             return current.StartsWith('/') ? JoinPosix(current, s) : null;

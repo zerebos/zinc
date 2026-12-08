@@ -132,11 +132,15 @@ public class SessionStateTests
     [InlineData("\"C:\\Program Files\\PowerShell\\7\\pwsh.exe\" -NoLogo", @"C:\src", "\"C:\\Program Files\\PowerShell\\7\\pwsh.exe\" -NoLogo", @"C:\src")]
     [InlineData(@"C:\Program Files\Git\bin\bash.exe", "/c/Users/JDoe", @"C:\Program Files\Git\bin\bash.exe", @"C:\Users\JDoe")]
     [InlineData("bash.exe", "/d", "bash.exe", @"D:\")]
+    // wsl.exe translates a folder on a Windows drive. The folder is also the working directory, so callers check that it exists.
+    [InlineData("wsl.exe -d Fedora --cd ~", @"C:\Users", "wsl.exe --cd \"C:\\Users\" -d Fedora", @"C:\Users")]
+    [InlineData("wsl.exe", @"D:\", "wsl.exe --cd \"D:\\\"", @"D:\")]
     public void LaunchesInTheReportedDirectory(string command, string dir, string expectedCommand, string? expectedCwd) =>
         Assert.Equal((expectedCommand, expectedCwd), ShellDirectory.LaunchIn(command, dir));
 
     [Theory]
-    [InlineData("wsl.exe", @"C:\Users")]           // WSL reported a Windows path: use the tab's own start
+    [InlineData("wsl.exe", @"\\server\share")]     // WSL can't start in a share, so the tab starts where it usually does
+    [InlineData("wsl.exe", "C:")]                   // not a full path
     [InlineData("pwsh.exe", "/home/jdoe")]          // a POSIX path means nothing to pwsh
     public void UnusableDirectoriesFallBack(string command, string dir) => Assert.Null(ShellDirectory.LaunchIn(command, dir));
 }

@@ -49,10 +49,8 @@ public sealed record WorkspaceFolder(string Path, string? WslDistro = null)
 
         if (ShellDirectory.IsWsl(command))
         {
-            // A Windows folder, which the distro sees on its drives under /mnt.
-            return windows && ShellDirectory.ResolveTyped(Path, command, "") is { } mounted
-                ? ShellDirectory.LaunchIn(command, mounted)
-                : null;
+            // A Windows folder, which wsl.exe finds wherever the distro mounts its drives.
+            return windows ? ShellDirectory.LaunchIn(command, Path) : null;
         }
 
         if (windows)
@@ -146,7 +144,7 @@ public sealed class RecentFolders
 
     /// <summary>
     /// The folders a profile can start in, newest first: its own, and Windows ones (any shell reaches
-    /// those, WSL through /mnt). One entry per path.
+    /// those, and WSL reaches them through the distro's mounted drives). One entry per path.
     /// </summary>
     public IEnumerable<RecentFolder> For(string profile, string? wslDistro) =>
         _folders.Where(f => f.Profile == profile || (wslDistro != null && f.WslDistro == wslDistro) ||
