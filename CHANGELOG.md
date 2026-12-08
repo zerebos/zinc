@@ -7,6 +7,8 @@ made from.
 
 ## Unreleased
 
+## 0.1.0 (2026-12-08)
+
 ### New
 - Zinc has an ARM64 build for Windows on Arm PCs, with its own installer (`Zinc-win-arm64-Setup.exe`) and portable zip. It updates itself like the x64 build. The ARM64 build is new, though, and has had much less testing than x64.
 - Animated images sent with the Kitty graphics protocol now play, like a GIF shown with `kitten icat`. An animation in a hidden tab or a minimized window pauses until you can see it again.
