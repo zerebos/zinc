@@ -40,6 +40,7 @@ public partial class App : Application
         // constructor (WinUI throws later), and every window, menu, dialog and code-fetched brush follows it.
         WatchSystemScheme(); // before the first read, because a light/dark theme pair picks its side from it
         _config = ConfigFile.Load();
+        SystemFonts.WarmUp();
         // ZINC_TEST_APPEARANCE=light|dark forces either look for captures, whatever Windows and the config say.
         var appearance = Config.TryMode<ChromeAppearance>(Environment.GetEnvironmentVariable("ZINC_TEST_APPEARANCE") ?? "", out var forced)
             ? forced : _config.Global.Appearance;
@@ -115,6 +116,15 @@ public partial class App : Application
             Log.Write($"config: {warning}"); // shown in the window once settings reload on save
         }
         _messageWindow = new MessageWindow();
+        _messageWindow.Message += (msg, _, _) =>
+        {
+            if (msg == 0x001D /* WM_FONTCHANGE */)
+            {
+                SystemFonts.Forget();
+            }
+
+            return false;
+        };
         StartCliServer(); // before any terminal starts, because each gets the pipe's name
         var profile = _config.DefaultProfile;
         // A command given on our command line (or ZINC_SHELL) is asked for explicitly, so open
@@ -770,6 +780,8 @@ public partial class App : Application
             windows.ForEach(w => w.ShowConfigProblems(fresh, applied: false));
             return;
         }
+
+        SystemFonts.Forget(); // a font named in the config may have been installed since
 
         var hotkeyChanged = fresh.Global.QuickTerminal.Hotkey != _config.Global.QuickTerminal.Hotkey;
         _config = fresh;

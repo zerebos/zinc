@@ -118,10 +118,12 @@ internal sealed partial class WelcomeWindow : Window
         ShowPanes();
         UpdatePreview();
         ShowPage(0);
+        var cloak = WindowCloak.UntilDrawn(this, root, WindowCloak.XamlSettle);
 
         // Closing it is skipping it.
         Closed += (_, _) =>
         {
+            cloak?.Stop();
             if (!_finished)
             {
                 _finished = true;
@@ -578,7 +580,7 @@ internal sealed partial class WelcomeWindow : Window
     /// <summary>Installed fixed-width families, sorted.</summary>
     internal static IEnumerable<string> MonospaceFamilies()
     {
-        var set = CanvasFontSet.GetSystemFontSet();
+        var set = Terminal.SystemFonts.Get();
         foreach (var family in CanvasTextFormat.GetSystemFontFamilies().Order(StringComparer.OrdinalIgnoreCase))
         {
             bool mono;

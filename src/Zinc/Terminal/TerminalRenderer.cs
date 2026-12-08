@@ -209,7 +209,7 @@ public sealed unsafe partial class TerminalRenderer : IDisposable
     public void SetFont(ICanvasResourceCreator device, float sizeDip, float scale)
     {
         _fontSize = sizeDip;
-        var fonts = CanvasFontSet.GetSystemFontSet();
+        var fonts = SystemFonts.Get();
         // Fall back if the configured family isn't installed (DirectWrite would
         // otherwise substitute a proportional font and break the grid). Cascadia Mono NF ships
         // with Zinc, so it's there even when not installed.

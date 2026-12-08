@@ -27,6 +27,9 @@ public sealed partial class MainWindow : Window
     private readonly SolidColorBrush _dividerBrush = new(DefaultDividerColor);
     private readonly Brush _focusBrush;
 
+    /// <summary>Keeps a new window off the screen until it has drawn. Null in the quick terminal, which fades in.</summary>
+    private readonly WindowCloak? _cloak;
+
     /// <summary>One terminal tab: the profile/command it was opened with, and its control.</summary>
     internal sealed class TerminalTab(Profile profile, string command, string workingDirectory, TerminalControl control)
     {
@@ -215,7 +218,7 @@ public sealed partial class MainWindow : Window
         }
         else
         {
-            CloakUntilDrawn();
+            _cloak = WindowCloak.UntilDrawn(this, Root);
             WindowPlacement.Resize(this, 1100, 700);
         }
 
@@ -281,7 +284,7 @@ public sealed partial class MainWindow : Window
             _replayTimer?.Stop();
             _fadeOutTimer?.Stop();
             _shadowTimer?.Stop();
-            _uncloakTimer?.Stop();
+            _cloak?.Stop();
             foreach (var tab in AllTabs().ToList())
             {
                 foreach (var pane in tab.Workspace.Tabs)

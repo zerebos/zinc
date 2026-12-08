@@ -25,7 +25,7 @@ Zinc is in alpha and free. Download the installer from the [latest release](http
 
 **Settings.** Zinc is configured with a `config.toml` file, but you never have to open it. The Settings window explains every setting in plain words, shows a preview as you change it, writes only the line that changed, and puts everything back with one click. About 1,200 color schemes come with it, along with custom shaders written for Ghostty or Shadertoy.
 
-**Windows integration.** Zinc uses Mica, and it has a tray icon, a quick terminal on a global hotkey, the Windows default terminal, a jump list, and an "Open in Zinc" entry in Explorer. Zinc finds your shells on its own, including WSL distros, Git Bash, MSYS2, the Visual Studio developer shells, and SSH hosts.
+**Windows integration.** Zinc uses Mica, and it has a tray icon, a quick terminal on a global hotkey, the Windows default terminal, a jump list, and an "Open in Zinc" entry in Explorer. Zinc finds your shells on its own, including WSL distros, Git Bash, MSYS2, and SSH hosts. It can find the Visual Studio developer shells too, once you turn that on in Settings.
 
 **Scripting.** `zn`, the command-line tool, opens and arranges windows, workspaces, and panes. Once you turn on remote control, it can also type into terminals and read them.
 
