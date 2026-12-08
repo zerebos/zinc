@@ -8,7 +8,7 @@
     and the crash log records it.
   -->
   <PropertyGroup>
-    <ZincVersion>0.1.0</ZincVersion>
+    <ZincVersion>0.1.1</ZincVersion>
     <!-- The GitHub repository whose releases a release build updates from (scripts/release/release.ps1). -->
     <ZincRepositoryUrl>https://github.com/zerebos/zinc</ZincRepositoryUrl>
     <Version>$(ZincVersion)</Version>
