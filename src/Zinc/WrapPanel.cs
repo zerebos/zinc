@@ -115,39 +115,19 @@ internal sealed partial class WrapPanel : Panel
 
     private List<Row> Rows(double width, Size? measure)
     {
-        var rows = new List<Row>();
-        var current = new List<UIElement>();
-        double rowWidth = 0, rowHeight = 0;
-        foreach (var child in Children)
+        var children = Children.Where(child => child.Visibility != Visibility.Collapsed).ToList();
+        if (measure is { } available)
         {
-            if (child.Visibility == Visibility.Collapsed)
-            {
-                continue;
-            }
-
-            if (measure is { } available)
-            {
-                child.Measure(available);
-            }
-
-            var size = child.DesiredSize;
-            var needed = current.Count == 0 ? size.Width : rowWidth + HorizontalSpacing + size.Width;
-            if (current.Count > 0 && needed > width)
-            {
-                rows.Add(new Row(current, rowWidth, rowHeight));
-                current = [];
-                (rowWidth, rowHeight) = (0, 0);
-                needed = size.Width;
-            }
-
-            current.Add(child);
-            rowWidth = needed;
-            rowHeight = Math.Max(rowHeight, size.Height);
+            children.ForEach(child => child.Measure(available));
         }
 
-        if (current.Count > 0)
+        var starts = WrapRows.Starts(children.Select(child => (double)child.DesiredSize.Width).ToList(), HorizontalSpacing, width);
+        var rows = new List<Row>();
+        for (var i = 0; i < starts.Count; i++)
         {
-            rows.Add(new Row(current, rowWidth, rowHeight));
+            var row = children[starts[i]..(i + 1 < starts.Count ? starts[i + 1] : children.Count)];
+            rows.Add(new Row(row, row.Sum(child => child.DesiredSize.Width) + HorizontalSpacing * (row.Count - 1),
+                row.Max(child => child.DesiredSize.Height)));
         }
 
         return rows;
