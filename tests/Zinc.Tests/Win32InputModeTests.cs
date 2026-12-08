@@ -22,6 +22,10 @@ public class Win32InputModeTests
         Assert.Equal("\e[27;1;27;1;0;1_\e[27;1;27;0;0;1_", Text(Win32InputMode.EncodeKey("\e"u8)));
 
     [Fact]
+    public void AltEscapeBecomesTwoEscapePresses() =>
+        Assert.Equal("\e[27;1;27;1;0;1_\e[27;1;27;0;0;1_\e[27;1;27;1;0;1_\e[27;1;27;0;0;1_", Text(Win32InputMode.EncodeKey("\e\e"u8)));
+
+    [Fact]
     public void AltBackspaceIsWrappedInAltPresses() =>
         Assert.Equal("\e[18;56;0;1;2;1_\e[8;14;8;1;2;1_\e[8;14;8;0;2;1_\e[18;56;0;0;0;1_", Text(Win32InputMode.EncodeKey("\e\x7f"u8)));
 

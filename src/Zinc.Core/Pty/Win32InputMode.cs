@@ -14,8 +14,8 @@ namespace Zinc.Pty;
 /// <see cref="Prime"/>, a key release with no key, as soon as ConPTY turns the mode on. After that ConPTY passes cursor
 /// position reports through to the program as text.</para>
 /// <para>Once ConPTY has had a record, it also holds back input that ends partway through an escape sequence, because
-/// it expects the rest in its next read. A lone Escape, or Alt with a key like <c>[</c> or <c>O</c>, would then wait
-/// for the next key and merge with it. <see cref="EncodeKey"/> sends those keys as records.</para>
+/// it expects the rest in its next read. A lone Escape, or Alt with Escape or a key like <c>[</c> or <c>O</c>, would
+/// then wait for the next key and merge with it. <see cref="EncodeKey"/> sends those keys as records.</para>
 /// <para>ConPTY drops APC strings from the input of a program that doesn't read VT input, so a Kitty graphics reply goes
 /// as a press and a release per character instead (<see cref="EncodeReply"/>).</para>
 /// </remarks>
@@ -53,14 +53,23 @@ public static partial class Win32InputMode
     }
 
     /// <summary>
-    /// The records for a key press that ConPTY would hold back in this mode (Escape, or Alt with an ASCII key). They are
-    /// the same records ConPTY makes from that input itself. Null for any other input, which goes as it is.
+    /// The records for a key press that ConPTY would hold back in this mode (Escape, or Alt with Escape or an ASCII key).
+    /// Apart from Alt+Escape, they are the same records ConPTY makes from that input itself. Null for any other input,
+    /// which goes as it is.
     /// </summary>
     public static byte[]? EncodeKey(ReadOnlySpan<byte> input)
     {
         if (input is [0x1B])
         {
             return Records(VkEscape, '\e', 0);
+        }
+
+        if (input is [0x1B, 0x1B])
+        {
+            // Alt+Escape (or Ctrl+Alt+[, which sends the same bytes) goes as two Escape presses, because conhost drops an
+            // Escape record with Alt held. A program that reads VT input still gets ESC ESC, and any other program gets
+            // Escape twice.
+            return [.. Records(VkEscape, '\e', 0), .. Records(VkEscape, '\e', 0)];
         }
 
         if (input is not [0x1B, var c and >= 0x20 and <= 0x7F])

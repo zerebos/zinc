@@ -176,11 +176,31 @@ public class SessionTests
         s.Session.SendInput("\e");
         s.Session.SendInput("\e[");
         s.Session.SendInput("\e\x7f");
+        s.Session.SendInput("\e\e");
         s.Session.SendInput("q");
         s.WaitForScreen(new Regex(@"keys .* end"));
 
-        // Escape, Alt+[ (whatever else the layout needs for [), Alt+Backspace, and q, with ConsoleModifiers' Alt = 1.
-        Assert.Matches(@"keys 27/0 91/\d+ 8/1 113/0 end", s.Session.ReadScreenText());
+        // Escape, Alt+[ (whatever else the layout needs for [), Alt+Backspace, Alt+Escape as two Escapes, and q, with
+        // ConsoleModifiers' Alt = 1.
+        Assert.Matches(@"keys 27/0 91/\d+ 8/1 27/0 27/0 113/0 end", s.Session.ReadScreenText());
+    }
+
+    [Fact]
+    public void AProgramReadingVtInputGetsAltEscapeAsTwoEscapes()
+    {
+        // ESC ESC is Alt+Escape. If Zinc sent those two bytes as they are, ConPTY would hold back the second ESC until the next key.
+        using var s = ConsoleProgram("""
+            Add-Type -Name K -Namespace W -MemberDefinition '[DllImport("kernel32.dll")] public static extern IntPtr GetStdHandle(int n); [DllImport("kernel32.dll")] public static extern bool SetConsoleMode(IntPtr h, uint m); [DllImport("kernel32.dll", CharSet=CharSet.Unicode)] public static extern bool ReadConsoleW(IntPtr h, char[] b, uint n, out uint r, IntPtr c);'
+            $h = [W.K]::GetStdHandle(-10); [void][W.K]::SetConsoleMode($h, 0x200) # ENABLE_VIRTUAL_TERMINAL_INPUT only
+            [Console]::Write("ready`r`n")
+            $got = ''; $buf = New-Object char[] 64; $r = 0
+            do { [void][W.K]::ReadConsoleW($h, $buf, 64, [ref]$r, [IntPtr]::Zero); $got += -join $buf[0..($r-1)] } until ($got.Length -ge 2)
+            [Console]::Write("got " + (Show $got) + " end`r`n")
+            """);
+        s.WaitForScreen("ready");
+        s.Session.SendInput("\e\e");
+        s.WaitForScreen(new Regex(@"got .* end"));
+        Assert.Contains("got <27><27> end", s.Session.ReadScreenText());
     }
 
     [Fact]
