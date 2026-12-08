@@ -73,6 +73,14 @@ public sealed class ThemeLibrary(string userFolder, string bundledFolder)
     }
 
     /// <summary>
+    /// Whether a <c>colors.theme</c> value chooses <paramref name="scheme"/>, alone or as either side of a light/dark pair.
+    /// </summary>
+    public static bool Names(string value, string scheme) =>
+        TryParsePair(value, out var light, out var dark)
+            ? light.Equals(scheme, StringComparison.OrdinalIgnoreCase) || dark.Equals(scheme, StringComparison.OrdinalIgnoreCase)
+            : value.Equals(scheme, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
     /// A light scheme to pair with <paramref name="dark"/>. That's its obvious counterpart where the
     /// collection has one ("Catppuccin Mocha" → "Catppuccin Latte", "Solarized Dark" → "Solarized
     /// Light", "Tokyo Night" → "Tokyo Night Day", "Rose Pine" → "Rose Pine Dawn", "Lit Cell" → "Lit Cell

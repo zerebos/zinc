@@ -21,7 +21,7 @@ public class LightDarkTests
     [Theory]
     [InlineData("light:Paper,dark:Night", "Paper", "Night")]
     [InlineData("dark:Night, light:Paper", "Paper", "Night")]
-    [InlineData("light:Paper", "Paper", "Paper")]          // one side: used for both
+    [InlineData("light:Paper", "Paper", "Paper")]          // a missing side uses the other
     [InlineData(" light : Solarized Light , dark : Solarized Dark ", "Solarized Light", "Solarized Dark")]
     public void ReadsPairsAsGhosttyWritesThem(string value, string light, string dark)
     {
@@ -33,6 +33,17 @@ public class LightDarkTests
     [InlineData("Catppuccin Mocha")]
     [InlineData("0x96f")]
     public void PlainNamesAreNotPairs(string value) => Assert.False(ThemeLibrary.TryParsePair(value, out _, out _));
+
+    [Theory]
+    [InlineData("Night", true)]
+    [InlineData("night", true)]                            // names match in any case
+    [InlineData("light:Paper,dark:Night", true)]
+    [InlineData("light:Night,dark:Paper", true)]
+    [InlineData("dark:Night", true)]                       // a missing side uses the other
+    [InlineData("Night Owl", false)]
+    [InlineData("light:Paper,dark:Night Owl", false)]
+    public void AValueNamesASchemeAloneOrOnEitherSide(string value, bool names) =>
+        Assert.Equal(names, ThemeLibrary.Names(value, "Night"));
 
     [Fact]
     public void APairFollowsTheAppearance()

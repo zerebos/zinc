@@ -298,15 +298,20 @@ internal sealed partial class SettingsWindow
         var value = (profile != null ? _config.ValueOf(profile, "colors.theme") : null) ?? _config.ValueOf("colors.theme") ?? ThemeLibrary.ZincPair;
         if (value is string text && ThemeLibrary.TryParsePair(text, out var light, out var dark))
         {
-            // The new scheme takes the side `replacing` is on, or else the dark side. When `name` is null, Zinc's own
-            // scheme for that side (Lit Cell or Lit Cell Light) takes its place.
-            if (string.Equals(light, replacing, StringComparison.OrdinalIgnoreCase))
+            var onLight = string.Equals(light, replacing, StringComparison.OrdinalIgnoreCase);
+            if (name == null)
             {
-                light = name ?? ThemeLibrary.ZincLightScheme;
+                // Zinc's own scheme (Lit Cell or Lit Cell Light) takes each side `replacing` is on, which can be both.
+                dark = string.Equals(dark, replacing, StringComparison.OrdinalIgnoreCase) ? ThemeLibrary.ZincScheme : dark;
+                light = onLight ? ThemeLibrary.ZincLightScheme : light;
+            }
+            else if (onLight)
+            {
+                light = name;
             }
             else
             {
-                dark = name ?? ThemeLibrary.ZincScheme;
+                dark = name; // the dark side also takes a new scheme when `replacing` is on neither
             }
 
             var pair = $"light:{light},dark:{dark}";
@@ -319,7 +324,9 @@ internal sealed partial class SettingsWindow
     }
 
     /// <summary>
-    /// Deletes one of the user's own schemes, after asking. If it was in use, the default colors take its place.
+    /// Deletes one of the user's own schemes, after asking. A profile that chose the scheme goes back to the global
+    /// setting, and a global setting that chose it goes back to Zinc's own. In a light and dark pair, only the deleted
+    /// scheme's side changes, to Lit Cell or Lit Cell Light.
     /// </summary>
     private async void DeleteScheme(string name)
     {
@@ -339,11 +346,17 @@ internal sealed partial class SettingsWindow
                 return;
             }
 
-            bool Same(string other) => string.Equals(other, name, StringComparison.OrdinalIgnoreCase);
-            if (_config.ValueOf("colors.theme") is string used &&
-                (Same(used) || ThemeLibrary.TryParsePair(used, out var light, out var dark) && (Same(light) || Same(dark))))
+            if (_config.ValueOf("colors.theme") is string used && ThemeLibrary.Names(used, name))
             {
-                UseScheme(["colors", "theme"], name, null);
+                UseScheme(SchemePath(null), name, null);
+            }
+
+            foreach (var profile in _config.ProfileValues.Keys)
+            {
+                if (_config.ValueOf(profile, "colors.theme") is string own && ThemeLibrary.Names(own, name))
+                {
+                    UseScheme(SchemePath(profile), name, null);
+                }
             }
 
             _config.Themes.Delete(name);
