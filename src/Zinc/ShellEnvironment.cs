@@ -61,6 +61,7 @@ internal static class ShellEnvironment
         {
             var text = File.Exists(conf) ? File.ReadAllText(conf) : null;
             var root = WslConf.MountRoot(text);
+            MountRoots[distro] = root;
             Log.Write($"wsl: {distro} mounts drives at {root ?? "(nowhere)"}");
             if (WslConf.Hostname(text) is { } host)
             {
@@ -76,6 +77,17 @@ internal static class ShellEnvironment
             return WslConf.DefaultMountRoot;
         }
     }
+
+    /// <summary>Each distro's mount root, as last read from its wsl.conf. The root is null for a distro that mounts no drives.</summary>
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, string?> MountRoots = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Where <paramref name="distro"/> mounts Windows drives, from the last time one of its panes read its wsl.conf
+    /// (<see cref="MountRoot"/>). Until then, and for a null distro, this returns the default mount root. It never reads
+    /// wsl.conf itself, because reading the file through the distro's share would start the distro if it's stopped.
+    /// </summary>
+    public static string? KnownMountRoot(string? distro) =>
+        distro != null && MountRoots.TryGetValue(distro, out var root) ? root : WslConf.DefaultMountRoot;
 
     /// <summary>For each host name not known to be this PC, whether a running distro turned out to be named that.</summary>
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Task<bool>> Learning = new(StringComparer.OrdinalIgnoreCase);

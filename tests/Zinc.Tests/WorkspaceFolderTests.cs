@@ -40,6 +40,18 @@ public class WorkspaceFolderTests
     }
 
     [Fact]
+    public void ADistrosDrivesAreWhereItMountsThem()
+    {
+        // With drives at the root, /c/dev is the Windows folder, and /mnt/c/dev is a folder of the distro's own.
+        Assert.Equal((Pwsh, @"C:\dev"), new WorkspaceFolder("/c/dev", "Ubuntu").LaunchFor(Pwsh, null, "/"));
+        Assert.Equal((Pwsh, @"\\wsl.localhost\Ubuntu\mnt\c\dev"), new WorkspaceFolder("/mnt/c/dev", "Ubuntu").LaunchFor(Pwsh, null, "/"));
+        // A distro that mounts no drives has only folders of its own.
+        Assert.Equal((Pwsh, @"\\wsl.localhost\Ubuntu\mnt\c\dev"), new WorkspaceFolder("/mnt/c/dev", "Ubuntu").LaunchFor(Pwsh, null, null));
+        // Another distro gets the Windows folder too, for wsl.exe to translate.
+        Assert.Equal(("wsl.exe --cd \"C:\\dev\" --distribution-id {abc}", @"C:\dev"), new WorkspaceFolder("/c/dev", "Ubuntu").LaunchFor(Fedora, "Fedora", "/"));
+    }
+
+    [Fact]
     public void AWindowsFolderOpensEverywhere()
     {
         var folder = new WorkspaceFolder(@"C:\Users\JDoe\dev");

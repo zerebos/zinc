@@ -30,9 +30,12 @@ public sealed record WorkspaceFolder(string Path, string? WslDistro = null)
     /// <summary>
     /// How <paramref name="command"/> starts in this folder (see <see cref="ShellDirectory.LaunchIn"/>).
     /// <paramref name="commandDistro"/> is the distro a WSL command runs (null for its default, or not WSL).
+    /// <paramref name="mountRoot"/> is where this folder's own distro mounts Windows drives
+    /// (<see cref="WslConf.MountRoot"/>), or null when it mounts none.
     /// Null when this shell can't reach the folder, and then the caller uses the profile's own.
     /// </summary>
-    public (string Command, string? WorkingDirectory)? LaunchFor(string command, string? commandDistro)
+    public (string Command, string? WorkingDirectory)? LaunchFor(string command, string? commandDistro,
+        string? mountRoot = WslConf.DefaultMountRoot)
     {
         var windows = IsWindowsPath(Path);
         if (ShellDirectory.IsWsl(command) && WslDistro != null && !windows &&
@@ -42,7 +45,7 @@ public sealed record WorkspaceFolder(string Path, string? WslDistro = null)
         }
 
         // A distro's view of a Windows drive (/mnt/c/dev) is that Windows folder to every other shell.
-        if (WslDistro != null && OnWindowsDrive(Path) is { } drive)
+        if (WslDistro != null && mountRoot != null && WslConf.WindowsPath(Path, mountRoot) is { } drive)
         {
             return new WorkspaceFolder(drive).LaunchFor(command, commandDistro);
         }
@@ -69,15 +72,6 @@ public sealed record WorkspaceFolder(string Path, string? WslDistro = null)
 
         // "~" (home) or an MSYS path.
         return ShellDirectory.ResolveTyped(Path, command, "") is { } resolved ? ShellDirectory.LaunchIn(command, resolved) : null;
-    }
-
-    /// <summary>The Windows folder a distro path under the default mount root is (<c>/mnt/c/dev</c> → <c>C:\dev</c>), else null.</summary>
-    private static string? OnWindowsDrive(string path)
-    {
-        var drive = System.Text.RegularExpressions.Regex.Match(path, $"^{WslConf.DefaultMountRoot}([a-zA-Z])(/.*)?$");
-        return drive.Success
-            ? $"{char.ToUpperInvariant(drive.Groups[1].Value[0])}:{(drive.Groups[2].Value is { Length: > 0 } rest ? rest : "/")}".Replace('/', '\\')
-            : null;
     }
 
     /// <summary>

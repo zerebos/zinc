@@ -54,7 +54,7 @@ public sealed partial class MainWindow
         var resolved = ShellDirectory.ResolveTyped(typed, pane.Command, current);
         var windows = resolved is { Length: >= 2 } r && (r[1] == ':' || r.StartsWith(@"\\", StringComparison.Ordinal));
         var folder = resolved == null ? null : new WorkspaceFolder(resolved, windows ? null : pane.Control.WslDistro);
-        if (folder?.LaunchFor(pane.Command, pane.Control.WslDistro) is not { } launch ||
+        if (folder?.LaunchFor(pane.Command, pane.Control.WslDistro, ShellEnvironment.KnownMountRoot(folder.WslDistro)) is not { } launch ||
             launch.WorkingDirectory is { } directory && !Directory.Exists(directory))
         {
             AskWorkspaceFolder(tab, $"There's no folder \"{typed}\" for {pane.Profile.Name}. Try another one.");
