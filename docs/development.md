@@ -236,7 +236,7 @@ dotnet format style Zinc.slnx --verify-no-changes --severity info
 dotnet format analyzers Zinc.slnx --verify-no-changes --severity info
 ```
 
-- **Names.** A boolean is named after the state it reports (`IsOpen`, `HasFocus`), except a `Config` property, which is named after its config key. A private static field is `_name`, like an instance field.
+- **Names.** A boolean is named after the state it reports (`IsOpen`, `HasFocus`), except a `Config` property, which is named after its config key. A private static field is `_name`, like an instance field, unless it's `readonly`, which is named like a constant (`TweenLength`).
 - **ESC** in a string is written `\e`.
 - **Line width.** There's no hard limit, and nothing is rewrapped for width alone. A comment that spans several lines wraps at about 120 columns. A comment that fits on one line stays on one line, even a long one.
 - **Comments** say what the code does or what it prevents, in the present tense, in plain sentences a new reader can follow. The history behind a choice goes in the commit message instead. Leave out comments that only restate the code. Keep a `<summary>` when it says something the name doesn't (a unit, what null means, when the value changes), and drop one that only repeats the name.
