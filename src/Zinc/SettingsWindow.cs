@@ -57,7 +57,7 @@ internal sealed partial class SettingsWindow : Window
     private readonly List<Action> _refreshers = [];
     private string _section;
     private string? _editing; // the profile open in the Profiles section's editor
-    private List<(string Id, string Name, bool Hidden)> _profilesShown = [];
+    private List<(string Id, string Name, bool Hidden, ProfileMissing Missing)> _profilesShown = []; // what each profile row shows, so a reload can tell when a row changes
     private bool _updating;
 
     /// <summary>A change was written to config.toml.</summary>
@@ -297,7 +297,7 @@ internal sealed partial class SettingsWindow : Window
         if (_section == "profiles" && _search.Text.Trim().Length == 0 &&
             (_editing == null ? !_profilesShown.SequenceEqual(Listed(config)) : !Equals(editedBefore, editedNow)))
         {
-            Render(); // the list changed (or its order), or the profile being edited appeared or changed state
+            Render(); // the list, its order, or a row's state changed, or the profile being edited appeared or changed state
             return;
         }
 
@@ -772,8 +772,8 @@ internal sealed partial class SettingsWindow : Window
         }
     }
 
-    private static List<(string Id, string Name, bool Hidden)> Listed(ConfigFile config) =>
-        config.Profiles.Select(p => (p.Id, p.Name, p.Hidden)).ToList();
+    private static List<(string Id, string Name, bool Hidden, ProfileMissing Missing)> Listed(ConfigFile config) =>
+        config.Profiles.Select(p => (p.Id, p.Name, p.Hidden, p.Missing)).ToList();
 
     /// <summary>The name of search <paramref name="source"/> ("SSH hosts"), as its switch shows it.</summary>
     private static string SearchLabel(string? source) =>
@@ -834,12 +834,9 @@ internal sealed partial class SettingsWindow : Window
         return delete;
     }
 
-    /// <summary>Under a search's switch: what it found (links to each profile), or what it keeps while it's off.</summary>
+    /// <summary>The line under a search's switch, which links to each profile the search found, or says what the search keeps while it's off.</summary>
     private FrameworkElement FoundBy(string source)
     {
-        var mine = _config.Profiles.Where(p => p.Source == source).ToList();
-        var found = mine.Where(p => p.Found).ToList();
-        var kept = mine.Count(p => p.Missing == ProfileMissing.SearchOff);
         var line = new WrapPanel { HorizontalSpacing = 10, VerticalSpacing = 2, Margin = new Thickness(0, 4, 0, 0) };
         var label = new TextBlock
         {
@@ -848,23 +845,47 @@ internal sealed partial class SettingsWindow : Window
             Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"],
         };
         line.Children.Add(label);
-        if (found.Count > 0)
+        List<(string Id, string Name)> shown = [];
+
+        // A reload rebuilds the page only when a profile row changes, so `Refresh` runs on every reload. Turning on
+        // or off a search that finds nothing changes only the text under the search's switch.
+        void Refresh()
         {
-            label.Text = "Found:";
-            foreach (var profile in found)
+            var mine = _config.Profiles.Where(p => p.Source == source).ToList();
+            var found = mine.Where(p => p.Found).Select(p => (p.Id, p.Name)).ToList();
+            var kept = mine.Count(p => p.Missing == ProfileMissing.SearchOff);
+            if (found.Count > 0)
             {
-                var link = new HyperlinkButton { Content = profile.Name, FontSize = 12, Padding = new Thickness(0) };
-                link.Click += (_, _) => GoTo("profiles", profile.Id, null);
+                label.Text = "Found:";
+            }
+            else
+            {
+                label.Text = kept > 0
+                    ? $"Off. {kept} profile{(kept == 1 ? "" : "s")} you changed can't open until \"{SearchLabel(source)}\" is on again."
+                    : (_config.ValueOf($"discover.{source}") as bool? ?? SearchIsOnByDefault(source)) ? "Nothing found on this PC." : "Off.";
+            }
+
+            if (found.SequenceEqual(shown))
+            {
+                return; // the links stay as they are, so a link that has focus keeps it
+            }
+
+            shown = found;
+            while (line.Children.Count > 1)
+            {
+                line.Children.RemoveAt(line.Children.Count - 1);
+            }
+
+            foreach (var (id, name) in found)
+            {
+                var link = new HyperlinkButton { Content = name, FontSize = 12, Padding = new Thickness(0) };
+                link.Click += (_, _) => GoTo("profiles", id, null);
                 line.Children.Add(link);
             }
         }
-        else
-        {
-            label.Text = kept > 0
-                ? $"Off. {kept} profile{(kept == 1 ? "" : "s")} you changed can't open until \"{SearchLabel(source)}\" is on again."
-                : (_config.ValueOf($"discover.{source}") as bool? ?? SearchIsOnByDefault(source)) ? "Nothing found on this PC." : "Off.";
-        }
 
+        _refreshers.Add(Refresh);
+        Refresh();
         return line;
     }
 
