@@ -102,7 +102,7 @@ A palette title that's renamed silently breaks any script that runs it by name, 
 
 - `AbiTests`, which compare every binding struct and enum against libghostty's own manifest (`ghostty_type_json()`) and check that every imported function exists. They catch a C API change after a Ghostty bump.
 - `SessionTests` and the other session tests, which run real `cmd.exe` and other shells on ConPTY, headless.
-- Tests marked `[Trait("Category", "LocalShells")]`, which need shells that may not be installed (pwsh, Git Bash, elvish, Clink, a WSL distro). Each one skips itself when its shell is missing, so a fresh machine sees a few skips and no failures. To leave them out entirely, run `dotnet test -- --filter-not-trait "Category=LocalShells"`.
+- Tests marked `[Trait("Category", "LocalPrograms")]`, which need programs that may not be installed (pwsh, Git Bash, elvish, Clink, a WSL distro, Visual Studio). Each one skips itself when its program is missing, so a fresh machine sees a few skips and no failures. To leave them out entirely, run `dotnet test -- --filter-not-trait "Category=LocalPrograms"`.
 
 Run the tests after any change to the bindings, `TerminalSession`, or `ConPty`, and always after bumping the Ghostty commit.
 

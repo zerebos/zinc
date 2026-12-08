@@ -185,7 +185,7 @@ public static class ProfileDiscovery
     /// Developer PowerShell and Developer Command Prompt for each Visual Studio install, Build Tools and previews
     /// included. Asked once per run, because installs rarely change.
     /// </summary>
-    private static IEnumerable<DiscoveredProfile> VisualStudio()
+    internal static IEnumerable<DiscoveredProfile> VisualStudio()
     {
         if (_visualStudio != null)
         {

@@ -1,3 +1,6 @@
+using System.Diagnostics;
+using System.Text.Json;
+
 namespace Zinc.Tests;
 
 public class DiscoveryTests
@@ -53,6 +56,34 @@ public class DiscoveryTests
         Assert.Contains(@"Import-Module """"""C:\VS\2022\Common7\Tools\Microsoft.VisualStudio.DevShell.dll""""""", profiles[0].Command);
         Assert.Contains("Enter-VsDevShell abc123", profiles[0].Command);
         Assert.Equal(@"cmd.exe /k ""C:\VS\2022\Common7\Tools\VsDevCmd.bat""", profiles[1].Command);
+    }
+
+    /// <summary>
+    /// Runs the real search and compares it with vswhere.exe, which asks the same component of the Visual Studio
+    /// Installer from a process of its own.
+    /// </summary>
+    [Fact]
+    [Trait("Category", "LocalPrograms")]
+    public void VisualStudioSearchFindsTheInstallsVswhereLists()
+    {
+        var vswhere = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86),
+            "Microsoft Visual Studio", "Installer", "vswhere.exe");
+        Assert.SkipUnless(File.Exists(vswhere), "no Visual Studio Installer");
+        // The search lists every install of every product, incomplete ones and previews included, so the test asks vswhere for the same list.
+        using var process = Process.Start(new ProcessStartInfo(vswhere, "-all -prerelease -products * -format json -utf8")
+        {
+            RedirectStandardOutput = true,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+        })!;
+        var json = process.StandardOutput.ReadToEnd();
+        process.WaitForExit();
+        using var installs = JsonDocument.Parse(json);
+        var listed = installs.RootElement.EnumerateArray().Select(i => i.GetProperty("instanceId").GetString()!).ToList();
+
+        var found = ProfileDiscovery.VisualStudio().Select(p => p.Id);
+
+        Assert.Equal(listed.SelectMany(id => new[] { $"vs:{id}:pwsh", $"vs:{id}:cmd" }).Order(), found.Order());
     }
 
     // ------------------------------------------------------------------ merging
