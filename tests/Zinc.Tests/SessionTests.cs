@@ -129,6 +129,80 @@ public class SessionTests
         Assert.Contains("\e[1;1R", Joined(replies));
     }
 
+    /// <summary>
+    /// A Windows PowerShell child that runs <paramref name="script"/> after defining <c>Show</c>, which writes text with
+    /// each control character as <c>&lt;n&gt;</c>, so ESC shows on the screen instead of starting a sequence.
+    /// </summary>
+    private static TestSession ConsoleProgram(string script) => new(
+        "powershell.exe -NoLogo -NoProfile -EncodedCommand " + Convert.ToBase64String(Encoding.Unicode.GetBytes(
+            "function Show($s) { ($s.ToCharArray() | ForEach-Object { if ([int]$_ -lt 32 -or [int]$_ -eq 127) { \"<$([int]$_)>\" } else { \"$_\" } }) -join '' }\n" + script)),
+        cols: 200);
+
+    [Fact]
+    public void AConsoleProgramReadsTheRepliesToItsQueries()
+    {
+        // The queries fastfetch and other image tools send: cursor position, device attributes, XTVERSION, and a Kitty
+        // graphics query. ConPTY reads a cursor position report as the F3 key, and drops the Kitty reply, unless
+        // ConPty sends them in the form win32 input mode needs.
+        using var s = ConsoleProgram("""
+            $e = [char]27
+            [Console]::Write("$e[6n$e[c$e[>q$e" + "_Gi=31,s=1,v=1,a=q,t=d,f=24;AAAA$e\")
+            $got = ""; $quiet = [Diagnostics.Stopwatch]::StartNew()
+            while ($quiet.ElapsedMilliseconds -lt 1500) {
+                if ([Console]::KeyAvailable) { $got += [Console]::ReadKey($true).KeyChar; $quiet.Restart() } else { Start-Sleep -Milliseconds 10 }
+            }
+            [Console]::Write("`r`ngot " + (Show $got) + " end`r`n")
+            """);
+        s.WaitForScreen(new Regex(@"got .* end"));
+        var got = Regex.Match(s.Session.ReadScreenText(), "got (.*) end").Groups[1].Value;
+        Assert.Matches(@"<27>\[\d+;\d+R", got);
+        Assert.Matches(@"<27>\[\?[\d;]+c", got);
+        Assert.Contains("<27>P>|zinc", got);
+        Assert.Contains("<27>_Gi=31;OK<27>\\", got);
+    }
+
+    [Fact]
+    public void AConsoleProgramGetsEscapeAndAltKeysWhole()
+    {
+        // Once ConPTY has had a win32 input record, it holds back a lone ESC (or ESC [) as the start of a sequence, and
+        // the next key would arrive merged with it as Alt+key. ConPty sends those keys as records instead.
+        using var s = ConsoleProgram("""
+            [Console]::Write("ready`r`n")
+            $keys = @()
+            do { $k = [Console]::ReadKey($true); $keys += "$([int]$k.KeyChar)/$([int]$k.Modifiers)" } until ($k.KeyChar -eq 'q')
+            [Console]::Write("keys " + ($keys -join ' ') + " end`r`n")
+            """);
+        s.WaitForScreen("ready");
+        s.Session.SendInput("\e");
+        s.Session.SendInput("\e[");
+        s.Session.SendInput("\e\x7f");
+        s.Session.SendInput("\e\e");
+        s.Session.SendInput("q");
+        s.WaitForScreen(new Regex(@"keys .* end"));
+
+        // Escape, Alt+[ (whatever else the layout needs for [), Alt+Backspace, Alt+Escape as two Escapes, and q, with
+        // ConsoleModifiers' Alt = 1.
+        Assert.Matches(@"keys 27/0 91/\d+ 8/1 27/0 27/0 113/0 end", s.Session.ReadScreenText());
+    }
+
+    [Fact]
+    public void AProgramReadingVtInputGetsAltEscapeAsTwoEscapes()
+    {
+        // ESC ESC is Alt+Escape. If Zinc sent those two bytes as they are, ConPTY would hold back the second ESC until the next key.
+        using var s = ConsoleProgram("""
+            Add-Type -Name K -Namespace W -MemberDefinition '[DllImport("kernel32.dll")] public static extern IntPtr GetStdHandle(int n); [DllImport("kernel32.dll")] public static extern bool SetConsoleMode(IntPtr h, uint m); [DllImport("kernel32.dll", CharSet=CharSet.Unicode)] public static extern bool ReadConsoleW(IntPtr h, char[] b, uint n, out uint r, IntPtr c);'
+            $h = [W.K]::GetStdHandle(-10); [void][W.K]::SetConsoleMode($h, 0x200) # ENABLE_VIRTUAL_TERMINAL_INPUT only
+            [Console]::Write("ready`r`n")
+            $got = ''; $buf = New-Object char[] 64; $r = 0
+            do { [void][W.K]::ReadConsoleW($h, $buf, 64, [ref]$r, [IntPtr]::Zero); $got += -join $buf[0..($r-1)] } until ($got.Length -ge 2)
+            [Console]::Write("got " + (Show $got) + " end`r`n")
+            """);
+        s.WaitForScreen("ready");
+        s.Session.SendInput("\e\e");
+        s.WaitForScreen(new Regex(@"got .* end"));
+        Assert.Contains("got <27><27> end", s.Session.ReadScreenText());
+    }
+
     [Fact]
     public void SizeReportsAreAnswered()
     {

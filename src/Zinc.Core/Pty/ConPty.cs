@@ -23,6 +23,9 @@ public sealed unsafe partial class ConPty : IDisposable
     private readonly object _writeLock = new();
     private int _closed;
 
+    /// <summary>Whether ConPTY has win32 input mode on (<see cref="Win32InputMode"/>). Set by the reader thread.</summary>
+    private volatile bool _win32Input;
+
     /// <summary>
     /// True when the out-of-box ConPTY (conpty.dll + OpenConsole.exe from the
     /// Microsoft.Windows.Console.ConPTY package) is next to the app. Otherwise
@@ -202,6 +205,36 @@ public sealed unsafe partial class ConPty : IDisposable
 
     public void Write(string text) => Write(Encoding.UTF8.GetBytes(text));
 
+    /// <summary>Sends what the user typed, pasted, or clicked, with the keys ConPTY would hold back sent as win32 input records.</summary>
+    public void WriteInput(ReadOnlySpan<byte> data)
+    {
+        if (_win32Input && Win32InputMode.EncodeKey(data) is { } records)
+        {
+            Write(records);
+        }
+        else
+        {
+            Write(data);
+        }
+    }
+
+    /// <summary>
+    /// Sends the terminal's reply to a query, in a form ConPTY hands to the program as text. The replies to ConPTY's own
+    /// queries (its cursor position and device attributes requests) go the same way, and ConPTY takes those out of the
+    /// input before the program sees them.
+    /// </summary>
+    public void WriteReply(ReadOnlySpan<byte> data)
+    {
+        if (_win32Input && Win32InputMode.EncodeReply(data) is { } records)
+        {
+            Write(records);
+        }
+        else
+        {
+            Write(data);
+        }
+    }
+
     public void Resize(short cols, short rows)
     {
         if (Volatile.Read(ref _closed) == 0)
@@ -240,6 +273,15 @@ public sealed unsafe partial class ConPty : IDisposable
             if (n <= 0)
             {
                 break;
+            }
+
+            if (Win32InputMode.FindChange(buffer.AsSpan(0, n)) is { } win32Input)
+            {
+                _win32Input = win32Input;
+                if (win32Input)
+                {
+                    Write(Win32InputMode.Prime);
+                }
             }
 
             try
