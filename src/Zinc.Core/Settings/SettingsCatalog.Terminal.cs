@@ -6,7 +6,7 @@ public static partial class SettingsCatalog
     private static SettingDef[] TerminalSettings() =>
     [
         new("terminal", "Shell", "terminal.shell-integration", "Shell integration",
-            "Marks prompts and commands in PowerShell, bash, and zsh (WSL too), so you can jump between prompts, copy a command's output, and see which commands failed.",
+            "Marks prompts and commands in PowerShell, bash, zsh, cmd, and elvish (WSL too), so you can jump between prompts, copy a command's output, and see which commands failed.",
             SettingKind.Choice)
             {
                 Choices = [new("On", "auto"), new("Off", "off")],

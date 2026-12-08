@@ -17,7 +17,7 @@ Zinc is in alpha and free. Download the installer from the [latest release](http
 
 **Workspaces, panes, and tabs.** A workspace holds one project's terminals, split into panes, and each pane can hold tabs. Workspaces sit along the top or in a sidebar, and Zinc reopens all of them where you left them, with fresh shells in the same folders.
 
-**Shell integration.** Zinc loads its integration into PowerShell, bash, zsh, fish, nushell, elvish, and cmd (fullest with Clink) without you editing a profile. Each command gets a mark in the gutter, and you can jump between prompts, copy a command's output, or click to move the cursor along the line you're typing.
+**Shell integration.** Zinc loads its integration into PowerShell, bash, zsh, elvish, and cmd (fullest with Clink) without you editing a profile. Zinc also reads the marks that fish and nushell send on their own. Each command gets a mark in the gutter, and you can jump between prompts, copy a command's output, or click to move the cursor along the line you're typing.
 
 **Notifications.** A dot on the tab or workspace, and a Windows notification if you're elsewhere, says what happened: a command finished, failed, or is waiting for you.
 
@@ -27,7 +27,7 @@ Zinc is in alpha and free. Download the installer from the [latest release](http
 
 **Windows integration.** Zinc uses Mica, and it has a tray icon, a quick terminal on a global hotkey, the Windows default terminal, a jump list, and an "Open in Zinc" entry in Explorer. Zinc finds your shells on its own, including WSL distros, Git Bash, MSYS2, and SSH hosts. It can find the Visual Studio developer shells too, once you turn that on in Settings.
 
-**Scripting.** `zn`, the command-line tool, opens and arranges windows, workspaces, and panes. Once you turn on remote control, it can also type into terminals and read them.
+**Scripting.** `zn`, the command-line tool, opens and arranges windows, workspaces, and panes, and it can type into terminals and read them. It works once you turn on "Remote control" in Settings.
 
 ## Installing
 
