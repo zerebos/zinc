@@ -258,6 +258,8 @@ internal sealed partial class SettingsWindow : Window
         Content = root;
         SetTitleBar(titleBar);
         Render();
+        var cloak = WindowCloak.UntilDrawn(this, root, WindowCloak.XamlSettle);
+        Closed += (_, _) => cloak?.Stop();
     }
 
     /// <summary>Empties the search box and goes back to the section it was searched from.</summary>

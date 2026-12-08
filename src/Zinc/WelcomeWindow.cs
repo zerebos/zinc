@@ -118,10 +118,12 @@ internal sealed partial class WelcomeWindow : Window
         ShowPanes();
         UpdatePreview();
         ShowPage(0);
+        var cloak = WindowCloak.UntilDrawn(this, root, WindowCloak.XamlSettle);
 
         // Closing it is skipping it.
         Closed += (_, _) =>
         {
+            cloak?.Stop();
             if (!_finished)
             {
                 _finished = true;

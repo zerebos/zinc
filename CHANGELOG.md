@@ -26,7 +26,7 @@ made from.
 ### Fixed
 - With a font that has no Nerd Font icons, like Fira Code or Consolas, the icons in a Powerline prompt or a file listing now show, drawn from the Cascadia Mono NF that comes with Zinc. Before, they showed as empty boxes unless you added a Nerd Font in `Settings > Appearance > Font > Fallback fonts`.
 - Running a program like `zn` or `git` in PowerShell no longer flashes the path to `pwsh.exe` in the tab, the pane header, and the title bar as the program finishes, and quick commands in Command Prompt no longer flash their command line there. A title a program sets now shows once it has lasted 0.3 seconds, as a command does, so a title from `vim` or `htop` takes that long to appear.
-- A new window no longer flashes black and then gray as it opens. It now shows once its workspaces are drawn.
+- A new window no longer flashes black and then gray as it opens. The window now shows once its workspaces are drawn. The Settings and welcome windows open the same way, once their content is drawn.
 - In OSH, a command you type before the prompt has finished drawing is now tracked like any other. The tab and the command center show the command while it runs, and Zinc knows how long it took.
 - The schemes' license file no longer shows as a color scheme called "LICENSE.txt" in `Settings > Appearance > Colors > Color scheme`, the command palette, or the welcome window.
 - Zinc no longer crashes when the scrollback drops its oldest lines while the cursor is on them, or when narrowing a pane cuts a wide character in two, like a CJK character or an emoji.
