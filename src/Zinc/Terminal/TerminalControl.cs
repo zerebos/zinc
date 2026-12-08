@@ -171,15 +171,15 @@ public sealed partial class TerminalControl : UserControl
     /// command while one runs. Otherwise it's the title the program set, or "" for the profile's name.
     /// </summary>
     public string Title => ShellTitle.Choose(_config.ShellTitles, _config.ProgramTitles, _session?.AtPrompt, CurrentFolder,
-        RunningCommand?.Text, RunningCommand?.Started, DateTime.UtcNow, _programTitle, _runningProgramTitle.Leading(DateTime.UtcNow), UserHome);
+        RunningCommand?.Text, RunningCommand?.Started, DateTime.UtcNow, ProgramTitleNow, _runningProgramTitle.Leading(DateTime.UtcNow), UserHome);
 
     /// <summary>Whether <see cref="Title"/> is the shell's folder, which a tab label then shortens from its start.</summary>
     public bool TitleIsFolder => ShellTitle.ChoosesFolder(_config.ShellTitles, _config.ProgramTitles, _session?.AtPrompt, CurrentFolder,
-        RunningCommand?.Text, RunningCommand?.Started, DateTime.UtcNow, _programTitle, _runningProgramTitle.Leading(DateTime.UtcNow));
+        RunningCommand?.Text, RunningCommand?.Started, DateTime.UtcNow, ProgramTitleNow, _runningProgramTitle.Leading(DateTime.UtcNow));
 
     /// <summary>A one-tab pane header's title (<see cref="ShellTitle.Header"/>): what leads, and the quieter text after it.</summary>
     public HeaderTitle HeaderTitle(string profileName) => ShellTitle.Header(_config.ProgramTitles, _session?.AtPrompt, CurrentFolder,
-        RunningCommand?.Text, RunningCommand?.Started, DateTime.UtcNow, _programTitle, _runningProgramTitle.Leading(DateTime.UtcNow), UserHome, profileName);
+        RunningCommand?.Text, RunningCommand?.Started, DateTime.UtcNow, ProgramTitleNow, _runningProgramTitle.Leading(DateTime.UtcNow), UserHome, profileName);
 
     /// <summary>The shell's folder to show after <paramref name="title"/> (<see cref="ShellTitle.FolderAfter"/>), if any.</summary>
     public string? FolderAfter(string title) => CurrentFolder is { } folder ? ShellTitle.FolderAfter(title, folder, UserHome) : null;
@@ -195,6 +195,13 @@ public sealed partial class TerminalControl : UserControl
     private static readonly string UserHome = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
 
     private string _programTitle = "";
+
+    /// <summary>When the shell started, if Zinc set it up to mark its prompts. Null for any other program.</summary>
+    private DateTime? _marksExpectedSince;
+
+    /// <summary>The program's title, or "" while a new terminal waits for its shell's first prompt (<see cref="ShellTitle.ProgramTitleAt"/>).</summary>
+    private string ProgramTitleNow =>
+        ShellTitle.ProgramTitleAt(_programTitle, _marksExpectedSince != null, _session?.AtPrompt, _marksExpectedSince, DateTime.UtcNow);
 
     /// <summary>The titles the running command's program set (vim's own name wins over the command's).</summary>
     private readonly RunningProgramTitle _runningProgramTitle = new();
@@ -233,7 +240,11 @@ public sealed partial class TerminalControl : UserControl
     {
         _headerTimer?.Stop();
         var now = DateTime.UtcNow;
-        var waits = new[] { ShellTitle.UntilLeads(running, now), _runningProgramTitle.UntilNewestLeads(now) };
+        var waits = new[]
+        {
+            ShellTitle.UntilLeads(running, now), _runningProgramTitle.UntilNewestLeads(now),
+            ShellTitle.UntilFirstPromptWaitEnds(_marksExpectedSince != null, _session?.AtPrompt, _marksExpectedSince, now),
+        };
         if (waits.Where(w => w > TimeSpan.Zero).Min() is { } left)
         {
             if (_headerTimer == null)
@@ -729,6 +740,7 @@ public sealed partial class TerminalControl : UserControl
                 if (launch.CommandLine != _commandLine || launch.Environment.Count > 0)
                 {
                     Log.Write($"pane: shell integration: {launch.CommandLine} (+{launch.Environment.Count} variables)");
+                    _marksExpectedSince = DateTime.UtcNow;
                 }
             }
 

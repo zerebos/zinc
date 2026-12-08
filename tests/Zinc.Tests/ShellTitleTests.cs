@@ -14,6 +14,27 @@ public class ShellTitleTests
     private static readonly double Leads = ShellTitle.CommandLeadsAfter.TotalSeconds;
 
     [Fact]
+    public void ANewTerminalKeepsItsProfilesNameUntilTheFirstPrompt()
+    {
+        const string path = "C:\\Program Files\\PowerShell\\7\\pwsh.exe"; // what pwsh sets as it starts
+        var started = Now.AddSeconds(-0.5);
+        string Program(bool marksExpected, bool? atPrompt, DateTime? since) => ShellTitle.ProgramTitleAt(path, marksExpected, atPrompt, since, Now);
+
+        // A shell Zinc set up hasn't shown a prompt yet, so the title is empty and the tab shows the profile's name.
+        Assert.Equal("", Title(null, program: Program(true, null, started)));
+        Assert.Equal(ShellTitle.FirstPromptWait - TimeSpan.FromSeconds(0.5), ShellTitle.UntilFirstPromptWaitEnds(true, null, started, Now));
+
+        // The first prompt ends the wait, and so does reaching `FirstPromptWait`. After either one, the program's title shows.
+        Assert.Equal(path, Program(true, true, started));
+        Assert.Equal(path, Title(null, program: Program(true, null, Now - ShellTitle.FirstPromptWait)));
+        Assert.Null(ShellTitle.UntilFirstPromptWaitEnds(true, null, Now - ShellTitle.FirstPromptWait, Now));
+
+        // A program Zinc didn't set up has only its own title, so it never waits.
+        Assert.Equal(path, Title(null, program: Program(false, null, started)));
+        Assert.Null(ShellTitle.UntilFirstPromptWaitEnds(false, null, started, Now));
+    }
+
+    [Fact]
     public void AQuickCommandNeverNamesTheTab()
     {
         // For a quick command like ls or git status, the folder stays, as in a pane header, until the command has run

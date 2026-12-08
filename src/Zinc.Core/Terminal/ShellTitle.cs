@@ -15,7 +15,8 @@ public sealed record HeaderTitle(string Lead, string? Detail, bool LeadIsFolder 
 /// while the shell waits at its prompt, and the command while one runs. A title the running program sets itself (vim,
 /// htop) wins until the program ends. The command and that title each wait <see cref="CommandLeadsAfter"/> before they
 /// show. The command's wait starts when the command starts, and the title's wait starts when the program sets it
-/// (<see cref="RunningProgramTitle"/>). Shells that mark nothing get the program's title.
+/// (<see cref="RunningProgramTitle"/>). Shells that mark nothing get the program's title. A shell that Zinc set up keeps
+/// its profile's name until its first prompt (<see cref="UntilFirstPromptWaitEnds"/>).
 /// </summary>
 public static partial class ShellTitle
 {
@@ -90,6 +91,36 @@ public static partial class ShellTitle
         var left = CommandLeadsAfter - (now - at);
         return left > TimeSpan.Zero ? left : TimeSpan.Zero;
     }
+
+    /// <summary>
+    /// How long a new terminal waits for its shell's first prompt before it shows a title the shell set. pwsh
+    /// and cmd set their own path as the title while they start, which would show for a moment before the folder does.
+    /// </summary>
+    public static readonly TimeSpan FirstPromptWait = TimeSpan.FromSeconds(3);
+
+    /// <summary>
+    /// How much longer, as of <paramref name="now"/>, a new terminal keeps its profile's name, or null when it
+    /// doesn't. It keeps the name while its shell has marked no prompt, for at most <see cref="FirstPromptWait"/> after
+    /// <paramref name="started"/>. Only a shell that Zinc set up to mark its prompts (<paramref name="marksExpected"/>)
+    /// waits, because any other program has only its own title to show.
+    /// </summary>
+    public static TimeSpan? UntilFirstPromptWaitEnds(bool marksExpected, bool? atPrompt, DateTime? started, DateTime now)
+    {
+        if (!marksExpected || atPrompt != null || started is not { } at)
+        {
+            return null;
+        }
+
+        var left = FirstPromptWait - (now - at);
+        return left > TimeSpan.Zero ? left : null;
+    }
+
+    /// <summary>
+    /// The program's title as <see cref="Choose"/> and <see cref="Header"/> take it, which is "" while a new terminal
+    /// waits for its shell's first prompt (<see cref="UntilFirstPromptWaitEnds"/>), so the profile's name stays.
+    /// </summary>
+    public static string ProgramTitleAt(string programTitle, bool marksExpected, bool? atPrompt, DateTime? started, DateTime now) =>
+        UntilFirstPromptWaitEnds(marksExpected, atPrompt, started, now) != null ? "" : programTitle;
 
     /// <summary>
     /// A one-tab pane header's title: what leads, and quieter text after it. At the prompt the folder leads and the
