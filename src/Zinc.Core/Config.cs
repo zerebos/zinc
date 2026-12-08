@@ -828,11 +828,19 @@ public sealed record Config
 
     /// <summary>
     /// The folder to start in, which is <see cref="WorkingDirectory"/> with <c>~</c>, <c>home</c> and
-    /// <c>%VARIABLES%</c> expanded, or the user's home.
+    /// <c>%VARIABLES%</c> expanded, or the user's home. It's also the user's home for a WSL profile whose folder is in
+    /// the distro, because that folder goes in the command (<see cref="ShellResolver.ForProfile"/>) and the process
+    /// itself needs a Windows folder.
     /// </summary>
     public string ResolveWorkingDirectory()
     {
         var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        if (WorkingDirectory is { } folder && (folder.StartsWith('~') || folder.StartsWith('/')) &&
+            Command is { } command && ShellDirectory.IsWsl(command))
+        {
+            return home;
+        }
+
         return WorkingDirectory switch
         {
             null or "~" or "home" => home,

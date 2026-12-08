@@ -340,4 +340,18 @@ public class ConfigFileTests : IDisposable
         Assert.Equal("wsl.exe", ShellResolver.ForProfile(new Config { Command = "wsl.exe" }));
         Assert.Equal("cmd.exe", ShellResolver.ForProfile(new Config(), _ => ""));
     }
+
+    [Fact]
+    public void AWslProfilesFolderGoesInItsCommand()
+    {
+        var found = new Config { Command = "wsl.exe --distribution-id {1} --cd ~", WorkingDirectory = "~/code" };
+        Assert.Equal("wsl.exe --cd \"~/code\" --distribution-id {1}", ShellResolver.ForProfile(found));
+        // The process itself starts in a Windows folder, which a folder in the distro isn't.
+        Assert.Equal(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), found.ResolveWorkingDirectory());
+
+        // Without a folder, the command is the profile's own. A profile for a shell other than WSL never gets its folder
+        // in the command.
+        Assert.Equal("wsl.exe --distribution-id {1} --cd ~", ShellResolver.ForProfile(found with { WorkingDirectory = null }));
+        Assert.Equal("pwsh.exe", ShellResolver.ForProfile(new Config { Command = "pwsh.exe", WorkingDirectory = "~/code" }));
+    }
 }

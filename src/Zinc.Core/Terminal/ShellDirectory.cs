@@ -75,14 +75,7 @@ public static class ShellDirectory
         if (IsWsl(command))
         {
             // POSIX, or home-relative, because wsl --cd understands "~" and "~/sub" (checked).
-            if (!directory.StartsWith('/') && directory != "~" && !directory.StartsWith("~/", StringComparison.Ordinal))
-            {
-                return null; // a Windows path, where the tab's usual start works
-            }
-
-            var exe = FirstToken(command);
-            var rest = System.Text.RegularExpressions.Regex.Replace(command[exe.Length..], @"\s--cd\s+(""[^""]*""|\S+)", "");
-            return ($"{exe} --cd \"{directory}\"{rest}", null);
+            return IsLinuxPath(directory) ? (WithCd(command, directory), null) : null; // null for a Windows path, where the tab's usual start works
         }
 
         if (directory.Length >= 2 && directory[1] == ':' || directory.StartsWith(@"\\"))
@@ -95,6 +88,44 @@ public static class ShellDirectory
         return msys.Success
             ? (command, $"{char.ToUpperInvariant(msys.Groups[1].Value[0])}:{(msys.Groups[2].Value is { Length: > 0 } p ? p : "/")}".Replace('/', '\\'))
             : null;
+    }
+
+    /// <summary>
+    /// A WSL <paramref name="command"/> that starts in <paramref name="folder"/>, a profile's <c>working-directory</c>,
+    /// which takes the place of any <c>--cd</c> the command has. wsl.exe reads the folder itself. <c>~</c> is the Linux
+    /// home, a path that starts with <c>/</c> is a Linux path, and anything else is a Windows path, which wsl.exe
+    /// translates with the distro's own mount settings. <c>home</c> and <c>~\sub</c> become <c>~</c> and
+    /// <c>~/sub</c>, and a Windows path can use <c>%VARIABLES%</c>.
+    /// </summary>
+    public static string WslStartIn(string command, string folder)
+    {
+        var s = folder.Trim().Trim('"');
+        if (s == "home")
+        {
+            s = "~";
+        }
+        else if (s.StartsWith(@"~\", StringComparison.Ordinal))
+        {
+            s = "~/" + s[2..].Replace('\\', '/');
+        }
+        else if (!IsLinuxPath(s))
+        {
+            s = Environment.ExpandEnvironmentVariables(s);
+        }
+
+        return WithCd(command, s);
+    }
+
+    /// <summary>Whether wsl.exe's <c>--cd</c> reads <paramref name="folder"/> as a folder in the distro: <c>~</c>, <c>~/sub</c>, or <c>/sub</c>.</summary>
+    public static bool IsLinuxPath(string folder) =>
+        folder.StartsWith('/') || folder == "~" || folder.StartsWith("~/", StringComparison.Ordinal);
+
+    /// <summary>A WSL command with <paramref name="directory"/> as its <c>--cd</c>, in place of any it had.</summary>
+    private static string WithCd(string command, string directory)
+    {
+        var exe = FirstToken(command);
+        var rest = System.Text.RegularExpressions.Regex.Replace(command[exe.Length..], @"\s--cd\s+(""[^""]*""|\S+)", "");
+        return $"{exe} --cd \"{directory}\"{rest}";
     }
 
     /// <summary>

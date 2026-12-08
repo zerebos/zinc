@@ -30,6 +30,7 @@ made from.
 - In OSH, a command you type before the prompt has finished drawing is now tracked like any other. The tab and the command center show the command while it runs, and Zinc knows how long it took.
 - The schemes' license file no longer shows as a color scheme called "LICENSE.txt" in `Settings > Appearance > Colors > Color scheme`, the command palette, or the welcome window.
 - Deleting one of your color schemes in Settings now also takes the scheme out of every profile that chose it. Before, those profiles kept the deleted scheme's name, and Zinc warned that it couldn't find the scheme.
+- A WSL profile now starts in its "Starting folder" (`working-directory`). Before, a WSL profile that Zinc found always started in your home folder in Linux, whatever the setting said. In a WSL profile, `~` is your home folder in Linux, a path that starts with `/` is a folder in the distro, and a Windows path like `C:\src` opens at its path in the distro, like `/mnt/c/src`.
 - Zinc no longer crashes when the scrollback drops its oldest lines while the cursor is on them, or when narrowing a pane cuts a wide character in two, like a CJK character or an emoji.
 - A Kitty graphics image with a negative z-index now shows under the text and over colored cell backgrounds, as the protocol says. Only a z-index below -1,073,741,824 puts an image under the backgrounds.
 - Selecting wide characters highlights exactly what gets copied, and a wide character that wrapped onto the next line is copied too.

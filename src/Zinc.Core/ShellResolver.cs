@@ -1,4 +1,5 @@
 using System.Text;
+using Zinc.Terminal;
 
 namespace Zinc;
 
@@ -56,7 +57,10 @@ public static class ShellResolver
     {
         if (profile.Command is { } command)
         {
-            return command;
+            // wsl.exe opens a WSL profile's folder itself, so the folder goes in the command.
+            return !string.IsNullOrWhiteSpace(profile.WorkingDirectory) && ShellDirectory.IsWsl(command)
+                ? ShellDirectory.WslStartIn(command, profile.WorkingDirectory)
+                : command;
         }
 
         // PowerShell 7, then Windows PowerShell, then cmd.

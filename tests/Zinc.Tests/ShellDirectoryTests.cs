@@ -95,6 +95,24 @@ public class ShellDirectoryTests
     public void WslStartsInAHomeRelativeFolder() =>
         Assert.Equal("wsl.exe --cd \"~/src\" -d Fedora", ShellDirectory.LaunchIn(Wsl, "~/src")?.Command);
 
+    [Theory]
+    [InlineData("~/code", "wsl.exe --cd \"~/code\" -d Fedora")]
+    [InlineData("/srv/app", "wsl.exe --cd \"/srv/app\" -d Fedora")]
+    [InlineData("home", "wsl.exe --cd \"~\" -d Fedora")]
+    [InlineData(@"~\code\app", "wsl.exe --cd \"~/code/app\" -d Fedora")]
+    [InlineData(@"C:\src", "wsl.exe --cd \"C:\\src\" -d Fedora")] // wsl.exe translates a Windows path itself
+    public void AWslProfileStartsInItsOwnFolder(string folder, string expected) =>
+        Assert.Equal(expected, ShellDirectory.WslStartIn(Wsl, folder));
+
+    [Fact]
+    public void AWslProfilesFolderReplacesTheCommandsOwnAndExpandsVariables()
+    {
+        const string found = "wsl.exe --distribution-id {1} --cd ~";
+        Assert.Equal("wsl.exe --cd \"/srv/app\" --distribution-id {1}", ShellDirectory.WslStartIn(found, "/srv/app"));
+        Assert.Equal($"wsl.exe --cd \"{Environment.GetEnvironmentVariable("SystemRoot")}\" --distribution-id {{1}}",
+            ShellDirectory.WslStartIn(found, "%SystemRoot%"));
+    }
+
     [Fact]
     public void SessionKeepsWhatTheShellLastReported()
     {
