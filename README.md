@@ -11,7 +11,7 @@ Group a project's tabs and splits into a workspace, and they reopen where you le
 
 Underneath, it's precise in what it draws and in how you tune it. Box lines, blocks, and Powerline shapes meet without seams in any font, and every setting says what it does and applies the moment you change it.
 
-Zinc is in alpha and free. Download the installer from the [latest release](https://github.com/zerebos/zinc/releases/latest) or from [zincterminal.dev](https://zincterminal.dev).
+Zinc is free. Download the installer from the [latest release](https://github.com/zerebos/zinc/releases/latest) or from [zincterminal.dev](https://zincterminal.dev).
 
 ## What's in it
 
@@ -52,6 +52,8 @@ The default keys follow Windows Terminal's, so `Ctrl+Shift+T` opens a tab and `A
 - Default terminal mode needs Windows Terminal installed (its console host does the other half).
 - Shell integration doesn't reach a bash in WSL whose startup files replace `PROMPT_COMMAND` (a bash started directly, like Git Bash, is fine), elvish inside WSL, YSH, or xonsh. Without Clink, cmd reports no exit codes.
 - Git Bash and MSYS2 programs write to a console a few bytes at a time, so very large colorful output from them is slow in any Windows terminal (native programs and WSL are fine).
+
+The [roadmap](ROADMAP.md) has what's planned next, what isn't planned, and why.
 
 ## Building from source
 
