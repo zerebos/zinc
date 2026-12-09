@@ -200,8 +200,9 @@ The version shows in Settings > About, and Zinc answers programs that ask the te
 To make a release:
 
 1. Rename `## Unreleased` in `CHANGELOG.md` to `## <version> (<date>)`, and add a new, empty Unreleased above it. The changelog is for users, newest first, with `### New`, `### Changed`, and `### Fixed` under each version. The test builds from before the first release keep their old headings, `## 0.1.0-dev.N (<date>)`.
-2. Commit that, tag the commit `v<version>`, and push both.
-3. The release workflow (`.github/workflows/release.yml`) builds and tests the tagged commit, packs it with [Velopack](https://velopack.io) and publishes it under the repository's GitHub Releases, marked as a pre-release when the version has a label, like `pre.1` or `rc.1`.
+2. Bring `ROADMAP.md` up to date. Take out the items this release ships, and add or move items so the roadmap matches what's planned. The roadmap has no dates that would prompt a review, so each release is when the roadmap gets checked against the code.
+3. Commit both files, tag the commit `v<version>`, and push the commit and the tag.
+4. The release workflow (`.github/workflows/release.yml`) builds and tests the tagged commit, packs it with [Velopack](https://velopack.io), and publishes it under the repository's GitHub Releases, marked as a pre-release when the version has a label, like `pre.1` or `rc.1`.
 
 The workflow refuses a tag that doesn't match the version the build works out, a version that isn't above every earlier release, a version with no changelog entry, and a changelog with notes still under Unreleased. The release gets `Zinc-win-Setup.exe` (a per-user install, with no admin prompt), the update packages, `releases.win.json` (what installed copies check once a day), `Zinc-win-Portable.zip`, and `zinc-reference.json` and `config.schema.json` for that version. The .NET runtime and the Windows App SDK are inside, at about 60 MB. ARM64 goes into the same release, built and tested on GitHub's `windows-11-arm` runner: `Zinc-win-arm64-Setup.exe`, its update packages, `releases.win-arm64.json`, and `Zinc-win-arm64-Portable.zip`. The release's notes start with links to the installers and portable zips, then the version's changelog entry under "What's new", and every file gets a label that says what it's for (`release-page.ps1`).
 
