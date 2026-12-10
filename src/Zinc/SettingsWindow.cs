@@ -77,7 +77,7 @@ internal sealed partial class SettingsWindow : Window
         SystemBackdrop = TestHooks.Deterministic ? null : new MicaBackdrop();
         WindowIcon.Apply(this, Path.Combine(AppContext.BaseDirectory, "Assets", "Zinc.ico"));
         Updater.Changed += ShowUpdateStatus;
-        Closed += (_, _) => Updater.Changed -= ShowUpdateStatus;
+        this.OnClosed(() => Updater.Changed -= ShowUpdateStatus);
 
         // The search box is in the title bar, like the main window's command center and like the search boxes in Store,
         // Photos and WinUI Gallery. It shows no suggestions. Typing shows the results page, Enter goes to the first
@@ -259,7 +259,10 @@ internal sealed partial class SettingsWindow : Window
         SetTitleBar(titleBar);
         Render();
         var cloak = WindowCloak.UntilDrawn(this, root, WindowCloak.XamlSettle);
-        Closed += (_, _) => cloak?.Stop();
+        this.OnClosed(() => cloak?.Stop());
+        // The title bar control holds on to its content, the search box, after the window closes. The search box refers
+        // to the window, so the content is cleared to let the closed window be collected.
+        this.OnClosed(() => titleBar.Content = null);
     }
 
     /// <summary>Empties the search box and goes back to the section it was searched from.</summary>

@@ -284,12 +284,12 @@ internal sealed partial class SettingsWindow
             }
         });
         ShaderLoader.FileChanged += Changed;
-        Closed += (_, _) =>
+        this.OnClosed(() =>
         {
             closed = true; // a notice already queued, or a row's check still running, finds the window gone
             _shaderRows = null;
             ShaderLoader.FileChanged -= Changed;
-        };
+        });
     }
 
     // Folders added since config.toml was last read (the library lists them at once).

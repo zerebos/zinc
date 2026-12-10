@@ -34,7 +34,7 @@ public sealed partial class MainWindow
         // Held in a field, because an unreferenced DispatcherQueueTimer is collected and stops firing.
         var timer = _replayTimer = DispatcherQueue.CreateTimer();
         timer.Interval = TimeSpan.FromSeconds(1);
-        timer.Tick += (_, _) =>
+        timer.OnTick(replay =>
         {
             if (!queue.TryDequeue(out var chord))
             {
@@ -352,7 +352,7 @@ public sealed partial class MainWindow
                 // The pane gets it first, like a real key press, so pane actions such as copy and find run there.
                 tab.Active.Control.Invoke(invocation);
             }
-        };
+        });
         timer.Start();
     }
 

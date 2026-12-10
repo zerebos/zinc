@@ -142,6 +142,12 @@ public sealed partial class TerminalControl : UserControl
     private readonly TerminalRenderer _renderer;
     private readonly DispatcherTimer _blinkTimer;
 
+    private void OnBlink(object? sender, object e)
+    {
+        _blinkOn = !_blinkOn;
+        Redraw();
+    }
+
     private TerminalSession? _session;
     private SelectionGesture? _selection;
     private ushort _cols, _rows;
@@ -366,11 +372,7 @@ public sealed partial class TerminalControl : UserControl
         }
 
         _blinkTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(530) };
-        _blinkTimer.Tick += (_, _) =>
-        {
-            _blinkOn = !_blinkOn;
-            Redraw();
-        };
+        _blinkTimer.Tick += OnBlink;
 
         // Hosts like TabView unload hidden content and reload it when shown again, and
         // pane layouts re-parent panes, so the pane's lifetime is explicit (Close) rather
@@ -945,6 +947,7 @@ public sealed partial class TerminalControl : UserControl
         _closing.Cancel(); // a clipboard question still open gets no for an answer, and UpdateGrid and UpdateScale stop
         StopShaders();
         _blinkTimer.Stop();
+        _blinkTimer.Tick -= OnBlink; // left on, it would keep the closed pane alive
         _animationTimer?.Stop();
         // The window's events would otherwise reach a closed pane (a monitor change would rerun SetFont on the disposed
         // renderer) and keep it alive for the window's life.

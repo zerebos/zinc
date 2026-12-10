@@ -246,11 +246,11 @@ public partial class App : Application
                 _settingsBounds = bounds;
             }
         };
-        settings.Closed += (_, _) =>
+        settings.OnClosed(() =>
         {
             _settingsSection = settings.Section;
             _settings = null;
-        };
+        });
         // Its writes reach the windows through the config watcher (started if the folder is new).
         settings.Wrote += WatchConfig;
         settings.Activate();
@@ -379,11 +379,11 @@ public partial class App : Application
     private MainWindow Track(MainWindow window)
     {
         _windows.Add(window);
-        window.Closed += (_, _) =>
+        window.OnClosed(() =>
         {
             _windows.Remove(window);
             OnWindowClosed();
-        };
+        });
         window.Activate();
         return window;
     }
@@ -1176,7 +1176,7 @@ public partial class App : Application
             var profile = _config.DefaultProfile;
             _quick = new MainWindow(_config, _keybindings, profile, ShellResolver.ForProfile(profile.Config), quick: true);
             var quick = _quick;
-            _quick.Closed += (_, _) =>
+            _quick.OnClosed(() =>
             {
                 if (_quick == quick)
                 {
@@ -1184,7 +1184,7 @@ public partial class App : Application
                 }
 
                 OnWindowClosed();
-            };
+            });
             _quick.ShowQuick();
         }
         else if (_quick.IsQuickShownAndActive)

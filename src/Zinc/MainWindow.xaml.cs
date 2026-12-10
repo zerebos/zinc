@@ -264,7 +264,7 @@ public sealed partial class MainWindow : Window
         SetUpUpdateNotice();
         ApplyDividerColor();
 
-        Closed += (_, _) =>
+        this.OnClosed(() =>
         {
             // Nothing may reach for this window once it's gone (its AppWindow is null by now), so the
             // timers stop, and the terminals are unwired before they close, so events already
@@ -276,6 +276,7 @@ public sealed partial class MainWindow : Window
             }
 
             _windowClosed = true;
+            Activated -= OnActivated; // left on, it would keep the closed window alive
             Updater.Changed -= ShowUpdateNotice;
             _chromeTimer?.Stop();
             _commandClock?.Stop();
@@ -293,7 +294,7 @@ public sealed partial class MainWindow : Window
                     pane.Control.Close();
                 }
             }
-        };
+        });
     }
 
     /// <summary>How many terminals this window holds (Settings > About's memory row).</summary>

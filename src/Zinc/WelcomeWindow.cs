@@ -121,7 +121,7 @@ internal sealed partial class WelcomeWindow : Window
         var cloak = WindowCloak.UntilDrawn(this, root, WindowCloak.XamlSettle);
 
         // Closing it is skipping it.
-        Closed += (_, _) =>
+        this.OnClosed(() =>
         {
             cloak?.Stop();
             if (!_finished)
@@ -129,7 +129,7 @@ internal sealed partial class WelcomeWindow : Window
                 _finished = true;
                 Finished?.Invoke(null);
             }
-        };
+        });
     }
 
     /// <summary>

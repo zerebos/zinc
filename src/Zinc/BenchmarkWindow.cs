@@ -24,7 +24,7 @@ internal sealed class BenchmarkWindow : Window
         Title = "Zinc Benchmark";
         WindowIcon.Apply(this, Path.Combine(AppContext.BaseDirectory, "Assets", "Zinc.ico"));
         Content = _host;
-        Closed += (_, _) => _closed = true;
+        this.OnClosed(() => _closed = true);
     }
 
     /// <summary>

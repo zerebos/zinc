@@ -84,7 +84,7 @@ internal sealed partial class SettingsWindow
                 Margin = new Thickness(0, 0, 0, 8),
             };
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_previewFrame, "Preview");
-            Closed += (_, _) => _preview.Close();
+            this.OnClosed(() => _preview.Close());
             // The preview can't scroll, and taller rows or a narrow window make its script need more room. So the frame
             // grows to fit the script (and shrinks back), up to a cap past which the top of the script scrolls out of view.
             _preview.PreviewHeightNeeded += needed =>
