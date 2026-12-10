@@ -1,6 +1,10 @@
 <div align="center">
-  <a href="https://zincterminal.dev"><img src="https://zincterminal.dev/brand/app-icon-128.png" height="128" alt="Zinc"></a>
-  <h1 align="center">Zinc</h1>
+  <a href="https://zincterminal.dev">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="src/Zinc/Assets/Brand/quadrant-zinc-dark.svg">
+      <img src="src/Zinc/Assets/Brand/quadrant-zinc-light.svg" alt="Zinc" height="96">
+    </picture>
+  </a>
   <p align="center"><em>Every cell, exactly right.</em></p>
   <img src="https://github.com/user-attachments/assets/b063dd2c-835d-4424-a4d8-afebb85f4bec" alt="Zinc with panes in the card style. It shows a focused card with a Powerline prompt, a file tree, and a box-drawn test summary, beside two smaller cards with a git log and a dev server. Three workspaces run along the top, and one has a green mark because its command finished.">
 </div>
