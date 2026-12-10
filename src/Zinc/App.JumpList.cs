@@ -12,7 +12,8 @@ public partial class App
     /// </summary>
     internal RecentProfiles RecentProfiles { get; private set; } = new();
 
-    // What the list was last written as (Core's key), and the profiles' icon files (finding them probes the disk).
+    // The key (from Core's JumpListPlan) of the list last written or tried, and the profiles' icon files, which are
+    // kept because finding them probes the disk.
     private string? _jumpListKey;
     private readonly Dictionary<string, JumpIcon> _jumpIcons = [];
 
@@ -103,9 +104,11 @@ public partial class App
                 return;
             }
 
+            // A refused or failed write counts as written, so it's tried again only when the list changes. Windows can
+            // refuse every write (with recent items turned off, for one), and this runs on every session save tick.
+            _jumpListKey = key;
             if (JumpListWriter.Write(exe, Build))
             {
-                _jumpListKey = key;
                 Log.Write("jump list: written");
             }
         }

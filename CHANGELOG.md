@@ -7,6 +7,9 @@ made from.
 
 ## Unreleased
 
+### Fixed
+- When Windows refuses Zinc's jump list, Zinc no longer tries to write the list again every two seconds. Windows can refuse the jump list while "Show recently opened items in Start, Jump Lists, and File Explorer" is off in Windows Settings.
+
 ## 0.1.0 (2026-12-08)
 
 ### New
