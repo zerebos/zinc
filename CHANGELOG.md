@@ -8,6 +8,7 @@ made from.
 ## Unreleased
 
 ### Fixed
+- Zinc no longer keeps closed windows and panes in memory until it quits. Before, every Settings window, main window, and pane you closed stayed, so each time you opened Settings, Zinc used about 20 MB more. Zinc's memory use still grows a little the first few times Settings opens.
 - When Windows refuses Zinc's jump list, Zinc no longer tries to write the list again every two seconds. Windows can refuse the jump list while "Show recently opened items in Start, Jump Lists, and File Explorer" is off in Windows Settings.
 
 ## 0.1.0 (2026-12-08)

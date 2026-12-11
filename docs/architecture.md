@@ -119,6 +119,21 @@ The exceptions that reach Zinc's handlers (from the UI thread, from background t
 
 Two smaller rules come from the same place. Code that can run after a window closes checks `_windowClosed`, because the window's `AppWindow` is null by then. And every `DispatcherQueueTimer` lives in a field, because a timer that only a local variable references gets garbage-collected and silently stops firing. Short test runs often finish before the first collection, so `test:gc` forces one.
 
+### What keeps a closed window or pane alive?
+
+You'd expect a closed window to be collected once nothing refers to it, and for XAML's own elements that's what happens. A button whose `Click` handler refers to the window around it is a loop through native code, and XAML still frees both. But a few things sit outside what XAML tracks. A handler on one of them that refers back to its window or pane keeps both alive for good. Nothing fails and nothing is logged. The window is gone from the screen, but its memory stays until Zinc quits.
+
+These are the ones Zinc runs into, each with what the code does about it.
+
+- **A window's own events** (`Closed`, `Activated`, `SizeChanged`, and `VisibilityChanged`). A close handler is added with `OnClosed` (in `Ui.cs`), which takes the handler off the window when it runs. Any other handler on a window is a named method that the close handler removes, as `MainWindow` does with `OnActivated`. The events of a window's `AppWindow` and of its `XamlRoot` don't hold their handlers this way.
+- **A `DispatcherQueueTimer`'s `Tick`.** `OnTick` holds the tick weakly, and keeps the tick alive only while something holds the timer, which is the other reason a timer lives in a field. A XAML `DispatcherTimer` gets a named handler that's removed on close, like the pane's blink timer.
+- **Win2D's elements** (`CanvasSwapChainPanel` and `CanvasControl`). A handler on one is never freed, even for XAML's own `Loaded` and `SizeChanged`, so `SwapChainSurface.Close` and `TerminalControl.RetireCanvas` take off every handler they added. A Win2D element also keeps the panel it was last shown in, along with that panel's other children. In a pane, that panel holds the scrollbar, the input box, and the find box, whose handlers refer to the pane, so `TerminalControl.Close` empties the panel.
+- **`TabView.TabItems`.** A tab in the list lives as long as the `TabView` does. `MainWindow` holds its `TabView`, and the tabs' content refers to the window, so the window's close handler clears the list.
+
+`WindowHandlerTests` reads the app's source for the first two. It can't see the other two, so a new handler on a Win2D element, or a new place that holds a `TabView`, has to be checked in the running app. Hold a weak reference to the window or pane, close it, and force two collections with a turn of the UI thread between them. One collection isn't enough to tell, because WinUI lets go of some objects only at the second.
+
+Two cases are left as they are. The pane closed last in a window stays until another pane takes focus. That's how WinUI treats a focused control written in C#, and moving focus away first doesn't release it. A window can also close because its last tab closed, as the quick terminal does when its shell exits. Then the pane closed last keeps the closed window alive too, until the next window opens. Either way, it's at most one closed pane per window, or one closed window, and the pane's session and GPU memory are already freed. And with `low-latency-drawing = false`, a closed window that had a pane stays, because `CanvasLifetime` goes on holding its canvases ("Canvas lifetime" below).
+
 ### What runs while the UI thread waits on a lock?
 
 More than you'd think. While the UI thread waits on a contended `lock`, `Monitor`, or `System.Threading.Lock`, it runs any High-priority dispatcher work that's queued. Normal-priority work doesn't run, and a `Monitor.TryEnter` spin runs nothing. The usual wait is on `TerminalSession.Lock` while the reader is parsing.
@@ -173,7 +188,7 @@ Zinc guards against it in two ways.
 
 You'd expect a replaced canvas to be collected like anything else, but Win2D may still have it registered with the window. It registers every canvas for its window's `XamlRoot.Changed` event on each `Loaded`, and it unregisters the canvas only when an `Unloaded` brings the count to exactly zero. Nothing unregisters it when the canvas is destroyed. So a canvas freed while its count is off leaves a handler pointing at freed memory, and the window's next minimize, restore, or DPI change can hang Zinc.
 
-`CanvasLifetime` keeps that from happening. Every canvas is created through it, and it mirrors Win2D's count and registration by Win2D's own rules. A retired canvas is held until an `Unloaded` unregisters it, or for good if that never happens. That's a small leak and a rare one, because the pane's handlers come off the canvas first, and a replaced canvas also releases its device resources.
+`CanvasLifetime` keeps that from happening. Every canvas is created through it, and it mirrors Win2D's count and registration by Win2D's own rules. A retired canvas is held until an `Unloaded` unregisters it, or for good if that never happens. That's a small leak, because the pane's handlers come off the canvas first, and a replaced canvas also releases its device resources. While a window stays open, it's also a rare one. But when a window closes, its panes' canvases are retired while they're still loaded, and no `Unloaded` follows. So the closed window and its panes stay alive along with the held canvases.
 
 So, for any code that touches a pane's canvas:
 
