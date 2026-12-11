@@ -10,6 +10,7 @@ made from.
 ### Changed
 - The memory details that `Settings > About > Memory` copies now describe the setup they were measured in. They name the display adapter and how much of its memory Zinc uses, each window's size and scale, and how long Zinc has been running. They also list each program under the program that started it. So a shell that starts through a launcher, as WSL and Git Bash do, shows under its launcher instead of being counted with it as "bash.exe x2".
 - `Settings > About > Memory` now also says how much memory Zinc used before Settings opened, because the reading includes the Settings window.
+- The debug log now records Zinc's memory. While the log is on, Zinc writes a line with its memory a few seconds after a window, a pane, or Settings opens or closes, and every ten minutes when the memory has changed by 5 MB or more. Each line says how far the memory moved since the line before, so a log shows when Zinc's memory grew and what happened just before it grew.
 
 ### Fixed
 - Zinc no longer keeps closed windows and panes in memory until it quits. Before, every Settings window, main window, and pane you closed stayed, so each time you opened Settings, Zinc used about 20 MB more. Zinc's memory use still grows a little the first few times Settings opens.
