@@ -91,10 +91,11 @@ internal sealed partial class WindowCloak
     }
 
     // `Loaded` comes before the first frame's `Rendering`, and the content loads during that frame's layout. So the
-    // second `Rendering` after `Loaded` means the first frame, content and all, was committed. The window waits one
-    // frame more, because at the second `Rendering` the backdrop can still show bare for a frame. The window then waits
-    // for the settle time. `Rendering` fires once per frame of the UI thread, not of this window. Counting those frames
-    // still works, because all of Zinc's windows share that thread.
+    // second `Rendering` after `Loaded` means the first frame, content and all, was committed. The window waits two
+    // frames more, because the backdrop can still show bare for a frame or two after that. The settle time counts from
+    // the third frame, and the window uncloaks once it has passed and the fourth frame has come. `Rendering` fires once
+    // per frame of the UI thread, not of this window. Counting those frames still works, because all of Zinc's windows
+    // share that thread.
     private void OnRendering(object? sender, object e)
     {
         if (++_frames < 3)
@@ -105,6 +106,7 @@ internal sealed partial class WindowCloak
         if (_frames == 3)
         {
             _thirdFrame = Stopwatch.GetTimestamp();
+            return;
         }
 
         if (Stopwatch.GetElapsedTime(_thirdFrame) >= _settle)
