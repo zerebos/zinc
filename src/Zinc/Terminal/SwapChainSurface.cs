@@ -78,6 +78,7 @@ internal sealed class SwapChainSurface
         _scale = scale;
         _sinceOutput = sinceOutput;
         Device = CanvasDevice.GetSharedDevice(software);
+        GraphicsAdapterReader.NoteDeviceCreated();
         Device.DeviceLost += OnDeviceLost;
         // Named handlers, so that Close can take them off the panel.
         Panel.Loaded += OnPanelLoaded;

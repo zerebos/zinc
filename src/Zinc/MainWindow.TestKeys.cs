@@ -154,11 +154,15 @@ public sealed partial class MainWindow
 
             if (chord == "test:mem")
             {
-                // Logs the memory text that Settings > About copies, one log line per line of the text.
+                // Logs the memory text that Settings > About copies, one log line per line of the text. Measuring
+                // runs a collection, so the debug log's memory line that follows counts only the closed panes and
+                // windows that something still holds.
                 foreach (var line in App.Instance.MeasureMemory().Text().Split('\n'))
                 {
                     Log.Write($"test {chord}: {line.TrimEnd('\r')}"); // the indent stays, because it shows which process started which
                 }
+
+                App.Instance.LogMemoryNow("test:mem", "ran");
 
                 return;
             }

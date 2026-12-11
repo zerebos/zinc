@@ -19,7 +19,11 @@ public partial class App : Application
     /// size and scale (the quick terminal included once it exists), the display adapter, and the memory from before
     /// Settings opened.
     /// </summary>
-    internal Zinc.Pty.MemoryReport MeasureMemory()
+    internal Zinc.Pty.MemoryReport MeasureMemory() =>
+        Zinc.Pty.MemoryReport.Measure(WindowReadings(), GraphicsAdapterReader.Read(), _memoryBeforeSettings);
+
+    /// <summary>Every open window's size, scale, and panes: the main windows, then the quick terminal, then Settings.</summary>
+    private List<Zinc.Pty.WindowReading> WindowReadings()
     {
         var windows = _windows.Select(w => w.MemoryReading(Zinc.Pty.WindowKind.Main)).ToList();
         if (_quick != null)
@@ -33,8 +37,28 @@ public partial class App : Application
                 _settings.Content?.XamlRoot?.RasterizationScale ?? 1, Panes: 0, settings.IsVisible));
         }
 
-        return Zinc.Pty.MemoryReport.Measure(windows, GraphicsAdapterReader.Read(), _memoryBeforeSettings);
+        return windows;
     }
+
+    private MemoryLog? _memoryLog;
+
+    /// <summary>
+    /// Something that changes memory happened, like ("pane", "opened"). With the debug log on, a memory line follows
+    /// a few seconds later.
+    /// </summary>
+    internal void NoteMemory(string thing, string happened) => _memoryLog?.Note(thing, happened);
+
+    /// <summary>Writes a memory line to the debug log now.</summary>
+    internal void LogMemoryNow(string thing, string happened) => _memoryLog?.ReadNow(thing, happened);
+
+    /// <summary>Turns the debug log on or off, and tells the memory log, which writes only while the log is on.</summary>
+    private void SetLogging(bool isOn)
+    {
+        var wasEnabled = Log.Enabled;
+        Log.SetEnabled(isOn);
+        _memoryLog?.LoggingChanged(wasEnabled);
+    }
+
     private ConfigFile _config = null!;
 
     // One instance shared by every window and pane, and a reload copies the new bindings into it.
@@ -119,6 +143,8 @@ public partial class App : Application
         // leave it running in the tray for the quick terminal.
         DispatcherShutdownMode = DispatcherShutdownMode.OnExplicitShutdown;
         Log.SetEnabled(_config.Global.Logging);
+        _memoryLog = new MemoryLog(Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread(), WindowReadings);
+        _memoryLog.Note("Zinc", "started");
         AttentionDot.SetColors(_config.Global);
         if (_config.Global.ZincAccent)
         {
@@ -247,6 +273,8 @@ public partial class App : Application
         // During a run, it opens on the section it was left on.
         var settings = _settings = new SettingsWindow(_config, section ?? _settingsSection) { PreviewHidden = _settingsPreviewHidden };
         settings.PreviewHiddenChanged += hidden => _settingsPreviewHidden = hidden;
+        MemoryLog.AllWindows.Add(settings);
+        NoteMemory("Settings window", "opened");
         if (!WindowPlacement.Restore(settings, _settingsBounds))
         {
             if (_windows.LastOrDefault(w => w.AppWindow is { IsVisible: true }) is { } owner)
@@ -271,6 +299,8 @@ public partial class App : Application
             _settingsSection = settings.Section;
             _settings = null;
             _memoryBeforeSettings = null;
+            MemoryLog.AllWindows.MarkClosed(settings);
+            NoteMemory("Settings window", "closed");
         });
         // Its writes reach the windows through the config watcher (started if the folder is new).
         settings.Wrote += WatchConfig;
@@ -317,7 +347,7 @@ public partial class App : Application
             if (firstRun)
             {
                 _config = ConfigFile.Load(path);
-                Log.SetEnabled(_config.Global.Logging);
+                SetLogging(_config.Global.Logging);
                 CanvasLifetime.SoftwareRendering = _config.Global.SoftwareRendering;
                 SwapChainSurface.Enabled = _config.Global.LowLatencyDrawing;
                 SwapChainSurface.FreeHiddenAfter = _config.Global.FreeHiddenMemory ? _config.Global.FreeHiddenAfter : null;
@@ -785,7 +815,7 @@ public partial class App : Application
         var fresh = ConfigFile.Load(_config.Path);
         if (!fresh.HasErrors)
         {
-            Log.SetEnabled(fresh.Global.Logging); // first, so this reload is in a log just turned on
+            SetLogging(fresh.Global.Logging); // first, so this reload is in a log just turned on
         }
 
         Log.Write($"config: reloaded ({fresh.Warnings.Count} warning(s){(fresh.HasErrors ? ", not valid TOML: not applied" : "")})");

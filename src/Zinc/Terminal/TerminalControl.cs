@@ -295,13 +295,8 @@ public sealed partial class TerminalControl : UserControl
     /// </summary>
     public uint? ExitCode { get; private set; }
 
-    public TerminalControl(Config config, string commandLine, string? workingDirectory)
-        : this(config, Keybindings.Default, commandLine, workingDirectory)
-    {
-    }
-
     /// <summary>For a preview: what it shows instead of running a program (text with VT sequences).</summary>
-    private string? _previewScript;
+    private readonly string? _previewScript;
 
     /// <summary>
     /// A preview's script was laid out at its grid, with the height (DIPs) it needs to show all of it, padding included. It
@@ -323,21 +318,31 @@ public sealed partial class TerminalControl : UserControl
     /// A terminal that runs nothing and shows <paramref name="script"/> (the settings' preview).
     /// It's drawn like any pane, with the cursor as if focused, and isn't interactive. <see cref="ApplyConfig"/> updates it.
     /// </summary>
-    public static TerminalControl Preview(Config config, string script) => new(config, "", null)
+    public static TerminalControl Preview(Config config, string script) => new(config, Keybindings.Default, "", null, script)
     {
-        _previewScript = script,
         IsTabStop = false,
         AllowDrop = false,
         IsHitTestVisible = false,
     };
 
     public TerminalControl(Config config, Keybindings keybindings, string commandLine, string? workingDirectory)
+        : this(config, keybindings, commandLine, workingDirectory, previewScript: null)
+    {
+    }
+
+    private TerminalControl(Config config, Keybindings keybindings, string commandLine, string? workingDirectory, string? previewScript)
     {
         _config = config;
         _keybindings = keybindings;
         _commandLine = commandLine;
         _workingDirectory = workingDirectory;
+        _previewScript = previewScript;
         _renderer = new TerminalRenderer(config);
+        MemoryLog.AllPanes.Add(this);
+        if (previewScript == null) // the preview is part of the Settings window, which notes its own opening
+        {
+            App.Instance.NoteMemory("pane", "opened");
+        }
 
         IsTabStop = true;
         UseSystemFocusVisuals = false;
@@ -945,6 +950,12 @@ public sealed partial class TerminalControl : UserControl
         }
 
         _closing.Cancel(); // a clipboard question still open gets no for an answer, and UpdateGrid and UpdateScale stop
+        MemoryLog.AllPanes.MarkClosed(this);
+        if (_previewScript == null)
+        {
+            App.Instance.NoteMemory("pane", "closed");
+        }
+
         StopShaders();
         _blinkTimer.Stop();
         _blinkTimer.Tick -= OnBlink; // left on, it would keep the closed pane alive

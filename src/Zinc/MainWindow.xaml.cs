@@ -209,6 +209,8 @@ public sealed partial class MainWindow : Window
         _quick = quick;
         _focusBrush = new SolidColorBrush((Windows.UI.Color)Application.Current.Resources["SystemAccentColor"]);
         InitializeComponent();
+        MemoryLog.AllWindows.Add(this);
+        App.Instance.NoteMemory(quick ? "quick terminal" : "window", "opened");
         Root.KeyDown += OnWindowKeyDown;
 
         if (quick)
@@ -299,6 +301,8 @@ public sealed partial class MainWindow : Window
             // lives as long as the TabView does. This window holds the TabView, and the tabs' content refers to this
             // window, so the list is emptied, or the closed window would stay alive for good.
             Tabs.TabItems.Clear();
+            MemoryLog.AllWindows.MarkClosed(this);
+            App.Instance.NoteMemory(_quick ? "quick terminal" : "window", "closed");
         });
     }
 

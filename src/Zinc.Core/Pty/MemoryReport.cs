@@ -58,7 +58,7 @@ public sealed record MemoryReport(
     /// <summary>The windows that hold terminals, which leaves out Settings.</summary>
     private IEnumerable<WindowReading> TerminalWindows => Windows.Where(w => w.Kind != WindowKind.Settings);
 
-    private static string Mb(long bytes) => $"{bytes / 1048576.0:N0} MB";
+    internal static string Mb(long bytes) => $"{bytes / 1048576.0:N0} MB";
 
     /// <summary>Megabytes below 1 GB, and gigabytes with at most one decimal at 1 GB and above.</summary>
     private static string MbOrGb(long bytes) =>
@@ -132,9 +132,9 @@ public sealed record MemoryReport(
 
     /// <summary>
     /// What Zinc uses on the adapter, in Task Manager's words. An adapter that shares the system's memory has no
-    /// dedicated memory to use, so everything Zinc uses there is shared.
+    /// dedicated memory to use, so everything Zinc uses there is shared. <paramref name="between"/> joins the two figures.
     /// </summary>
-    private static string? GraphicsMemory(GraphicsAdapter adapter)
+    internal static string? GraphicsMemory(GraphicsAdapter adapter, string between = ", ")
     {
         if (adapter.UsedLocalBytes is not { } local)
         {
@@ -142,7 +142,7 @@ public sealed record MemoryReport(
         }
 
         var nonLocal = adapter.UsedNonLocalBytes ?? 0;
-        return adapter.SharesSystemMemory ? $"{Mb(local + nonLocal)} shared" : $"{Mb(local)} dedicated, {Mb(nonLocal)} shared";
+        return adapter.SharesSystemMemory ? $"{Mb(local + nonLocal)} shared" : $"{Mb(local)} dedicated{between}{Mb(nonLocal)} shared";
     }
 
     private static void AppendProcesses(StringBuilder text, IReadOnlyList<ProcessReading> processes, int depth)
