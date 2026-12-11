@@ -294,6 +294,11 @@ public sealed partial class MainWindow : Window
                     pane.Control.Close();
                 }
             }
+
+            // TabView keeps its tabs in a list that XAML's collector doesn't see through, so a tab left in the list
+            // lives as long as the TabView does. This window holds the TabView, and the tabs' content refers to this
+            // window, so the list is emptied, or the closed window would stay alive for good.
+            Tabs.TabItems.Clear();
         });
     }
 
@@ -1380,6 +1385,11 @@ public sealed partial class MainWindow : Window
 
     private void OnSelectionChanged(object sender, SelectionChangedEventArgs e)
     {
+        if (_windowClosed)
+        {
+            return; // the close handler empties the tabs, which changes the selection
+        }
+
         if (SelectedTab is { } tab)
         {
             UpdateTitle(tab);

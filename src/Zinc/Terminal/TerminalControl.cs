@@ -982,6 +982,10 @@ public sealed partial class TerminalControl : UserControl
         }
 
         _swap?.Close();
+        // The drawing surface is a Win2D element, and Win2D keeps the parent that it was last shown in alive, with
+        // everything in that parent. The scrollbar, the input box, and the find box are in the same grid, and they have
+        // handlers that refer to this pane. So the grid is emptied, or it would keep the closed pane alive for good.
+        _root.Children.Clear();
     }
 
     // ------------------------------------------------------------ rendering

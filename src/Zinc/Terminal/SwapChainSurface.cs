@@ -79,31 +79,38 @@ internal sealed class SwapChainSurface
         _sinceOutput = sinceOutput;
         Device = CanvasDevice.GetSharedDevice(software);
         Device.DeviceLost += OnDeviceLost;
-        Panel.Loaded += (_, _) =>
-        {
-            if (!_resourcesCreated)
-            {
-                _resourcesCreated = true;
-                Log.Write("pane: swap chain: resources");
-                _createResources(Device);
-            }
-
-            Resize();
-            // Shown again (a tab selected, a pane moved), and frames asked for while it was hidden weren't drawn. The
-            // frame is drawn now, not queued, because the swap chain still holds the picture from before it was hidden.
-            // A queued frame would let that show first, so whatever changed meanwhile (a prompt, a git status) would
-            // visibly jump into place.
-            _freeTimer?.Stop();
-            _stale = true;
-            Present();
-            if (Animating)
-            {
-                HookRendering();
-            }
-        };
-        Panel.SizeChanged += (_, _) => Resize();
-        Panel.Unloaded += (_, _) => StartFreeTimer();
+        // Named handlers, so that Close can take them off the panel.
+        Panel.Loaded += OnPanelLoaded;
+        Panel.SizeChanged += OnPanelSizeChanged;
+        Panel.Unloaded += OnPanelUnloaded;
     }
+
+    private void OnPanelLoaded(object sender, RoutedEventArgs e)
+    {
+        if (!_resourcesCreated)
+        {
+            _resourcesCreated = true;
+            Log.Write("pane: swap chain: resources");
+            _createResources(Device);
+        }
+
+        Resize();
+        // Shown again (a tab selected, a pane moved), and frames asked for while it was hidden weren't drawn. The
+        // frame is drawn now, not queued, because the swap chain still holds the picture from before it was hidden.
+        // A queued frame would let that show first, so whatever changed meanwhile (a prompt, a git status) would
+        // visibly jump into place.
+        _freeTimer?.Stop();
+        _stale = true;
+        Present();
+        if (Animating)
+        {
+            HookRendering();
+        }
+    }
+
+    private void OnPanelSizeChanged(object sender, SizeChangedEventArgs e) => Resize();
+
+    private void OnPanelUnloaded(object sender, RoutedEventArgs e) => StartFreeTimer();
 
     private void StartFreeTimer()
     {
@@ -562,7 +569,7 @@ internal sealed class SwapChainSurface
         });
     }
 
-    /// <summary>Lets go of the swap chain and the device's event when the pane closes.</summary>
+    /// <summary>Lets go of the swap chain, the device's event, and the panel's events when the pane closes.</summary>
     public void Close()
     {
         _closed = true;
@@ -575,5 +582,10 @@ internal sealed class SwapChainSurface
         _chain?.Dispose();
         _chain = null;
         Panel.RemoveFromVisualTree();
+        // The panel is a Win2D element, which XAML's collector doesn't see through, so a handler left on it would keep
+        // this surface and its pane alive for good.
+        Panel.Loaded -= OnPanelLoaded;
+        Panel.SizeChanged -= OnPanelSizeChanged;
+        Panel.Unloaded -= OnPanelUnloaded;
     }
 }
