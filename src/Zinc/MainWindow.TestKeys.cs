@@ -154,16 +154,12 @@ public sealed partial class MainWindow
 
             if (chord == "test:mem")
             {
-                // Logs where memory goes, with the process's private bytes and how much of it is .NET's heap (after a
-                // collection, so it's what's live). The rest is native: libghostty's screens, Win2D/Direct3D,
-                // WinUI/XAML, DirectWrite.
-                GC.Collect();
-                GC.WaitForPendingFinalizers();
-                GC.Collect();
-                using var self = System.Diagnostics.Process.GetCurrentProcess();
-                var gc = GC.GetGCMemoryInfo();
-                Log.Write($"test {chord}: private {self.PrivateMemorySize64 / 1048576} MB, working set {self.WorkingSet64 / 1048576} MB, " +
-                    $".NET heap {gc.HeapSizeBytes / 1048576} MB (committed {gc.TotalCommittedBytes / 1048576} MB), panes {AllTabs().Sum(t => t.Workspace.Tabs.Count())}");
+                // Logs the memory text that Settings > About copies, one log line per line of the text.
+                foreach (var line in App.Instance.MeasureMemory().Text().Split('\n'))
+                {
+                    Log.Write($"test {chord}: {line.TrimEnd('\r')}"); // the indent stays, because it shows which process started which
+                }
+
                 return;
             }
 

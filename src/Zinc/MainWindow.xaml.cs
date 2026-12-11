@@ -302,8 +302,15 @@ public sealed partial class MainWindow : Window
         });
     }
 
-    /// <summary>How many terminals this window holds (Settings > About's memory row).</summary>
+    /// <summary>How many terminals this window holds.</summary>
     internal int PaneCount => AllTabs().Sum(t => t.Workspace.Tabs.Count());
+
+    /// <summary>
+    /// This window's size in pixels, its scale, how many terminals it holds, and whether it's shown, for Settings >
+    /// About's memory row.
+    /// </summary>
+    internal Zinc.Pty.WindowReading MemoryReading(Zinc.Pty.WindowKind kind) =>
+        new(kind, AppWindow?.Size.Width ?? 0, AppWindow?.Size.Height ?? 0, Root.XamlRoot?.RasterizationScale ?? 1, PaneCount, AppWindow?.IsVisible ?? false);
 
     /// <summary>The workspaces, in order (a new-workspace page among them isn't one).</summary>
     private IEnumerable<WorkspaceTab> AllTabs() => Tabs.TabItems.Cast<TabViewItem>().Select(i => i.Tag).OfType<WorkspaceTab>();

@@ -10,11 +10,30 @@ public partial class App : Application
 {
     private readonly List<MainWindow> _windows = []; // normal windows, most recently active last
 
-    /// <summary>Windows (the quick terminal included once it exists) and the terminals in them.</summary>
-    internal (int Windows, int Panes) Counts()
+    // Zinc's private memory just before the open Settings window was built, and null while Settings is closed. The
+    // memory text is read in Settings, so its reading includes that window. This figure shows how much the window adds.
+    private long? _memoryBeforeSettings;
+
+    /// <summary>
+    /// Measures where memory goes now (Settings > About's memory row), with what only the app can read: every window's
+    /// size and scale (the quick terminal included once it exists), the display adapter, and the memory from before
+    /// Settings opened.
+    /// </summary>
+    internal Zinc.Pty.MemoryReport MeasureMemory()
     {
-        var all = _quick != null ? _windows.Append(_quick).ToList() : _windows;
-        return (all.Count, all.Sum(w => w.PaneCount));
+        var windows = _windows.Select(w => w.MemoryReading(Zinc.Pty.WindowKind.Main)).ToList();
+        if (_quick != null)
+        {
+            windows.Add(_quick.MemoryReading(Zinc.Pty.WindowKind.Quick));
+        }
+
+        if (_settings is { AppWindow: { } settings })
+        {
+            windows.Add(new Zinc.Pty.WindowReading(Zinc.Pty.WindowKind.Settings, settings.Size.Width, settings.Size.Height,
+                _settings.Content?.XamlRoot?.RasterizationScale ?? 1, Panes: 0, settings.IsVisible));
+        }
+
+        return Zinc.Pty.MemoryReport.Measure(windows, GraphicsAdapterReader.Read(), _memoryBeforeSettings);
     }
     private ConfigFile _config = null!;
 
@@ -223,6 +242,7 @@ public partial class App : Application
             return;
         }
 
+        _memoryBeforeSettings = Zinc.Pty.MemoryReport.PrivateBytesNow();
         // It comes back where it was (saved with the session), or else over the window you're in.
         // During a run, it opens on the section it was left on.
         var settings = _settings = new SettingsWindow(_config, section ?? _settingsSection) { PreviewHidden = _settingsPreviewHidden };
@@ -250,6 +270,7 @@ public partial class App : Application
         {
             _settingsSection = settings.Section;
             _settings = null;
+            _memoryBeforeSettings = null;
         });
         // Its writes reach the windows through the config watcher (started if the folder is new).
         settings.Wrote += WatchConfig;

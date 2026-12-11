@@ -7,6 +7,10 @@ made from.
 
 ## Unreleased
 
+### Changed
+- The memory details that `Settings > About > Memory` copies now describe the setup they were measured in. They name the display adapter and how much of its memory Zinc uses, each window's size and scale, and how long Zinc has been running. They also list each program under the program that started it. So a shell that starts through a launcher, as WSL and Git Bash do, shows under its launcher instead of being counted with it as "bash.exe x2".
+- `Settings > About > Memory` now also says how much memory Zinc used before Settings opened, because the reading includes the Settings window.
+
 ### Fixed
 - Zinc no longer keeps closed windows and panes in memory until it quits. Before, every Settings window, main window, and pane you closed stayed, so each time you opened Settings, Zinc used about 20 MB more. Zinc's memory use still grows a little the first few times Settings opens.
 - When Windows refuses Zinc's jump list, Zinc no longer tries to write the list again every two seconds. Windows can refuse the jump list while "Show recently opened items in Start, Jump Lists, and File Explorer" is off in Windows Settings.

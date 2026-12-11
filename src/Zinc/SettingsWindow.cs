@@ -656,27 +656,62 @@ internal sealed partial class SettingsWindow : Window
         return Row("Debug log file", Log.FilePath, buttons);
     }
 
+    /// <summary>Takes the memory row's first reading in a window that opens on About, once the window has drawn.</summary>
+    private Microsoft.UI.Dispatching.DispatcherQueueTimer? _memoryTimer;
+
+    /// <summary>Takes a reading into the current memory row. <see cref="_memoryTimer"/> runs it.</summary>
+    private Action? _measureMemory;
+
     /// <summary>
     /// Where memory goes (<see cref="Zinc.Pty.MemoryReport"/>): Zinc's own, the .NET heap's share, and the programs it
-    /// started, which Task Manager counts in Zinc's row. Measured when About opens and on Refresh.
+    /// started, which Task Manager counts in Zinc's row. Measured when About opens and on "Measure again".
     /// </summary>
     private void MemoryRow()
     {
-        var (windows, panes) = App.Instance.Counts();
-        var report = Zinc.Pty.MemoryReport.Measure(windows, panes);
-        var copy = new Button { Content = "Copy details" };
+        Zinc.Pty.MemoryReport? report = null;
+        var copy = new Button { Content = "Copy details", IsEnabled = false };
         AutomationProperties.SetName(copy, "Copy the memory details");
         copy.Click += (_, _) =>
         {
-            ClipboardText.Set($"{report.Text()}{Environment.NewLine}{Log.About}");
-            copy.Content = "Copied";
+            if (report != null)
+            {
+                ClipboardText.Set($"{report.Text()}{Environment.NewLine}{Log.About}");
+                copy.Content = "Copied";
+            }
         };
 
         var refresh = new Button { Content = "Measure again" };
         AutomationProperties.SetName(refresh, "Measure memory again");
         refresh.Click += (_, _) => Render();
-        _page.Children.Add(Row("Memory", report.Summary + ". Most of Zinc's memory goes to Windows' UI framework, the graphics driver, and your terminals' screens and scrollback.",
-            new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { refresh, copy } }));
+        var (text, detail) = RowText("Memory", "Measuring…");
+        _page.Children.Add(CardBorder(TextAndControl(text, new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { refresh, copy } })));
+
+        void Measure()
+        {
+            report = App.Instance.MeasureMemory();
+            detail.Text = report.Summary;
+            copy.IsEnabled = true;
+        }
+
+        if (_page.IsLoaded)
+        {
+            Measure();
+        }
+        else
+        {
+            // The reading includes this window. A window that opens on About is still being built here, and it goes on
+            // taking memory through its first frames, so the first reading waits until the window has drawn.
+            _measureMemory = Measure;
+            if (_memoryTimer == null)
+            {
+                _memoryTimer = DispatcherQueue.CreateTimer();
+                _memoryTimer.IsRepeating = false;
+                _memoryTimer.Interval = TimeSpan.FromMilliseconds(500);
+                _memoryTimer.OnTick(_ => _measureMemory?.Invoke());
+            }
+
+            detail.Loaded += (_, _) => _memoryTimer.Start();
+        }
     }
 
     private static StackPanel ButtonRow(params (string Label, Action Run)[] buttons)
@@ -1767,23 +1802,22 @@ internal sealed partial class SettingsWindow : Window
 
     private static Border Row(string title, string detail, FrameworkElement? control)
     {
-        var text = new StackPanel
-        {
-            Spacing = 2,
-            Children =
-            {
-                new TextBlock { Text = title, TextWrapping = TextWrapping.Wrap },
-                new TextBlock
-                {
-                    Text = detail,
-                    TextWrapping = TextWrapping.Wrap,
-                    FontSize = 12,
-                    IsTextSelectionEnabled = true,
-                    Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"],
-                },
-            },
-        };
+        var (text, _) = RowText(title, detail);
         return CardBorder(control != null ? TextAndControl(text, control) : text);
+    }
+
+    /// <summary>A row's title over its detail, with the detail's TextBlock for a row that changes its detail later.</summary>
+    private static (StackPanel Text, TextBlock Detail) RowText(string title, string detail)
+    {
+        var block = new TextBlock
+        {
+            Text = detail,
+            TextWrapping = TextWrapping.Wrap,
+            FontSize = 12,
+            IsTextSelectionEnabled = true,
+            Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"],
+        };
+        return (new StackPanel { Spacing = 2, Children = { new TextBlock { Text = title, TextWrapping = TextWrapping.Wrap }, block } }, block);
     }
 
     private static Border CardBorder(UIElement child) => new()
