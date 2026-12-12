@@ -78,6 +78,8 @@ internal sealed partial class SettingsWindow : Window
         WindowIcon.Apply(this, Path.Combine(AppContext.BaseDirectory, "Assets", "Zinc.ico"));
         Updater.Changed += ShowUpdateStatus;
         this.OnClosed(() => Updater.Changed -= ShowUpdateStatus);
+        Activated += OnActivated;
+        this.OnClosed(() => Activated -= OnActivated); // left on, it would keep the closed window alive
 
         // The search box is in the title bar, like the main window's command center and like the search boxes in Store,
         // Photos and WinUI Gallery. It shows no suggestions. Typing shows the results page, Enter goes to the first
@@ -326,6 +328,7 @@ internal sealed partial class SettingsWindow : Window
     {
         _page.Children.Clear();
         _refreshers.Clear();
+        _refreshDefaultTerminal = null;
         foreach (var timer in _paletteTimers)
         {
             timer.Stop();

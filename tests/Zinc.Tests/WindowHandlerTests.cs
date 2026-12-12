@@ -19,6 +19,7 @@ public class WindowHandlerTests
         [("Ui.cs", "window.Closed += handler;")] = "OnClosed itself, whose handler removes itself",
         [("Ui.cs", "timer.Tick += (sender, _) =>")] = "OnTick itself, which holds the tick weakly",
         [("MainWindow.xaml.cs", "Activated += OnActivated;")] = "the window's close handler removes it",
+        [("SettingsWindow.cs", "Activated += OnActivated;")] = "the window's close handler removes it",
         [("WindowCloak.cs", "window.VisibilityChanged += (_, args) =>")] = "refers to the cloak, which doesn't hold the window",
         [("Terminal/TerminalControl.cs", "_blinkTimer.Tick += OnBlink;")] = "the pane's Close removes it",
     };
