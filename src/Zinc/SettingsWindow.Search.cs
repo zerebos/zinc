@@ -9,9 +9,9 @@ using Windows.UI;
 
 namespace Zinc;
 
-// Search finds settings, a profile's own settings ("font size ubuntu") and key bindings, and each group
-// of results says where it lives. Every result is a working card, and "Show in …" (or Enter, for the first
-// result) goes to that card in its own page, scrolls it into view, focuses it and flashes it.
+// Search finds settings, the switches under "Find shells on this PC", a profile's own settings ("font size ubuntu"),
+// and key bindings. Each group of results says where it lives. Every result is a working card, and "Show in …" (or
+// Enter, for the first result) goes to that card in its own page, scrolls it into view, focuses it, and flashes it.
 internal sealed partial class SettingsWindow
 {
     /// <summary>The cards on the page, by (profile, setting key), for going to one.</summary>
@@ -41,7 +41,8 @@ internal sealed partial class SettingsWindow
             .Where(f => f.Title != null && FoldFor(f.Children[0]) == f && All($"{f.Title} {CodeText.Plain(f.Description ?? "")} {SectionTitle(SectionOf(f))}", words))
             .ToList();
         var inFolds = folds.SelectMany(f => f.Children).ToHashSet();
-        var matching = ShownSettings.Where(s => !inFolds.Contains(s.Key) && All(Text(s), words)).ToList();
+        var matching = ShownSettings.Concat(SettingsCatalog.Discovery.Where(Shown)) // the Profiles page's "Find shells on this PC" switches
+            .Where(s => !inFolds.Contains(s.Key) && All(Text(s), words)).ToList();
         foreach (var section in SettingsCatalog.Sections)
         {
             var id = section.Id;
