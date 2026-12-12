@@ -16,6 +16,7 @@ made from.
 - When Zinc is the default terminal, a console program started outside Zinc now opens in front of your other windows. Before, a command run from the Run box or a script you double-clicked opened as a new workspace behind the window you were in.
 - `Settings > Layout > Default terminal app` now updates when you change the default terminal in Windows Settings. Before, after you chose Windows Terminal there, the switch stayed off and couldn't be turned on until you went to another page and back.
 - Searching Settings now finds the switches under `Settings > Profiles > Find shells on this PC`, like "SSH hosts" and "WSL distributions".
+- Settings search results no longer repeat the "Profiles" heading above every profile they find.
 - Zinc no longer keeps closed windows and panes in memory until it quits. Before, every Settings window, main window, and pane you closed stayed, so each time you opened Settings, Zinc used about 20 MB more. Zinc's memory use still grows a little the first few times Settings opens.
 - When Windows refuses Zinc's jump list, Zinc no longer tries to write the list again every two seconds. Windows can refuse the jump list while "Show recently opened items in Start, Jump Lists, and File Explorer" is off in Windows Settings.
 

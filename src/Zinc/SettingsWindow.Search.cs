@@ -43,6 +43,7 @@ internal sealed partial class SettingsWindow
         var inFolds = folds.SelectMany(f => f.Children).ToHashSet();
         var matching = ShownSettings.Concat(SettingsCatalog.Discovery.Where(Shown)) // the Profiles page's "Find shells on this PC" switches
             .Where(s => !inFolds.Contains(s.Key) && All(Text(s), words)).ToList();
+        string? lastTitle = null; // the title of the group added last, so a profile's row joins a "Profiles" group that ends the page so far instead of starting another
         foreach (var section in SettingsCatalog.Sections)
         {
             var id = section.Id;
@@ -54,6 +55,7 @@ internal sealed partial class SettingsWindow
 
             var where = section.Title;
             _page.Children.Add(GroupTitle(where));
+            lastTitle = where;
             foreach (var fold in sectionFolds)
             {
                 var card = SettingFoldCard(fold);
@@ -83,7 +85,12 @@ internal sealed partial class SettingsWindow
             var where = $"Profiles › {profile.Name}";
             if (rest.Count == 0)
             {
-                _page.Children.Add(GroupTitle("Profiles"));
+                if (lastTitle != "Profiles")
+                {
+                    _page.Children.Add(GroupTitle("Profiles"));
+                    lastTitle = "Profiles";
+                }
+
                 _page.Children.Add(ProfileRow(profile, [.. _config.Profiles.Select(p => p.Id)]));
                 var id = profile.Id;
                 _jumps.Add(() => GoTo("profiles", id, null));
@@ -97,6 +104,7 @@ internal sealed partial class SettingsWindow
             }
 
             _page.Children.Add(GroupTitle(where));
+            lastTitle = where;
             foreach (var setting in settings)
             {
                 var card = AddSettingCard(setting, profile.Id);
