@@ -184,9 +184,9 @@ public sealed partial class MainWindow
     }
 
     /// <summary>
-    /// Brings the window to the front although another app has it. A notification's click doesn't
-    /// hand Zinc the right to take the foreground (Activate alone leaves the window behind), so
-    /// its input is briefly attached to the foreground app's thread, which may.
+    /// Brings the window to the front although another app has the foreground. A notification's click and a console
+    /// Windows hands over don't give Zinc the right to take the foreground (Activate alone leaves the window behind),
+    /// so Zinc's UI thread briefly shares input with the foreground app's thread, which has that right.
     /// </summary>
     private void ForceForeground()
     {

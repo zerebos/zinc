@@ -158,9 +158,8 @@ public sealed partial class MainWindow : Window
         var pane = CreatePane(profile, program, profile.Config.ResolveWorkingDirectory(), recent: false);
         pane.Control.HandedOver = pty;
         pane.HandedOver = true;
-        var tab = AddWorkspace(new Workspace<TerminalTab>(pane), color: AutoColor(null));
-        FocusActive(tab);
-        Activate();
+        AddWorkspace(new Workspace<TerminalTab>(pane), color: AutoColor(null));
+        BringForward(); // a handover doesn't give Zinc the foreground, so Activate alone leaves the window behind
     }
 
     /// <summary>

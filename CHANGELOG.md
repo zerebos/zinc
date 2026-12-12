@@ -13,6 +13,7 @@ made from.
 - The debug log now records Zinc's memory. While the log is on, Zinc writes a line with its memory a few seconds after a window, a pane, or Settings opens or closes, and every ten minutes when the memory has changed by 5 MB or more. Each line says how far the memory moved since the line before, so a log shows when Zinc's memory grew and what happened just before it grew.
 
 ### Fixed
+- When Zinc is the default terminal, a console program started outside Zinc now opens in front of your other windows. Before, a command run from the Run box or a script you double-clicked opened as a new workspace behind the window you were in.
 - Zinc no longer keeps closed windows and panes in memory until it quits. Before, every Settings window, main window, and pane you closed stayed, so each time you opened Settings, Zinc used about 20 MB more. Zinc's memory use still grows a little the first few times Settings opens.
 - When Windows refuses Zinc's jump list, Zinc no longer tries to write the list again every two seconds. Windows can refuse the jump list while "Show recently opened items in Start, Jump Lists, and File Explorer" is off in Windows Settings.
 
