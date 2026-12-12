@@ -2,6 +2,7 @@ using System.Diagnostics;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Zinc.Pty;
+using Zinc.Settings;
 
 namespace Zinc;
 
@@ -18,7 +19,7 @@ internal sealed partial class SettingsWindow
     /// </summary>
     private Action? _refreshDefaultTerminal;
 
-    private void DefaultTerminalCard()
+    private Border? DefaultTerminalCard()
     {
         var dt = DefaultTerminal.ForUser();
         DefaultTerminal.State? Read()
@@ -36,11 +37,12 @@ internal sealed partial class SettingsWindow
 
         if (Read() is not { } state)
         {
-            return;
+            return null;
         }
 
-        var (panel, toggle) = Switch("Default terminal app");
-        var (text, detail) = RowText("Default terminal app", "");
+        var card = SettingsCatalog.Card(SettingsCardId.DefaultTerminal);
+        var (panel, toggle) = Switch(card.Label);
+        var (text, detail) = RowText(card.Label, "");
         var open = new Button { Content = "Open Windows Settings" };
         open.Click += (_, _) => Process.Start(new ProcessStartInfo("ms-settings:developers") { UseShellExecute = true });
 
@@ -49,7 +51,7 @@ internal sealed partial class SettingsWindow
             var noHost = state == DefaultTerminal.State.NoConsoleHost;
             detail.Text = noHost
                 ? "In Windows Settings, choose Windows Terminal as the default terminal app first. Its Preview and Canary versions work too. Zinc then takes over from the one you chose."
-                : "Programs that open a console outside a terminal (a script you double-click, Run, an installer) open in a Zinc tab.";
+                : card.Description;
             open.Visibility = noHost ? Visibility.Visible : Visibility.Collapsed;
             toggle.IsEnabled = !noHost;
             toggle.IsOn = state == DefaultTerminal.State.Zinc; // this runs the toggle's handler, which changes nothing when the value matches Windows
@@ -88,7 +90,7 @@ internal sealed partial class SettingsWindow
         };
 
         var control = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, Children = { open, panel } };
-        _page.Children.Add(CardBorder(TextAndControl(text, control)));
+        return CardBorder(TextAndControl(text, control));
     }
 
     private void OnActivated(object sender, WindowActivatedEventArgs args)

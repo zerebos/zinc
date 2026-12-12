@@ -131,7 +131,9 @@ Every setting is defined once, in the settings catalog, and the Settings window,
 
 A setting that's parsed and tested but not drawn yet gets `Unfinished = true`, which keeps it out of Settings and the reference until it's done. The change that finishes it removes the flag.
 
-The setting's label and description are text in the product, so they follow [ux-writing.md](ux-writing.md).
+Some cards in Settings aren't settings, because they show something other than one `config.toml` value, like "Default terminal app" and "Settings backup". Their pages and search find them through the catalog too, so each one needs an entry of its own. Give it a `SettingsCardId` and an entry in `SettingsCatalog.Cards` (`src/Zinc.Core/Settings/SettingsCatalog.Cards.cs`) with its page, group, label, and description. Then write the method that builds the card, with its label and description read from the entry (`CatalogRow` does both), and add a case for it in `BuildCard` (`src/Zinc/SettingsWindow.Cards.cs`). The build fails while an id has no case. The card shows at the end of its group, so moving it means changing its entry, not the page. `SettingsCatalogTests` fails when an entry names a group its page doesn't show.
+
+The label and description of a setting or a card are text in the product, so they follow [ux-writing.md](ux-writing.md).
 
 ## The reference and the schema
 

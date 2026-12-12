@@ -80,6 +80,7 @@ internal sealed partial class SettingsWindow : Window
         this.OnClosed(() => Updater.Changed -= ShowUpdateStatus);
         Activated += OnActivated;
         this.OnClosed(() => Activated -= OnActivated); // left on, it would keep the closed window alive
+        this.OnClosed(() => _memoryTimer?.Stop()); // a reading still waiting would measure a closed window
 
         // The search box is in the title bar, like the main window's command center and like the search boxes in Store,
         // Photos and WinUI Gallery. It shows no suggestions. Typing shows the results page, Enter goes to the first
@@ -329,6 +330,7 @@ internal sealed partial class SettingsWindow : Window
         _page.Children.Clear();
         _refreshers.Clear();
         _refreshDefaultTerminal = null;
+        _measureMemory = null; // a reading still waiting is for a card this render replaces
         foreach (var timer in _paletteTimers)
         {
             timer.Stop();
@@ -392,16 +394,7 @@ internal sealed partial class SettingsWindow : Window
             foreach (var group in ShownSettings.Where(s => s.Section == _section).GroupBy(s => s.Group))
             {
                 AddGroup(group.Key, group);
-                if (_section == "terminal" && group.Key == "Shell")
-                {
-                    _page.Children.Add(EnvironmentCard(null)); // [environment] is a table, not one value
-                }
-
-                if (group.Key == "When you come back")
-                {
-                    DefaultTerminalCard(); // Windows' setting, not one of config.toml's
-                }
-
+                AddCards(_section, group.Key);
                 if (group.Key == "Colors")
                 {
                     _page.Children.Add(Note(SettingsCatalog.FileOnly["colors.palette"]));
@@ -515,10 +508,7 @@ internal sealed partial class SettingsWindow : Window
         _page.Children.Add(Row(TerminalSession.Version.Replace("zinc", "Zinc"),
             "Zinc is a precise, native terminal for Windows, organized around how you work and built on libghostty. Below is Zinc's own license, then the open-source software it includes, each with its license.",
             null));
-        _page.Children.Add(Row("Config file", _config.Path, ButtonRow(("Open in editor", OpenConfigFile), ("Open folder", () => Reveal(_config.Path)))));
-        _page.Children.Add(Row("Welcome page", "Asks the first-run questions again: how you work, colors and font, and the default shell.",
-            ButtonRow(("Open welcome page", () => App.Instance.ShowWelcome(firstRun: false)))));
-        BackupRow();
+        AddCards("about", null);
         UpdatesGroup();
         AddGroup("Troubleshooting", ShownSettings.Where(s => s.Section == "about" && s.Group == "Troubleshooting"));
         if (Log.FromEnvironment)
@@ -526,12 +516,18 @@ internal sealed partial class SettingsWindow : Window
             _page.Children.Add(Note("ZINC_LOG is set, so the log is always on, in the file it names."));
         }
 
-        _page.Children.Add(LogFileRow());
-        _page.Children.Add(Row("Crash log", Log.CrashPath, ButtonRow(("Open folder", () => Reveal(Log.CrashPath)))));
-        MemoryRow();
+        AddCards("about", "Troubleshooting");
         BenchmarkRows();
         OpenSourceList();
     }
+
+    private Border ConfigFileCard() =>
+        CatalogRow(SettingsCardId.ConfigFile, _config.Path, ButtonRow(("Open in editor", OpenConfigFile), ("Open folder", () => Reveal(_config.Path))));
+
+    private static Border WelcomePageCard() =>
+        CatalogRow(SettingsCardId.WelcomePage, ButtonRow(("Open welcome page", () => App.Instance.ShowWelcome(firstRun: false))));
+
+    private Border CrashLogCard() => CatalogRow(SettingsCardId.CrashLog, Log.CrashPath, ButtonRow(("Open folder", () => Reveal(Log.CrashPath))));
 
     // The Updates card's live parts (replaced on every render, and `ShowUpdateStatus` updates them in place).
     private TextBlock? _updateStatus;
@@ -631,7 +627,7 @@ internal sealed partial class SettingsWindow : Window
     }
 
     /// <summary>The debug log's file: show it, copy it (with the version and Windows on top) for a bug report, or start it afresh.</summary>
-    private Border LogFileRow()
+    private Border LogFileCard()
     {
         var copy = new Button { Content = "Copy log" };
         AutomationProperties.SetName(copy, "Copy the debug log");
@@ -656,20 +652,24 @@ internal sealed partial class SettingsWindow : Window
         open.Click += (_, _) => Reveal(Log.FilePath);
 
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { open, copy, clear } };
-        return Row("Debug log file", Log.FilePath, buttons);
+        return CatalogRow(SettingsCardId.DebugLogFile, Log.FilePath, buttons);
     }
 
-    /// <summary>Takes the memory row's first reading in a window that opens on About, once the window has drawn.</summary>
+    /// <summary>
+    /// Takes the memory card's reading later. A window that opens on About measures once the window has drawn, and
+    /// search results measure once typing stops.
+    /// </summary>
     private Microsoft.UI.Dispatching.DispatcherQueueTimer? _memoryTimer;
 
-    /// <summary>Takes a reading into the current memory row. <see cref="_memoryTimer"/> runs it.</summary>
+    /// <summary>Takes a reading into the current memory card. <see cref="_memoryTimer"/> runs it. Null when no card waits for one.</summary>
     private Action? _measureMemory;
 
     /// <summary>
     /// Where memory goes (<see cref="Zinc.Pty.MemoryReport"/>): Zinc's own, the .NET heap's share, and the programs it
-    /// started, which Task Manager counts in Zinc's row. Measured when About opens and on "Measure again".
+    /// started, which Task Manager counts in Zinc's row. Measured when About opens, when a search shows the card, and on
+    /// "Measure again".
     /// </summary>
-    private void MemoryRow()
+    private Border MemoryCard()
     {
         Zinc.Pty.MemoryReport? report = null;
         var copy = new Button { Content = "Copy details", IsEnabled = false };
@@ -685,36 +685,55 @@ internal sealed partial class SettingsWindow : Window
 
         var refresh = new Button { Content = "Measure again" };
         AutomationProperties.SetName(refresh, "Measure memory again");
-        refresh.Click += (_, _) => Render();
-        var (text, detail) = RowText("Memory", "Measuring…");
-        _page.Children.Add(CardBorder(TextAndControl(text, new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { refresh, copy } })));
+        var (text, detail) = RowText(SettingsCatalog.Card(SettingsCardId.Memory).Label, "Measuring…");
+        var card = CardBorder(TextAndControl(text, new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { refresh, copy } }));
 
         void Measure()
         {
             report = App.Instance.MeasureMemory();
             detail.Text = report.Summary;
+            copy.Content = "Copy details"; // "Copied" was for the last reading
             copy.IsEnabled = true;
         }
 
-        if (_page.IsLoaded)
+        // Measures without rebuilding the page, because the reading would count the old page that a rebuild throws away.
+        refresh.Click += (_, _) =>
+        {
+            _memoryTimer?.Stop(); // a reading still waiting would come right after this one
+            Measure();
+        };
+
+        var searching = _search.Text.Trim().Length > 0;
+        if (_page.IsLoaded && !searching)
         {
             Measure();
+            return card;
+        }
+
+        _measureMemory = Measure;
+        if (_memoryTimer == null)
+        {
+            _memoryTimer = DispatcherQueue.CreateTimer();
+            _memoryTimer.IsRepeating = false;
+            _memoryTimer.Interval = TimeSpan.FromMilliseconds(500);
+            _memoryTimer.OnTick(_ => _measureMemory?.Invoke());
+        }
+
+        if (searching)
+        {
+            // Search shows its results again on every key typed, and a reading collects garbage twice on this thread,
+            // so the card in search results measures once typing stops.
+            _memoryTimer.Stop();
+            _memoryTimer.Start();
         }
         else
         {
             // The reading includes this window. A window that opens on About is still being built here, and it goes on
             // taking memory through its first frames, so the first reading waits until the window has drawn.
-            _measureMemory = Measure;
-            if (_memoryTimer == null)
-            {
-                _memoryTimer = DispatcherQueue.CreateTimer();
-                _memoryTimer.IsRepeating = false;
-                _memoryTimer.Interval = TimeSpan.FromMilliseconds(500);
-                _memoryTimer.OnTick(_ => _measureMemory?.Invoke());
-            }
-
             detail.Loaded += (_, _) => _memoryTimer.Start();
         }
+
+        return card;
     }
 
     private static StackPanel ButtonRow(params (string Label, Action Run)[] buttons)
@@ -732,13 +751,11 @@ internal sealed partial class SettingsWindow : Window
 
     // ------------------------------------------------------------ profiles
 
-    /// <summary>The default profile, every profile (found and yours, in your order), and where Zinc looks for shells.</summary>
-    private void ProfilesPage()
+    private Border DefaultProfileCard()
     {
-        _page.Children.Add(GroupTitle("Default"));
         var visible = _config.VisibleProfiles.ToList();
         var defaults = new ComboBox { Width = ControlWidth };
-        AutomationProperties.SetName(defaults, "Default profile");
+        AutomationProperties.SetName(defaults, SettingsCatalog.Card(SettingsCardId.DefaultProfile).Label);
         foreach (var profile in visible)
         {
             defaults.Items.Add(profile.Name);
@@ -752,7 +769,14 @@ internal sealed partial class SettingsWindow : Window
                 Write(["default-profile"], visible[defaults.SelectedIndex].Id);
             }
         };
-        _page.Children.Add(Row("Default profile", "New windows, workspaces, and tabs open with it.", defaults));
+        return CatalogRow(SettingsCardId.DefaultProfile, defaults);
+    }
+
+    /// <summary>The default profile, every profile (found and yours, in your order), and where Zinc looks for shells.</summary>
+    private void ProfilesPage()
+    {
+        _page.Children.Add(GroupTitle("Default"));
+        AddCards("profiles", "Default");
 
         var add = new Button { Content = "New profile", HorizontalAlignment = HorizontalAlignment.Right };
         add.Click += (_, _) => NewProfile();

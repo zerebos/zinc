@@ -2,6 +2,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
+using Zinc.Settings;
 
 namespace Zinc;
 
@@ -150,14 +151,14 @@ internal sealed partial class SettingsWindow
         }
 
         var description = DescriptionText(profile == null
-            ? "Zinc sets these for every program it starts. %NAME% uses a variable's value, as in PATH = %PATH%;C:\\tools. An empty value removes a variable."
+            ? SettingsCatalog.Card(SettingsCardId.Environment).Description
             : "Zinc sets these for this profile's programs, on top of every profile's. %NAME% uses a variable's value. An empty value removes a variable.");
         var text = new StackPanel
         {
             Spacing = 1,
             Children =
             {
-                new TextBlock { Text = "Environment variables" },
+                new TextBlock { Text = SettingsCatalog.Card(SettingsCardId.Environment).Label },
                 description,
                 KeyText(profile == null ? "[environment]" : $"[profile.{profile}.environment]"),
                 rows,

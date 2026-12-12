@@ -6,7 +6,7 @@ using Zinc.Terminal;
 namespace Zinc;
 
 /// <summary>
-/// About's "Settings backup" row. Export settings writes the config, color schemes, shaders and the session into one
+/// About's "Settings backup" card. Export settings writes the config, color schemes, shaders and the session into one
 /// zip. Import settings asks first, and Core's <see cref="SettingsBackup"/> saves what's there into backups\ before
 /// writing. The config watcher applies an imported config, and an imported session waits for the next start.
 /// </summary>
@@ -20,11 +20,12 @@ internal sealed partial class SettingsWindow
 
     private string ConfigFolder => Path.GetDirectoryName(Path.GetFullPath(_config.Path))!;
 
-    private void BackupRow()
+    private Border BackupCard() =>
+        CatalogRow(SettingsCardId.SettingsBackup, ButtonRow(("Export settings", () => _ = ExportSettings()), ("Import settings", () => _ = ImportSettings())));
+
+    /// <summary>The last export or import's outcome, which <see cref="AddCard"/> puts under the backup card.</summary>
+    private void BackupStatus()
     {
-        _page.Children.Add(Row("Settings backup",
-            "Your settings, color schemes, shaders, and open windows go in one zip file, to keep or to take to another PC.",
-            ButtonRow(("Export settings", () => _ = ExportSettings()), ("Import settings", () => _ = ImportSettings()))));
         if (_backupStatus != null)
         {
             var note = Note(_backupStatus);

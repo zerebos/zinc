@@ -478,4 +478,31 @@ public class ProfileSettingsTests
         Assert.Equal(["pwsh", "mine", "wsl:Fedora", "cmd"], ConfigFile.Parse(text, discover: Three).Profiles.Select(p => p.Id));
     }
 
+    [Fact]
+    public void EveryCardIsListedOnceUnderItsOwnKey()
+    {
+        Assert.Equal(Enum.GetValues<SettingsCardId>(), SettingsCatalog.Cards.Select(c => c.Id).Order());
+
+        // The window keeps cards and settings in one registry by key, so a card can't share a setting's key.
+        var settings = SettingsCatalog.All.Concat(SettingsCatalog.Discovery).Concat(SettingsCatalog.ProfileFields).Select(s => s.Key).ToHashSet();
+        Assert.All(SettingsCatalog.Cards, card =>
+        {
+            Assert.DoesNotContain(card.Key, settings);
+            Assert.False(string.IsNullOrWhiteSpace(card.Label), card.Key);
+            Assert.False(string.IsNullOrWhiteSpace(card.Description), card.Key);
+        });
+    }
+
+    [Fact]
+    public void EveryCardIsInAGroupItsPageShows()
+    {
+        // About and Profiles are built by hand, and these are the groups they add cards to.
+        (string Section, string? Group)[] handBuilt = [("about", null), ("about", "Troubleshooting"), ("profiles", "Default")];
+
+        // Every other page shows the groups of its settings, each followed by its cards.
+        var groups = SettingsCatalog.All.Where(s => !s.Unfinished).Select(s => (s.Section, (string?)s.Group)).ToHashSet();
+        Assert.All(SettingsCatalog.Cards, card => Assert.True(
+            card.Section is "about" or "profiles" ? handBuilt.Contains((card.Section, card.Group)) : groups.Contains((card.Section, card.Group)),
+            $"{card.Id} is in {card.Section} > {card.Group ?? "(no group)"}, which its page doesn't show"));
+    }
 }
