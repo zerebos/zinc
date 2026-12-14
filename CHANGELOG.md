@@ -14,6 +14,8 @@ made from.
 ### Fixed
 - Triple-clicking a line now selects all of it, including the spaces at its start, so a copied line keeps its indentation.
 - In bash, a command line long enough to wrap no longer leaves a copy of its start above the prompt when the pane gets narrower.
+- An emoji with a skin tone, like ☝🏻, now takes two cells even when its base character is a text symbol by default, which is how Windows' console counts it. Before, Zinc drew it in one cell, so a console program that moved the cursor past it could draw what came after it one cell off.
+- Copy with formatting now keeps the address of a link with letters outside ASCII, like `über`. Before, the copied link pointed at a garbled address. A link that isn't a web, email, or file address, like `javascript:`, keeps its text but no longer links anywhere.
 
 ## 0.1.1 (2026-12-14)
 
