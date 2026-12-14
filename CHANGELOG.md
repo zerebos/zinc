@@ -7,6 +7,14 @@ made from.
 
 ## Unreleased
 
+### Changed
+- A `clear` that leaves the scrollback alone, like Fedora's, erases the screen again, instead of moving the screen's lines into the scrollback. Ctrl+L at a prompt still moves the screen's lines into the scrollback, as Ghostty does.
+- Zinc now uses libghostty-vt 1.1.0, Ghostty's terminal core.
+
+### Fixed
+- Triple-clicking a line now selects all of it, including the spaces at its start, so a copied line keeps its indentation.
+- In bash, a command line long enough to wrap no longer leaves a copy of its start above the prompt when the pane gets narrower.
+
 ## 0.1.1 (2026-12-14)
 
 ### Changed

@@ -38,20 +38,31 @@ public class ClearedCommandsTests
 
         var commands = session.Commands();
         Assert.DoesNotContain(commands, c => c.Failed);
-        // The clear itself was running, so it stays while its row does. A 2J at a prompt moves the screen into the
-        // scrollback, so a 3J after it wipes the clear's row too, and so does a full reset. Only ncurses' order, which
-        // wipes the scrollback first, leaves the clear's row alone.
-        Assert.Equal(clear == "\e[3J\e[H\e[2J" ? ["clear", null] : [null], commands.Select(c => c.Text));
+        // The clear itself stays, because it was running when its 2J came, and a 2J from a running command erases the
+        // screen in place, which leaves the clear's row where it was. Only a full reset wipes the clear's row too.
+        Assert.Equal(clear == "\ec" ? [null] : ["clear", null], commands.Select(c => c.Text));
+    }
+
+    [Fact]
+    public void ClearingTheScreenFromACommandDropsOnlyTheCommandsOnScreen()
+    {
+        // Fedora's clear (no E3 in its terminfo) sends a 2J alone. It runs as a command, after the clear's 133;C mark,
+        // so libghostty erases the screen in place, and the commands on it go. The ones in the scrollback stay.
+        using var session = WithFailures();
+        session.WriteToScreen(Clear("\e[H\e[2J"));
+        var scrollback = (long)(session.GetScrollbar().Total - session.GetScrollbar().Len);
+        var failed = session.Commands().Where(c => c.Failed).ToList();
+        Assert.Equal(["false0", "false1", "false2"], failed.Select(c => c.Text));
+        Assert.All(failed, c => Assert.True(c.PromptRow < scrollback));
     }
 
     [Fact]
     public void ClearingTheScreenAtAPromptKeepsItsCommandsInTheScrollback()
     {
-        // Fedora's clear (no E3 in its terminfo) and Ctrl+L in bash and zsh send a 2J alone. When the last line with
-        // text is a prompt, which includes the command line of the clear that sent it, libghostty moves the screen into
-        // the scrollback instead of erasing it, so its commands stay, marks and all.
+        // Ctrl+L in bash and zsh sends a 2J alone, at the prompt, with no command running. libghostty then moves the
+        // screen into the scrollback instead of erasing it, so its commands stay, marks and all.
         using var session = WithFailures();
-        session.WriteToScreen(Clear("\e[H\e[2J"));
+        session.WriteToScreen("\e]133;A\a$ \e]133;B\a\e[H\e[2J\e]133;A\a$ \e]133;B\a");
         var scrollback = (long)(session.GetScrollbar().Total - session.GetScrollbar().Len);
         var failed = session.Commands().Where(c => c.Failed).ToList();
         Assert.Equal(["false0", "false1", "false2", "false3", "false4", "false5"], failed.Select(c => c.Text));
@@ -59,7 +70,7 @@ public class ClearedCommandsTests
     }
 
     [Fact]
-    public void ErasingTheScreenTakesItsCommandsTheScrollbackKeepsTheRest()
+    public void ErasingTheScreenDropsOnlyTheCommandsOnScreen()
     {
         // An erase from the top (ED 0, not ED 2) clears the screen in place, so the commands on it go, or their bars
         // would stay beside empty rows. The ones already scrolled into the scrollback stay, marks and all. The next
