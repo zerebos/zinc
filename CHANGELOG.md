@@ -7,6 +7,8 @@ made from.
 
 ## Unreleased
 
+## 0.1.1 (2026-12-14)
+
 ### Changed
 - The memory details that `Settings > About > Memory` copies now describe the setup they were measured in. They name the display adapter and how much of its memory Zinc uses, each window's size and scale, and how long Zinc has been running. They also list each program under the program that started it. So a shell that starts through a launcher, as WSL and Git Bash do, shows under its launcher instead of being counted with it as "bash.exe x2".
 - `Settings > About > Memory` now also says how much memory Zinc used before Settings opened, because the reading includes the Settings window.

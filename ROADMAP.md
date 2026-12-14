@@ -11,6 +11,7 @@ The releases after 0.1.0 are mostly about speed, and about making Zinc easier to
 - Zinc starts faster, with the window on screen sooner and a restored shell's prompt ready sooner.
 - Moving and resizing a window gets smoother.
 - A program that writes tens of megabytes at once scrolls steadily, instead of pausing between batches.
+- Zinc uses less memory, starting with what the graphics driver takes on some PCs.
 - Zinc gets a winget package.
 - The installer and the updates are signed, so Windows stops warning that it "protected your PC".
     - Signing waits until Zinc has more users, because SignPath's signing program for open-source projects only takes projects that people already use.
