@@ -8,17 +8,17 @@ namespace Zinc.Terminal;
 /// <summary>Reads the display adapter that the terminals draw with, for the memory text.</summary>
 internal static class GraphicsAdapterReader
 {
+    // A canvas has been made, so Win2D's shared device exists, or will once that canvas loads.
+    private static bool _hasCanvas;
+
     /// <summary>
     /// Whether a device to draw with has been created. <see cref="Read"/> creates one when there is none, so a
     /// reading that mustn't add the device's memory checks this first.
     /// </summary>
-    public static bool IsDeviceCreated { get; private set; }
+    public static bool IsDeviceCreated => _hasCanvas || GraphicsDevice.IsCreated(software: false) || GraphicsDevice.IsCreated(software: true);
 
-    /// <summary>
-    /// Call where a device gets created: a swap chain surface, which asks for Zinc's own at once, or a canvas,
-    /// which asks for Win2D's shared one when it loads.
-    /// </summary>
-    public static void NoteDeviceCreated() => IsDeviceCreated = true;
+    /// <summary>Call when a canvas is made, because a canvas asks for Win2D's shared device when it loads.</summary>
+    public static void NoteCanvasCreated() => _hasCanvas = true;
 
     /// <summary>
     /// The adapter under the device that the panes draw with, with how much of its memory this process uses. Null
@@ -28,13 +28,14 @@ internal static class GraphicsAdapterReader
     {
         try
         {
-            // Read Zinc's own device when a pane has made it, or when new panes would draw with it because low-latency
-            // drawing is on. Otherwise read Win2D's shared device, which the canvases draw with. Both are on the same
-            // adapter, so the choice only avoids making a device that no pane uses.
+            // Read a device that a pane already draws with, so that a reading doesn't make a device no pane uses. That's
+            // Zinc's own device when a swap chain pane has made it, or else Win2D's shared one when there's a canvas.
+            // Before the first pane, the low-latency drawing setting picks the device that the first pane will use.
+            // After that, the setting can't tell, because a pane keeps the surface it started with when the setting
+            // changes. Either device gives the same reading, because both are on the same adapter.
             var software = CanvasLifetime.SoftwareRendering;
-            var canvasDevice = SwapChainSurface.Enabled || GraphicsDevice.IsCreated(software)
-                ? GraphicsDevice.Get(software)
-                : CanvasDevice.GetSharedDevice(software);
+            var isOwnDevice = GraphicsDevice.IsCreated(software) || (!_hasCanvas && SwapChainSurface.Enabled);
+            var canvasDevice = isOwnDevice ? GraphicsDevice.Get(software) : CanvasDevice.GetSharedDevice(software);
             using var device = new ID3D11Device(ShaderPass.DxgiInterface(canvasDevice, typeof(ID3D11Device).GUID));
             using var dxgiDevice = device.QueryInterface<IDXGIDevice>();
             using var adapter = dxgiDevice.GetAdapter();
