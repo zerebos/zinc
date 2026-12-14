@@ -30,7 +30,7 @@ internal static partial class GraphicsDevice
     /// </summary>
     public static CanvasDevice Get(bool software)
     {
-        ref var device = ref Devices[software ? 1 : 0];
+        ref var device = ref DeviceFor(software);
         if (device == null)
         {
             device = Create(software);
@@ -49,7 +49,9 @@ internal static partial class GraphicsDevice
     /// Whether <see cref="Get"/> has made this device yet. When it has, <see cref="Get"/> makes no new one unless that
     /// device was lost.
     /// </summary>
-    public static bool IsCreated(bool software) => Devices[software ? 1 : 0] != null;
+    public static bool IsCreated(bool software) => DeviceFor(software) != null;
+
+    private static ref CanvasDevice? DeviceFor(bool software) => ref Devices[software ? 1 : 0];
 
     private static CanvasDevice Create(bool software)
     {

@@ -43,7 +43,7 @@ internal static class CanvasLifetime
     public static CanvasControl Create()
     {
         var canvas = new CanvasControl { ForceSoftwareRenderer = SoftwareRendering };
-        GraphicsAdapterReader.NoteCanvasCreated();
+        GraphicsAdapterReader.NoteCanvasCreated(SoftwareRendering);
         States[canvas] = new State();
         // Subscribed before the owner's handlers, so the owner sees the updated count.
         canvas.Loaded += OnLoaded;
