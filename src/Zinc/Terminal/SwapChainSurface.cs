@@ -15,7 +15,7 @@ namespace Zinc.Terminal;
 /// <see cref="CanvasControl"/> does (Windows Terminal presents from its own swap chain too). It presents at most one frame per refresh. A request right after a present waits for the next tick
 /// (<see cref="CompositionTarget.Rendering"/>), so heavy output never queues frames the screen can't show.
 ///
-/// It uses Win2D's shared device, as the canvases do. A lost device brings a new one and new resources (what
+/// It draws with Zinc's own device (<see cref="GraphicsDevice"/>). A lost device brings a new one and new resources (what
 /// CanvasControl does on its own). No Loaded/Unloaded counting is involved, so none of CanvasLifetime's workarounds apply.
 /// </summary>
 internal sealed class SwapChainSurface
@@ -77,8 +77,7 @@ internal sealed class SwapChainSurface
         _draw = draw;
         _scale = scale;
         _sinceOutput = sinceOutput;
-        Device = CanvasDevice.GetSharedDevice(software);
-        GraphicsAdapterReader.NoteDeviceCreated();
+        Device = GraphicsDevice.Get(software);
         Device.DeviceLost += OnDeviceLost;
         // Named handlers, so that Close can take them off the panel.
         Panel.Loaded += OnPanelLoaded;
@@ -562,7 +561,7 @@ internal sealed class SwapChainSurface
             Panel.SwapChain = null;
             _chain?.Dispose();
             _chain = null;
-            Device = CanvasDevice.GetSharedDevice(_software);
+            Device = GraphicsDevice.Get(_software);
             Device.DeviceLost += OnDeviceLost;
             _createResources(Device);
             BuildShaderPass();

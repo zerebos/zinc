@@ -7,6 +7,9 @@ made from.
 
 ## Unreleased
 
+### Changed
+- Zinc uses about 7 MB less memory and about 65 fewer threads on a PC with an NVIDIA graphics card, because Zinc now asks the graphics driver not to start worker threads of its own. Other graphics cards haven't been measured.
+
 ## 0.1.1 (2026-12-14)
 
 ### Changed
