@@ -235,6 +235,24 @@ public sealed unsafe partial class ConPty : IDisposable
         }
     }
 
+    /// <summary>
+    /// Whether keys should go to the program as win32 input records, which is when ConPTY has win32 input mode on and
+    /// the program on the console reads console records instead of VT input (<see cref="ConsoleInputMode"/>). The check
+    /// reads the console's input mode, which the program can change at any time, so call it once per key press.
+    /// </summary>
+    public bool SendsKeyRecords()
+    {
+        if (!_win32Input)
+        {
+            return false;
+        }
+
+        lock (ConsoleInputMode.Gate)
+        {
+            return Volatile.Read(ref _closed) == 0 && ConsoleInputMode.ReadsVtInput(ProcessId) == false;
+        }
+    }
+
     public void Resize(short cols, short rows)
     {
         if (Volatile.Read(ref _closed) == 0)
@@ -331,6 +349,12 @@ public sealed unsafe partial class ConPty : IDisposable
         lock (_writeLock)
         {
             _input.Dispose();
+        }
+
+        // Zinc ends if a console closes while Zinc is attached to it to read its input mode, so wait for a read that's
+        // under way. No read starts after this, because SendsKeyRecords checks _closed under the same lock.
+        lock (ConsoleInputMode.Gate)
+        {
         }
 
         // ClosePseudoConsole may block until the output pipe is drained, and

@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.RegularExpressions;
 using Zinc.Ghostty;
+using Zinc.Input;
 using Zinc.Pty;
 
 namespace Zinc.Terminal;
@@ -968,12 +969,73 @@ public sealed unsafe partial class TerminalSession : IDisposable
     }
 
     /// <summary>
+    /// Whether key events go to the program as win32 input records, which is when ConPTY has win32 input mode on, the
+    /// program on the console reads console records instead of VT input, and no Kitty keyboard flags are set. The check
+    /// reads the console's input mode, so call it once per key press.
+    /// </summary>
+    public bool SendsKeyRecords() => _pty is { } pty && KittyKeyboardFlags == 0 && pty.SendsKeyRecords();
+
+    /// <summary>
+    /// Encodes a key press or repeat, as a win32 input record when <see cref="SendsKeyRecords"/> says so, and as VT
+    /// input otherwise. <paramref name="win32"/> is the key as Windows reported it, which a record needs to match what
+    /// Windows' own console would make on any keyboard layout. Returns an empty array when the key produces no input.
+    /// </summary>
+    public byte[] EncodeKeyPress(in KeyEncodeRequest request, GhosttyKeyEventWin32 win32)
+    {
+        if (SendsKeyRecords())
+        {
+            // The release goes as a record too, with the press's character, as Windows sends it.
+            _recordedPresses[request.Key] = win32;
+            if (win32.HasUnicodeChar != 0 && win32.UnicodeChar == '\r')
+            {
+                NoteEnter(); // a record has no CR for SendInput to find
+            }
+
+            return EncodeKey(request.Action, request.Key, request.Mods, request.ConsumedMods, request.Text,
+                request.UnshiftedCodepoint, win32);
+        }
+
+        ForgetKeyPress(request.Key);
+        return EncodeKey(request.Action, request.Key, request.Mods, request.ConsumedMods, request.Text,
+            request.UnshiftedCodepoint);
+    }
+
+    /// <summary>
+    /// Encodes a key release, which goes as a win32 input record when the key's press did, as a Kitty release event
+    /// when the program asked for those, and not at all otherwise.
+    /// </summary>
+    public byte[] EncodeKeyRelease(GhosttyKey key, GhosttyMods mods)
+    {
+        if (_recordedPresses.Remove(key, out var win32))
+        {
+            return EncodeKey(KeyAction.Release, key, mods, GhosttyMods.None, null, 0, win32);
+        }
+
+        const byte reportEvents = 1 << 1; // Kitty's "report event types" flag
+        return (KittyKeyboardFlags & reportEvents) != 0
+            ? EncodeKey(KeyAction.Release, key, mods, GhosttyMods.None, null, 0)
+            : [];
+    }
+
+    /// <summary>
+    /// Forgets that <paramref name="key"/>'s last press went as a record, for a new press that may go another way (as
+    /// text, or to a key binding). Otherwise, when a press's release goes to another window, the press's record stays
+    /// behind, and the key's next release goes as a record even though its press didn't.
+    /// </summary>
+    public void ForgetKeyPress(GhosttyKey key) => _recordedPresses.Remove(key);
+
+    /// <summary>The keys whose press went as a record, so their release goes as one too. Used on the UI thread only.</summary>
+    private readonly Dictionary<GhosttyKey, GhosttyKeyEventWin32> _recordedPresses = [];
+
+    /// <summary>
     /// Encodes a key event using the terminal's current keyboard modes
     /// (cursor key mode, kitty flags and the rest). Returns an empty array when the
     /// key produces no input.
     /// </summary>
+    /// <param name="win32">The key as Windows reported it, to encode the key as a win32 input record, or null for VT
+    /// input.</param>
     public byte[] EncodeKey(KeyAction action, GhosttyKey key, GhosttyMods mods, GhosttyMods consumedMods,
-        string? text, uint unshiftedCodepoint)
+        string? text, uint unshiftedCodepoint, GhosttyKeyEventWin32? win32 = null)
     {
         Span<byte> utf8 = stackalloc byte[32];
         var utf8Len = 0;
@@ -992,7 +1054,14 @@ public sealed unsafe partial class TerminalSession : IDisposable
                 return [];
             }
 
-            Native.KeyEncoderSetFromTerminal(_keyEncoder, _terminal);
+            Native.KeyEncoderSetFromTerminal(_keyEncoder, _terminal); // which turns win32 input records off
+            if (win32 is { } record)
+            {
+                var on = (byte)1;
+                Native.KeyEncoderSet(_keyEncoder, KeyEncoderOption.Win32Input, &on);
+                Native.KeyEventSetWin32(_keyEvent, record);
+            }
+
             Native.KeyEventSetAction(_keyEvent, action);
             Native.KeyEventSetKey(_keyEvent, key);
             Native.KeyEventSetMods(_keyEvent, mods);
@@ -1006,6 +1075,11 @@ public sealed unsafe partial class TerminalSession : IDisposable
                 Native.KeyEventSetUtf8(_keyEvent, new GhosttyString { Ptr = (nint)pText, Len = (nuint)utf8Len });
                 result = Native.KeyEncoderEncode(_keyEncoder, _keyEvent, pOut, (nuint)output.Length, out written);
                 Native.KeyEventSetUtf8(_keyEvent, default);
+            }
+
+            if (win32 != null)
+            {
+                Native.KeyEventSetWin32(_keyEvent, default);
             }
         }
 

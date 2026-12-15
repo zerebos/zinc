@@ -137,6 +137,8 @@ public sealed partial class TerminalControl
         }
 
         var status = e.KeyStatus;
+        var key = KeyMap.FromScanCode(status.ScanCode, status.IsExtendedKey, e.Key);
+        session.ForgetKeyPress(key); // EncodeKeyPress notes it again if this press goes as a record too
         var state = Keyboard.State.Capture();
         var pressed = new KeyChord(e.Key, state.Ctrl, state.Alt, state.Shift);
 
@@ -174,7 +176,7 @@ public sealed partial class TerminalControl
         }
 
         var press = new KeyPress(
-            KeyMap.FromScanCode(status.ScanCode, status.IsExtendedKey, e.Key),
+            key,
             status.WasKeyDown,
             state.Shift, state.Ctrl, state.Alt, state.Mods,
             state.Translate((uint)vk, status.ScanCode),
@@ -187,8 +189,7 @@ public sealed partial class TerminalControl
             return;
         }
 
-        var bytes = session.EncodeKey(request.Action, request.Key, request.Mods, request.ConsumedMods, request.Text,
-            request.UnshiftedCodepoint);
+        var bytes = session.EncodeKeyPress(request, KeyMap.Win32Key(e.Key, status.ScanCode, status.IsExtendedKey, press.Text));
         if (bytes.Length > 0)
         {
             session.SendInput(bytes);
@@ -229,17 +230,9 @@ public sealed partial class TerminalControl
             return;
         }
 
-        // Key releases are only reported under kitty's "report event types" flag.
-        const byte reportEvents = 1 << 1;
-        if ((session.KittyKeyboardFlags & reportEvents) == 0)
-        {
-            return;
-        }
-
         var status = e.KeyStatus;
-        var state = Keyboard.State.Capture();
         var key = KeyMap.FromScanCode(status.ScanCode, status.IsExtendedKey, e.Key);
-        var bytes = session.EncodeKey(KeyAction.Release, key, state.Mods, GhosttyMods.None, null, 0);
+        var bytes = session.EncodeKeyRelease(key, Keyboard.State.Capture().Mods);
         if (bytes.Length > 0)
         {
             session.SendInput(bytes);

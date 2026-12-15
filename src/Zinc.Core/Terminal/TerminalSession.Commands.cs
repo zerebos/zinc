@@ -381,7 +381,19 @@ public sealed unsafe partial class TerminalSession
     /// </summary>
     private void NoteEnter(ReadOnlySpan<byte> input)
     {
-        if (!_cOnEnter || input.IndexOf((byte)'\r') < 0)
+        if (input.IndexOf((byte)'\r') >= 0)
+        {
+            NoteEnter();
+        }
+    }
+
+    /// <summary>
+    /// Notes Enter on its way to the shell. Enter comes as a CR in the input, or as a win32 input record for a key that
+    /// types a CR, which cmd reads as Enter.
+    /// </summary>
+    private void NoteEnter()
+    {
+        if (!_cOnEnter)
         {
             return;
         }
