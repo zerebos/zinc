@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.RegularExpressions;
 using Zinc.Ghostty;
+using Zinc.Input;
 using Zinc.Pty;
 
 namespace Zinc.Terminal;
@@ -371,6 +372,7 @@ public sealed unsafe partial class TerminalSession : IDisposable
                 return;
             }
 
+            _pty?.UpdateInputMode(data);
             WriteWithMarks(data);
             commandsChanged = _commandsChanged;
             _commandsChanged = false;
@@ -967,13 +969,113 @@ public sealed unsafe partial class TerminalSession : IDisposable
         }
     }
 
+    /// <summary>Returns false when the character path should handle the key or the encoder produced no input.</summary>
+    public bool SendKeyPress(in KeyPress press, GhosttyKeyEventWin32 win32) =>
+        SendEncodedKey(EncodeKeyPress(press, win32));
+
+    public bool SendKeyRelease(GhosttyKey key, GhosttyMods mods) => SendEncodedKey(EncodeKeyRelease(key, mods));
+
+    private bool SendEncodedKey(byte[] bytes)
+    {
+        if (bytes.Length == 0)
+        {
+            return false;
+        }
+
+        // The bytes already account for ConPTY's input mode. Write them outside the terminal lock.
+        _pty?.Write(bytes);
+        return true;
+    }
+
+    internal byte[] EncodeKeyPress(in KeyPress press, GhosttyKeyEventWin32 win32)
+    {
+        // Only keys that would need the encoder with Kitty off can need console records. Ask conhost outside the
+        // lock so the reader can drain its output. Mode 9001 can change either way before we take the lock.
+        var readsRecords = KeyDecision.Route(press, kittyKeyboard: false, out _) == KeyRoute.Encode &&
+            _pty?.ReadsConsoleRecords() == true;
+        lock (Lock)
+        {
+            ForgetKeyPress(press.Key);
+            if (_disposed)
+            {
+                return [];
+            }
+
+            var kitty = KittyKeyboardFlags != 0;
+            if (KeyDecision.Route(press, kitty, out var request) == KeyRoute.Character)
+            {
+                return [];
+            }
+
+            var record = !kitty && readsRecords && _pty?.Win32Input == true;
+            var bytes = EncodeKey(request.Action, request.Key, request.Mods, request.ConsumedMods, request.Text,
+                request.UnshiftedCodepoint, record ? win32 : null);
+            if ((record || kitty) && bytes.Length > 0)
+            {
+                _presses[request.Key] = (record ? win32 : null, request.UnshiftedCodepoint);
+                if (record && win32.HasUnicodeChar != 0 && win32.UnicodeChar == '\r')
+                {
+                    NoteEnter(); // a record has no CR in its bytes
+                }
+            }
+
+            return PrepareKey(bytes);
+        }
+    }
+
+    internal byte[] EncodeKeyRelease(GhosttyKey key, GhosttyMods mods)
+    {
+        lock (Lock)
+        {
+            if (!_presses.Remove(key, out var press) || _disposed)
+            {
+                return [];
+            }
+
+            const byte reportEvents = 1 << 1;
+            var flags = KittyKeyboardFlags;
+            if (press.Win32 is { } record)
+            {
+                return flags == 0 && _pty?.Win32Input == true
+                    ? PrepareKey(EncodeKey(KeyAction.Release, key, mods, GhosttyMods.None, null, 0, record))
+                    : [];
+            }
+
+            return (flags & reportEvents) != 0
+                ? PrepareKey(EncodeKey(KeyAction.Release, key, mods, GhosttyMods.None, null, press.Unshifted))
+                : [];
+        }
+    }
+
+    private byte[] PrepareKey(byte[] bytes)
+    {
+        if (bytes.Length == 0)
+        {
+            return [];
+        }
+
+        ScrollViewport(new GhosttyTerminalScrollViewport { Tag = ScrollViewportTag.Bottom });
+        NoteEnter(bytes);
+        return _pty?.InputRecords(bytes) ?? bytes;
+    }
+
+    /// <summary>
+    /// Drops a press whose release went to another window before a new press can go to a key binding.
+    /// </summary>
+    public void ForgetKeyPress(GhosttyKey key) => _presses.Remove(key);
+
+    // A console release needs the original record. A Kitty release needs the layout's unshifted code point.
+    private readonly Dictionary<GhosttyKey, (GhosttyKeyEventWin32? Win32, uint Unshifted)> _presses = [];
+
     /// <summary>
     /// Encodes a key event using the terminal's current keyboard modes
     /// (cursor key mode, kitty flags and the rest). Returns an empty array when the
     /// key produces no input.
     /// </summary>
+    /// <param name="win32">The key as Windows reported it, to encode the key as a win32 input record, or null for VT
+    /// input.</param>
     public byte[] EncodeKey(KeyAction action, GhosttyKey key, GhosttyMods mods, GhosttyMods consumedMods,
-        string? text, uint unshiftedCodepoint)
+        string? text, uint unshiftedCodepoint, GhosttyKeyEventWin32? win32 = null)
     {
         Span<byte> utf8 = stackalloc byte[32];
         var utf8Len = 0;
@@ -992,7 +1094,14 @@ public sealed unsafe partial class TerminalSession : IDisposable
                 return [];
             }
 
-            Native.KeyEncoderSetFromTerminal(_keyEncoder, _terminal);
+            Native.KeyEncoderSetFromTerminal(_keyEncoder, _terminal); // which turns win32 input records off
+            if (win32 is { } record)
+            {
+                var on = (byte)1;
+                Native.KeyEncoderSet(_keyEncoder, KeyEncoderOption.Win32Input, &on);
+                Native.KeyEventSetWin32(_keyEvent, record);
+            }
+
             Native.KeyEventSetAction(_keyEvent, action);
             Native.KeyEventSetKey(_keyEvent, key);
             Native.KeyEventSetMods(_keyEvent, mods);
@@ -1006,6 +1115,11 @@ public sealed unsafe partial class TerminalSession : IDisposable
                 Native.KeyEventSetUtf8(_keyEvent, new GhosttyString { Ptr = (nint)pText, Len = (nuint)utf8Len });
                 result = Native.KeyEncoderEncode(_keyEncoder, _keyEvent, pOut, (nuint)output.Length, out written);
                 Native.KeyEventSetUtf8(_keyEvent, default);
+            }
+
+            if (win32 != null)
+            {
+                Native.KeyEventSetWin32(_keyEvent, default);
             }
         }
 

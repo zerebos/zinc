@@ -101,7 +101,7 @@ A palette title that's renamed silently breaks any script that runs it by name, 
 `dotnet test` runs the whole suite (xUnit v3 on Microsoft.Testing.Platform, which `global.json` selects, because .NET 10's older VSTest path doesn't run xUnit v3). Besides unit tests, it has:
 
 - `AbiTests`, which compare every binding struct and enum against libghostty's own manifest (`ghostty_type_json()`) and check that every imported function exists. They catch a C API change after a Ghostty bump.
-- `SessionTests` and the other session tests, which run real `cmd.exe` and other shells on ConPTY, headless.
+- `SessionTests` and the other session tests, which run real `cmd.exe` and other shells on ConPTY, headless. The flood test in `KeyRecordTests` runs in a separate copy of `Zinc.Tests.exe` so the runner can stop it if a deadlock blocks both a key press and session cleanup.
 - Tests marked `[Trait("Category", "LocalPrograms")]`, which need programs that may not be installed (pwsh, Git Bash, elvish, Clink, a WSL distro, Visual Studio). Each one skips itself when its program is missing, so a fresh machine sees a few skips and no failures. To leave them out entirely, run `dotnet test -- --filter-not-trait "Category=LocalPrograms"`.
 
 Run the tests after any change to the bindings, `TerminalSession`, or `ConPty`, and always after bumping the Ghostty commit.

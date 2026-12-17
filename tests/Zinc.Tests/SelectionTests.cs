@@ -92,6 +92,24 @@ public class SelectionTests
     }
 
     [Fact]
+    public void TripleClickKeepsTheLinesIndentation()
+    {
+        var session = new TerminalSession(40, 5, TerminalTheme.Default);
+        session.WriteToScreen("if x:\r\n    return y");
+        using (session)
+        using (var g = new SelectionGesture(session))
+        {
+            const ulong t = 7_000_000_000;
+            for (var i = 0ul; i < 3; i++)
+            {
+                Click(g, 6, 1, t + i * 100_000_000);
+            }
+
+            Assert.Equal("    return y", session.GetSelectionText());
+        }
+    }
+
+    [Fact]
     public void SlowSecondClickDoesNotSelectWord()
     {
         var (session, g) = Create();
