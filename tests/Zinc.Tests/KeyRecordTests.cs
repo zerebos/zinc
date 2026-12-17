@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -58,9 +59,8 @@ public class KeyRecordTests
     {
         var mods = (shift ? GhosttyMods.Shift : 0) | (ctrl ? GhosttyMods.Ctrl : 0);
         var press = new KeyPress(key, false, shift, ctrl, false, mods, text, noCtrlAlt, unshifted);
-        Assert.Equal(KeyRoute.Encode, KeyDecision.Route(press, kittyKeyboard: false, out var request));
-        session.SendInput(session.EncodeKeyPress(request, KeyMap.Win32Key(vk, scanCode, false, text)));
-        session.SendInput(session.EncodeKeyRelease(key, mods));
+        Assert.True(session.SendKeyPress(press, KeyMap.Win32Key(vk, scanCode, false, text)));
+        session.SendKeyRelease(key, mods);
     }
 
     /// <summary>The keys that VT input can't carry to a program that reads console records, like PSReadLine.</summary>
@@ -85,7 +85,6 @@ public class KeyRecordTests
             [Console]::Write("keys " + ($keys -join ' ') + " end`r`n")
             """);
         s.WaitForScreen("ready");
-        Assert.True(s.Session.SendsKeyRecords());
         PressKeysVtInputLoses(s.Session);
         s.Session.SendInput("q");
         s.WaitForScreen(new Regex(@"keys .* end"));
@@ -99,7 +98,7 @@ public class KeyRecordTests
     {
         using var s = SessionTests.ConsoleProgram("[Console]::Write(\"ready`r`n\"); Start-Sleep 30");
         s.WaitForScreen("ready");
-        var ctrlA = new KeyEncodeRequest(KeyAction.Press, GhosttyKey.A, GhosttyMods.Ctrl, GhosttyMods.None, "a", 'a');
+        var ctrlA = new KeyPress(GhosttyKey.A, false, false, true, false, GhosttyMods.Ctrl, "\x01", "a", "a");
         Assert.NotEmpty(s.Session.EncodeKeyPress(ctrlA, KeyMap.Win32Key(VirtualKey.A, 0x1E, false, "\x01")));
         Assert.StartsWith("\e[65;30;1;0;", Encoding.ASCII.GetString(s.Session.EncodeKeyRelease(GhosttyKey.A, GhosttyMods.Ctrl)));
 
@@ -110,6 +109,126 @@ public class KeyRecordTests
     }
 
     [Fact]
+    public void AReleaseOnlyGoesToTheProtocolThatGotThePress()
+    {
+        using var s = SessionTests.ConsoleProgram("[Console]::WriteLine('ready'); Start-Sleep 30");
+        s.WaitForScreen("ready");
+        var press = new KeyPress(GhosttyKey.A, false, false, true, false, GhosttyMods.Ctrl, "\x01", "a", "a");
+        var win32 = KeyMap.Win32Key(VirtualKey.A, 0x1E, false, "\x01");
+        string Down() => Encoding.ASCII.GetString(s.Session.EncodeKeyPress(press, win32));
+        string Up() => Encoding.ASCII.GetString(s.Session.EncodeKeyRelease(press.Key, press.Mods));
+
+        Assert.StartsWith("\e[65;30;1;1;", Down());
+        s.Session.WriteToScreen("\e[?9001l");
+        Assert.Empty(Up());
+        Assert.Equal("\x01", Down());
+        s.Session.WriteToScreen("\e[?9001h");
+        Assert.Empty(Up());
+
+        Assert.StartsWith("\e[65;30;1;1;", Down());
+        s.Session.WriteToScreen("\e[>3u");
+        Assert.Empty(Up());
+        Assert.Equal("\e[97;5u", Down());
+        Assert.Equal("\e[97;5:3u", Up());
+        Assert.Equal("\e[97;5u", Down());
+        s.Session.WriteToScreen("\e[<u");
+        Assert.Empty(Up());
+        Assert.StartsWith("\e[65;30;1;1;", Down());
+        Assert.StartsWith("\e[65;30;1;0;", Up());
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AKeyUsesTheModeInEffectWhenEncodingStarts(bool enable)
+    {
+        using var s = SessionTests.ConsoleProgram("[Console]::WriteLine('ready'); Start-Sleep 30");
+        s.WaitForScreen("ready");
+        var press = new KeyPress(GhosttyKey.A, false, false, true, false, GhosttyMods.Ctrl, "\x01", "a", "a");
+        var win32 = KeyMap.Win32Key(VirtualKey.A, 0x1E, false, "\x01");
+        var encoded = new TaskCompletionSource<byte[]>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var key = new Thread(() =>
+        {
+            try
+            {
+                encoded.SetResult(s.Session.EncodeKeyPress(press, win32));
+            }
+            catch (Exception ex)
+            {
+                encoded.SetException(ex);
+            }
+        }) { IsBackground = true };
+
+        // Stand in for the reader. Change mode 9001 while the key is waiting for the terminal lock.
+        lock (s.Session.Lock)
+        {
+            s.Session.WriteToScreen(enable ? "\e[?9001l" : "\e[?9001h");
+            key.Start();
+            Assert.True(SpinWait.SpinUntil(() => (key.ThreadState & System.Threading.ThreadState.WaitSleepJoin) != 0,
+                TimeSpan.FromSeconds(5)));
+            s.Session.WriteToScreen(enable ? "\e[?9001h" : "\e[?9001l");
+        }
+
+        var bytes = await encoded.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        Assert.Equal(enable ? "\e[65;30;1;1;8;1_" : "\x01", Encoding.ASCII.GetString(bytes));
+        Assert.Equal(enable, s.Session.SendKeyRelease(press.Key, press.Mods));
+    }
+
+    [Fact]
+    public async Task AKeyPressedWhileAProgramFloodsItsOutputDoesNotWait()
+    {
+        // A deadlock also blocks session disposal, so run this test in its own process with a timeout.
+        const string child = "ZINC_TEST_FLOOD_CHILD";
+        if (Environment.GetEnvironmentVariable(child) != "1")
+        {
+            var start = new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "Zinc.Tests.exe"))
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                ArgumentList = { "-method", $"{typeof(KeyRecordTests).FullName}.{nameof(AKeyPressedWhileAProgramFloodsItsOutputDoesNotWait)}" },
+                Environment = { [child] = "1" },
+            };
+            using var process = Process.Start(start)!;
+            var cancel = TestContext.Current.CancellationToken;
+            var output = process.StandardOutput.ReadToEndAsync(cancel);
+            var errors = process.StandardError.ReadToEndAsync(cancel);
+            try
+            {
+                await Task.WhenAll(process.WaitForExitAsync(cancel), output, errors).WaitAsync(TimeSpan.FromSeconds(20), cancel);
+                var report = await output + await errors;
+                Assert.True(process.ExitCode == 0, report);
+                Assert.Contains("Total: 1, Errors: 0, Failed: 0,", report); // a filter that matched no test also exits 0
+            }
+            finally
+            {
+                if (!process.HasExited)
+                {
+                    process.Kill(entireProcessTree: true);
+                }
+            }
+
+            return;
+        }
+
+        // conhost holds its console lock while it waits for room in the output pipe. Reading the console's mode
+        // under the terminal lock would block the reader that drains that pipe.
+        using var s = SessionTests.ConsoleProgram("""
+            [Console]::Write("ready`r`n"); $b = (('x' * 150) + "`r`n") * 400
+            while ($true) { [Console]::Write($b) }
+            """);
+        s.WaitForScreen("xxxx");
+        var press = new KeyPress(GhosttyKey.ArrowUp, false, false, false, false, GhosttyMods.None, "", "", "");
+        var win32 = KeyMap.Win32Key(VirtualKey.Up, 0x48, true, "");
+        for (var i = 0; i < 50; i++)
+        {
+            Assert.True(s.Session.SendKeyPress(press, win32), $"press {i}");
+            Assert.True(s.Session.SendKeyRelease(press.Key, press.Mods), $"release {i}");
+        }
+    }
+
+    [Fact]
     public void EnterAsARecordStillStartsCmdsCommand()
     {
         // cmd can't mark where its command starts, so its prompt asks Zinc to note Enter, which a record carries
@@ -117,7 +236,6 @@ public class KeyRecordTests
         using var s = new SessionTests.TestSession("cmd.exe /d /q",
             environment: new Dictionary<string, string?> { ["PROMPT"] = ShellIntegration.CmdPrompt(null) });
         s.WaitForScreen(">");
-        Assert.True(s.Session.SendsKeyRecords());
         s.Session.SendInput("echo hi");
         PressAndRelease(s.Session, VirtualKey.Enter, 0x1C, GhosttyKey.Enter, "\r", "\r", "\r");
         s.WaitForScreen(new Regex(@"hi\r?\n.*>", RegexOptions.Singleline));
@@ -139,7 +257,6 @@ public class KeyRecordTests
             [Console]::Write("got " + (Show $got) + " end`r`n")
             """);
         s.WaitForScreen("ready");
-        Assert.False(s.Session.SendsKeyRecords());
         PressKeysVtInputLoses(s.Session);
         s.Session.SendInput("q");
         s.WaitForScreen(new Regex(@"got .* end"));

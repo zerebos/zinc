@@ -138,7 +138,7 @@ public sealed partial class TerminalControl
 
         var status = e.KeyStatus;
         var key = KeyMap.FromScanCode(status.ScanCode, status.IsExtendedKey, e.Key);
-        session.ForgetKeyPress(key); // EncodeKeyPress notes it again if this press goes as a record too
+        session.ForgetKeyPress(key); // a binding can take this press before the encoder sees it
         var state = Keyboard.State.Capture();
         var pressed = new KeyChord(e.Key, state.Ctrl, state.Alt, state.Shift);
 
@@ -183,21 +183,17 @@ public sealed partial class TerminalControl
             state.WithoutCtrlAlt().Translate((uint)vk, status.ScanCode),
             state.WithoutCtrlAlt().WithoutShift().Translate((uint)vk, status.ScanCode));
 
-        if (KeyDecision.Route(press, session.KittyKeyboardFlags != 0, out var request) == KeyRoute.Character)
+        var win32 = KeyMap.Win32Key(e.Key, status.ScanCode, status.IsExtendedKey, press.Text);
+        if (!session.SendKeyPress(press, win32))
         {
             _traceExpect = press.Text;
             return;
         }
 
-        var bytes = session.EncodeKeyPress(request, KeyMap.Win32Key(e.Key, status.ScanCode, status.IsExtendedKey, press.Text));
-        if (bytes.Length > 0)
-        {
-            session.SendInput(bytes);
-            _inputLatency?.Sent(TraceNow);
-            ResetBlink();
-            e.Handled = true;
-            _charHandledByKeyDown = true;
-        }
+        _inputLatency?.Sent(TraceNow);
+        ResetBlink();
+        e.Handled = true;
+        _charHandledByKeyDown = true;
     }
 
     protected override void OnKeyUp(KeyRoutedEventArgs e)
@@ -232,10 +228,8 @@ public sealed partial class TerminalControl
 
         var status = e.KeyStatus;
         var key = KeyMap.FromScanCode(status.ScanCode, status.IsExtendedKey, e.Key);
-        var bytes = session.EncodeKeyRelease(key, Keyboard.State.Capture().Mods);
-        if (bytes.Length > 0)
+        if (session.SendKeyRelease(key, Keyboard.State.Capture().Mods))
         {
-            session.SendInput(bytes);
             e.Handled = true;
         }
     }

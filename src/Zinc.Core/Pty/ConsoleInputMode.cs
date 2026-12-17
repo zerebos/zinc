@@ -11,9 +11,9 @@ namespace Zinc.Pty;
 /// A process has at most one console, so a read attaches Zinc to the console, opens its input buffer, reads the mode,
 /// and frees the console again, all under <see cref="Gate"/>. It takes under half a millisecond, even while the program
 /// floods its output. While attached, Zinc gets the console's control events, so a handler that ignores them is
-/// installed first. A close event would still end Zinc, because Windows ends a process once its handler for that event
-/// returns. So <see cref="ConPty"/> takes <see cref="Gate"/> before it closes a console, and never reads the mode of a
-/// console that's closing.
+/// installed after each attachment. A close event would still end Zinc, because Windows ends a process once its handler
+/// for that event returns. So <see cref="ConPty"/> takes <see cref="Gate"/> before it closes a console, and never reads
+/// the mode of a console that's closing.
 /// </remarks>
 public static unsafe partial class ConsoleInputMode
 {
@@ -24,7 +24,7 @@ public static unsafe partial class ConsoleInputMode
     /// <summary>Held while Zinc is attached to a console, and taken by <see cref="ConPty"/> before it closes one.</summary>
     public static readonly object Gate = new();
 
-    private static bool _handlerInstalled, _failureLogged;
+    private static bool _failureLogged;
 
     /// <summary>
     /// True when the program on <paramref name="processId"/>'s console reads VT input, false when it reads console
@@ -33,17 +33,6 @@ public static unsafe partial class ConsoleInputMode
     /// </summary>
     public static bool? ReadsVtInput(int processId)
     {
-        if (!_handlerInstalled)
-        {
-            // Without the handler, a Ctrl+C the console raises while Zinc is attached would end Zinc.
-            _handlerInstalled = SetConsoleCtrlHandler(&IgnoreControlEvent, 1) != 0;
-            if (!_handlerInstalled)
-            {
-                LogFailure("SetConsoleCtrlHandler");
-                return null;
-            }
-        }
-
         // Attaching can point the standard handles at the console, and freeing it doesn't point them back.
         var (stdIn, stdOut, stdErr) = (GetStdHandle(StdInput), GetStdHandle(StdOutput), GetStdHandle(StdError));
         if (AttachConsole((uint)processId) == 0)
@@ -54,6 +43,13 @@ public static unsafe partial class ConsoleInputMode
 
         try
         {
+            // AttachConsole resets the handler list. Without this handler a Ctrl+C or Ctrl+Break can end Zinc.
+            if (SetConsoleCtrlHandler(&IgnoreControlEvent, 1) == 0)
+            {
+                LogFailure("SetConsoleCtrlHandler");
+                return null;
+            }
+
             var input = CreateFileW("CONIN$", GenericRead | GenericWrite, FileShareRead | FileShareWrite, 0, OpenExisting, 0, 0);
             if (input == -1)
             {
@@ -103,7 +99,7 @@ public static unsafe partial class ConsoleInputMode
     [LibraryImport("kernel32.dll")]
     private static partial int FreeConsole();
 
-    [LibraryImport("kernel32.dll")]
+    [LibraryImport("kernel32.dll", SetLastError = true)]
     private static partial int SetConsoleCtrlHandler(delegate* unmanaged<uint, int> handler, int add);
 
     [LibraryImport("kernel32.dll", SetLastError = true, StringMarshalling = StringMarshalling.Utf16)]

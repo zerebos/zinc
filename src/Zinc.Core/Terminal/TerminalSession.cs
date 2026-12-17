@@ -372,6 +372,7 @@ public sealed unsafe partial class TerminalSession : IDisposable
                 return;
             }
 
+            _pty?.UpdateInputMode(data);
             WriteWithMarks(data);
             commandsChanged = _commandsChanged;
             _commandsChanged = false;
@@ -968,64 +969,103 @@ public sealed unsafe partial class TerminalSession : IDisposable
         }
     }
 
-    /// <summary>
-    /// Whether key events go to the program as win32 input records, which is when ConPTY has win32 input mode on, the
-    /// program on the console reads console records instead of VT input, and no Kitty keyboard flags are set. The check
-    /// reads the console's input mode, so call it once per key press.
-    /// </summary>
-    public bool SendsKeyRecords() => _pty is { } pty && KittyKeyboardFlags == 0 && pty.SendsKeyRecords();
+    /// <summary>Returns false when the character path should handle the key or the encoder produced no input.</summary>
+    public bool SendKeyPress(in KeyPress press, GhosttyKeyEventWin32 win32) =>
+        SendEncodedKey(EncodeKeyPress(press, win32));
 
-    /// <summary>
-    /// Encodes a key press or repeat, as a win32 input record when <see cref="SendsKeyRecords"/> says so, and as VT
-    /// input otherwise. <paramref name="win32"/> is the key as Windows reported it, which a record needs to match what
-    /// Windows' own console would make on any keyboard layout. Returns an empty array when the key produces no input.
-    /// </summary>
-    public byte[] EncodeKeyPress(in KeyEncodeRequest request, GhosttyKeyEventWin32 win32)
+    public bool SendKeyRelease(GhosttyKey key, GhosttyMods mods) => SendEncodedKey(EncodeKeyRelease(key, mods));
+
+    private bool SendEncodedKey(byte[] bytes)
     {
-        if (SendsKeyRecords())
+        if (bytes.Length == 0)
         {
-            // The release goes as a record too, with the press's character, as Windows sends it.
-            _recordedPresses[request.Key] = win32;
-            if (win32.HasUnicodeChar != 0 && win32.UnicodeChar == '\r')
+            return false;
+        }
+
+        // The bytes already account for ConPTY's input mode. Write them outside the terminal lock.
+        _pty?.Write(bytes);
+        return true;
+    }
+
+    internal byte[] EncodeKeyPress(in KeyPress press, GhosttyKeyEventWin32 win32)
+    {
+        // Only keys that would need the encoder with Kitty off can need console records. Ask conhost outside the
+        // lock so the reader can drain its output. Mode 9001 can change either way before we take the lock.
+        var readsRecords = KeyDecision.Route(press, kittyKeyboard: false, out _) == KeyRoute.Encode &&
+            _pty?.ReadsConsoleRecords() == true;
+        lock (Lock)
+        {
+            ForgetKeyPress(press.Key);
+            if (_disposed)
             {
-                NoteEnter(); // a record has no CR for SendInput to find
+                return [];
             }
 
-            return EncodeKey(request.Action, request.Key, request.Mods, request.ConsumedMods, request.Text,
-                request.UnshiftedCodepoint, win32);
-        }
+            var kitty = KittyKeyboardFlags != 0;
+            if (KeyDecision.Route(press, kitty, out var request) == KeyRoute.Character)
+            {
+                return [];
+            }
 
-        ForgetKeyPress(request.Key);
-        return EncodeKey(request.Action, request.Key, request.Mods, request.ConsumedMods, request.Text,
-            request.UnshiftedCodepoint);
+            var record = !kitty && readsRecords && _pty?.Win32Input == true;
+            var bytes = EncodeKey(request.Action, request.Key, request.Mods, request.ConsumedMods, request.Text,
+                request.UnshiftedCodepoint, record ? win32 : null);
+            if ((record || kitty) && bytes.Length > 0)
+            {
+                _presses[request.Key] = (record ? win32 : null, request.UnshiftedCodepoint);
+                if (record && win32.HasUnicodeChar != 0 && win32.UnicodeChar == '\r')
+                {
+                    NoteEnter(); // a record has no CR in its bytes
+                }
+            }
+
+            return PrepareKey(bytes);
+        }
     }
 
-    /// <summary>
-    /// Encodes a key release, which goes as a win32 input record when the key's press did, as a Kitty release event
-    /// when the program asked for those, and not at all otherwise.
-    /// </summary>
-    public byte[] EncodeKeyRelease(GhosttyKey key, GhosttyMods mods)
+    internal byte[] EncodeKeyRelease(GhosttyKey key, GhosttyMods mods)
     {
-        if (_recordedPresses.Remove(key, out var win32))
+        lock (Lock)
         {
-            return EncodeKey(KeyAction.Release, key, mods, GhosttyMods.None, null, 0, win32);
+            if (!_presses.Remove(key, out var press) || _disposed)
+            {
+                return [];
+            }
+
+            const byte reportEvents = 1 << 1;
+            var flags = KittyKeyboardFlags;
+            if (press.Win32 is { } record)
+            {
+                return flags == 0 && _pty?.Win32Input == true
+                    ? PrepareKey(EncodeKey(KeyAction.Release, key, mods, GhosttyMods.None, null, 0, record))
+                    : [];
+            }
+
+            return (flags & reportEvents) != 0
+                ? PrepareKey(EncodeKey(KeyAction.Release, key, mods, GhosttyMods.None, null, press.Unshifted))
+                : [];
+        }
+    }
+
+    private byte[] PrepareKey(byte[] bytes)
+    {
+        if (bytes.Length == 0)
+        {
+            return [];
         }
 
-        const byte reportEvents = 1 << 1; // Kitty's "report event types" flag
-        return (KittyKeyboardFlags & reportEvents) != 0
-            ? EncodeKey(KeyAction.Release, key, mods, GhosttyMods.None, null, 0)
-            : [];
+        ScrollViewport(new GhosttyTerminalScrollViewport { Tag = ScrollViewportTag.Bottom });
+        NoteEnter(bytes);
+        return _pty?.InputRecords(bytes) ?? bytes;
     }
 
     /// <summary>
-    /// Forgets that <paramref name="key"/>'s last press went as a record, for a new press that may go another way (as
-    /// text, or to a key binding). Otherwise, when a press's release goes to another window, the press's record stays
-    /// behind, and the key's next release goes as a record even though its press didn't.
+    /// Drops a press whose release went to another window before a new press can go to a key binding.
     /// </summary>
-    public void ForgetKeyPress(GhosttyKey key) => _recordedPresses.Remove(key);
+    public void ForgetKeyPress(GhosttyKey key) => _presses.Remove(key);
 
-    /// <summary>The keys whose press went as a record, so their release goes as one too. Used on the UI thread only.</summary>
-    private readonly Dictionary<GhosttyKey, GhosttyKeyEventWin32> _recordedPresses = [];
+    // A console release needs the original record. A Kitty release needs the layout's unshifted code point.
+    private readonly Dictionary<GhosttyKey, (GhosttyKeyEventWin32? Win32, uint Unshifted)> _presses = [];
 
     /// <summary>
     /// Encodes a key event using the terminal's current keyboard modes

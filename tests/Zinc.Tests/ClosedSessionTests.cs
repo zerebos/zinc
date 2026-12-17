@@ -65,10 +65,9 @@ public class ClosedSessionTests
     {
         var session = Closed();
         Assert.Empty(session.EncodeKey(KeyAction.Press, GhosttyKey.ArrowUp, GhosttyMods.None, GhosttyMods.None, null, 0));
-        Assert.False(session.SendsKeyRecords());
-        var request = new KeyEncodeRequest(KeyAction.Press, GhosttyKey.Enter, GhosttyMods.Shift, GhosttyMods.None, null, 0);
-        Assert.Empty(session.EncodeKeyPress(request, KeyMap.Win32Key(Windows.System.VirtualKey.Enter, 0x1C, false, "\r")));
-        Assert.Empty(session.EncodeKeyRelease(GhosttyKey.Enter, GhosttyMods.Shift));
+        var press = new KeyPress(GhosttyKey.Enter, false, true, false, false, GhosttyMods.Shift, "\r", "\r", "\r");
+        Assert.False(session.SendKeyPress(press, KeyMap.Win32Key(Windows.System.VirtualKey.Enter, 0x1C, false, "\r")));
+        Assert.False(session.SendKeyRelease(GhosttyKey.Enter, GhosttyMods.Shift));
         var size = new GhosttyMouseEncoderSize { ScreenWidth = 320, ScreenHeight = 80, CellWidth = 8, CellHeight = 16 };
         Assert.Empty(session.EncodeMouse(MouseAction.Press, MouseButton.Left, GhosttyMods.None, 4, 4, size, anyButtonPressed: false));
     }

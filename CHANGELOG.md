@@ -12,6 +12,7 @@ made from.
 - Zinc now uses libghostty-vt 1.1.0, Ghostty's terminal core.
 
 ### Fixed
+- Programs that use the Kitty keyboard protocol and ask for key releases now get the release of a key that types a character, like A or Ctrl+A. Before, Zinc sent no release for those keys.
 - In PowerShell, cmd, and other Windows console programs, keys with modifiers now reach the program as the keys they are, like Shift+Enter, Ctrl+Enter, Ctrl+Space, Ctrl+Tab, and Ctrl+Shift+A. Before, PowerShell never saw Shift+Enter (which starts a new line) or Ctrl+Space (which lists completions), and some keys typed an escape sequence at the prompt instead. Alt+Escape now does nothing in those programs, as in Windows' own console. Programs in WSL and over ssh get their keys as before.
 - Triple-clicking a line now selects all of it, including the spaces at its start, so a copied line keeps its indentation.
 - In bash, a command line long enough to wrap no longer leaves a copy of its start above the prompt when the pane gets narrower.
