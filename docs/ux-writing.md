@@ -1,6 +1,6 @@
 # Writing Zinc's interface
 
-This guide is about the words inside Zinc, which means settings, menus, notices, the command palette, the welcome page, and the About page. The README, the docs, the changelog (which is also the release notes), code comments, and commit messages follow [writing.md](writing.md) instead. Both guides share a tone and the punctuation rules below. They differ because the interface helps someone do something right now, while the docs explain how Zinc works and why.
+Use this guide for text inside Zinc, including settings, menus, notices, the command palette, and `zn` output. For the README, documentation, release notes, code comments, and commit messages, follow [writing.md](writing.md).
 
 Zinc is a power tool, but its interface should still be the easiest part of it to understand.
 
