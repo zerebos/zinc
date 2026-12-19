@@ -12,7 +12,27 @@ Zinc is a native terminal for Windows built around workspaces. It uses libghostt
 
 You can give each project its own workspace and split it into panes. Each pane has its own tabs, so you can switch between PowerShell and WSL on one side while keeping your dev server visible on the other.
 
-[Download Zinc](#installing) · [Documentation](https://zincterminal.dev/docs) · [Roadmap](ROADMAP.md)
+<div align="center">
+
+[![Download Zinc][downloads-badge]][downloads-link] [![Documentation][docs-badge]][docs-link] [![Roadmap][roadmap-badge]][roadmap-link] [![Website][website-badge]][website-link] [![Discord][discord-badge]][discord-link]
+
+
+[downloads-badge]: https://img.shields.io/github/downloads/zerebos/zinc/total?label=Download%20Zinc&labelColor=0C110E&color=3DF2A0&style=for-the-badge&logo=data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNDgiIGhlaWdodD0iNDgiIHZpZXdCb3g9IjAgMCA0OCA0OCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPHBhdGggZD0iTTEyLjI1IDM4LjVIMzUuNzVDMzYuNzE2NSAzOC41IDM3LjUgMzkuMjgzNSAzNy41IDQwLjI1QzM3LjUgNDEuMTY4MiAzNi43OTI5IDQxLjkyMTIgMzUuODkzNSA0MS45OTQyTDM1Ljc1IDQySDEyLjI1QzExLjI4MzUgNDIgMTAuNSA0MS4yMTY1IDEwLjUgNDAuMjVDMTAuNSAzOS4zMzE4IDExLjIwNzEgMzguNTc4OCAxMi4xMDY1IDM4LjUwNThMMTIuMjUgMzguNUgzNS43NUgxMi4yNVpNMjMuNjA2NSA2LjI1NThMMjMuNzUgNi4yNUMyNC42NjgyIDYuMjUgMjUuNDIxMiA2Ljk1NzExIDI1LjQ5NDIgNy44NTY0N0wyNS41IDhWMjkuMzMzTDMwLjI5MzEgMjQuNTQwN0MzMC45NzY1IDIzLjg1NzMgMzIuMDg0NiAyMy44NTczIDMyLjc2OCAyNC41NDA3QzMzLjQ1MTQgMjUuMjI0MiAzMy40NTE0IDI2LjMzMjIgMzIuNzY4IDI3LjAxNTZMMjQuOTg5OCAzNC43OTM4QzI0LjMwNjQgMzUuNDc3MiAyMy4xOTg0IDM1LjQ3NzIgMjIuNTE1IDM0Ljc5MzhMMTQuNzM2OCAyNy4wMTU2QzE0LjA1MzQgMjYuMzMyMiAxNC4wNTM0IDI1LjIyNDIgMTQuNzM2OCAyNC41NDA3QzE1LjQyMDIgMjMuODU3MyAxNi41MjgyIDIzLjg1NzMgMTcuMjExNyAyNC41NDA3TDIyIDI5LjMyOVY4QzIyIDcuMDgxODMgMjIuNzA3MSA2LjMyODgxIDIzLjYwNjUgNi4yNTU4TDIzLjc1IDYuMjVMMjMuNjA2NSA2LjI1NThaIiBmaWxsPSIjM0RGMkEwIi8+Cjwvc3ZnPgo=
+[downloads-link]: #installing
+
+[docs-badge]: https://img.shields.io/badge/documentation-green?labelColor=0C110E&color=3DF2A0&style=for-the-badge&logo=readthedocs&logoColor=3DF2A0
+[docs-link]: https://zincterminal.dev/docs
+
+[roadmap-badge]: https://img.shields.io/badge/roadmap-green?labelColor=0C110E&color=3DF2A0&style=for-the-badge&logo=read.cv&logoColor=3DF2A0
+[roadmap-link]: ROADMAP.md
+
+[website-badge]: https://img.shields.io/badge/website-green?labelColor=0C110E&color=3DF2A0&style=for-the-badge&logo=firefoxbrowser&logoColor=3DF2A0
+[website-link]: https://zincterminal.dev
+
+[discord-badge]: https://img.shields.io/badge/discord-green?labelColor=0C110E&color=3DF2A0&style=for-the-badge&logo=discord&logoColor=3DF2A0
+[discord-link]: https://discord.gg/FrcFNCaaBZ
+
+</div>
 
 <div align="center">
   <img src="https://github.com/user-attachments/assets/b063dd2c-835d-4424-a4d8-afebb85f4bec" alt="Zinc with panes in the card style. It shows a focused card with a Powerline prompt, a file tree, and a box-drawn test summary, beside two smaller cards with a git log and a dev server. Three workspaces run along the top, and one has a green mark because its command finished.">
