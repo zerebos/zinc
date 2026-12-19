@@ -202,7 +202,7 @@ The version shows in Settings > About, and Zinc answers programs that ask the te
 
 To make a release:
 
-1. Rename `## Unreleased` in `CHANGELOG.md` to `## <version> (<date>)`, and add a new, empty Unreleased above it. The changelog is for users, newest first, with `### New`, `### Changed`, and `### Fixed` under each version. The test builds from before the first release keep their old headings, `## 0.1.0-dev.N (<date>)`.
+1. Rename `## Unreleased` in `CHANGELOG.md` to `## <version> (<date>)`, and add a new, empty Unreleased above it. Keep the newest release first. See [Changelog and release notes](writing.md#changelog-and-release-notes) for the entry format and when to include `### Upgrade notes`. The test builds from before the first release keep their old headings, `## 0.1.0-dev.N (<date>)`.
 2. Bring `ROADMAP.md` up to date. Take out the items this release ships, and add or move items so the roadmap matches what's planned. The roadmap has no dates that would prompt a review, so each release is when the roadmap gets checked against the code.
 3. Commit both files, tag the commit `v<version>`, and push the commit and the tag.
 4. The release workflow (`.github/workflows/release.yml`) builds and tests the tagged commit, packs it with [Velopack](https://velopack.io), and publishes it under the repository's GitHub Releases, marked as a pre-release when the version has a label, like `pre.1` or `rc.1`.
