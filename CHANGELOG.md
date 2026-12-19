@@ -10,63 +10,63 @@ made from.
 ## 0.1.1 (2026-12-14)
 
 ### Changed
-- The memory details that `Settings > About > Memory` copies now describe the setup they were measured in. They name the display adapter and how much of its memory Zinc uses, each window's size and scale, and how long Zinc has been running. They also list each program under the program that started it. So a shell that starts through a launcher, as WSL and Git Bash do, shows under its launcher instead of being counted with it as "bash.exe x2".
-- `Settings > About > Memory` now also says how much memory Zinc used before Settings opened, because the reading includes the Settings window.
-- The debug log now records Zinc's memory. While the log is on, Zinc writes a line with its memory a few seconds after a window, a pane, or Settings opens or closes, and every ten minutes when the memory has changed by 5 MB or more. Each line says how far the memory moved since the line before, so a log shows when Zinc's memory grew and what happened just before it grew.
+
+- Memory reports now include GPU memory usage, window sizes and scaling, uptime, and a process tree.
+- `Settings > About > Memory` now shows how much memory Zinc used before you opened Settings.
+- Added memory tracking to the debug log.
 
 ### Fixed
-- When Zinc is the default terminal, a console program started outside Zinc now opens in front of your other windows. Before, a command run from the Run box or a script you double-clicked opened as a new workspace behind the window you were in.
-- `Settings > Layout > Default terminal app` now updates when you change the default terminal in Windows Settings. Before, after you chose Windows Terminal there, the switch stayed off and couldn't be turned on until you went to another page and back.
-- Searching Settings now finds the switches under `Settings > Profiles > Find shells on this PC`, like "SSH hosts" and "WSL distributions".
-- Searching Settings now also finds "Default terminal app", "Default profile", "Environment variables", and the About page's cards, like "Settings backup", "Debug log file", and "Memory".
-- Settings search results no longer repeat the "Profiles" heading above every profile they find.
-- Zinc no longer keeps closed windows and panes in memory until it quits. Before, every Settings window, main window, and pane you closed stayed, so each time you opened Settings, Zinc used about 20 MB more. Zinc's memory use still grows a little the first few times Settings opens.
-- When Windows refuses Zinc's jump list, Zinc no longer tries to write the list again every two seconds. Windows can refuse the jump list while "Show recently opened items in Start, Jump Lists, and File Explorer" is off in Windows Settings.
+
+- Fixed a memory leak when closing windows and panes (about 20 MB each time you opened Settings).
+- When Zinc is the default terminal, console programs launched outside Zinc now open in the foreground.
+- The "Default terminal app" switch now updates when you change the default in Windows Settings.
+- Settings search now finds shell discovery options, the default terminal and profile settings, environment variables, and About cards.
+- Removed duplicate "Profiles" headings from search results.
+- Zinc no longer retries every two seconds when Windows rejects its jump list.
 
 ## 0.1.0 (2026-12-08)
 
+Zinc's first stable release is here! Thank you to everyone who tried the previews, reported bugs, and helped get Zinc to this point.
+
+If you're trying Zinc for the first time, press `Alt+Shift+Plus` to split your workspace, then `Ctrl+Shift+T` to open a tab. See where it opened? Each pane gets its own tabs, so you can keep a build in sight on one side while you switch between shells on the other.
+
+### Upgrade notes
+
+- Workspaces now default to the sidebar and panes default to Cards. To get the preview layout back, choose "Along the top" in `Settings > Layout > Workspaces > Workspaces`, Compact in `Settings > Layout > Panes > Pane style`, and Standard in `Settings > Appearance > Colors > Pane headers`.
+- If you haven't picked a color scheme, Zinc now switches between Lit Cell and Lit Cell Light. To keep the dark scheme, choose Lit Cell in `Settings > Appearance > Colors > Color scheme`.
+- Removed Zenbones Light as a duplicate. If you used it, switch to Zenbones to keep the same colors.
+- Visual Studio shell discovery is now opt-in and includes Build Tools. To keep those profiles, turn on `Settings > Profiles > Find shells on this PC > Visual Studio developer shells`.
+
 ### New
-- Zinc has an ARM64 build for Windows on Arm PCs, with its own installer (`Zinc-win-arm64-Setup.exe`) and portable zip. It updates itself like the x64 build. The ARM64 build is new, though, and has had much less testing than x64.
-- Animated images sent with the Kitty graphics protocol now play, like a GIF shown with `kitten icat`. An animation in a hidden tab or a minimized window pauses until you can see it again.
+
+- Added an ARM64 installer and portable zip for Windows on Arm. (The ARM64 build has had much less testing than x64.)
+- Animated images now play through the Kitty graphics protocol. Try opening a GIF with `kitten icat` to see it in action.
 
 ### Changed
-- Zinc's defaults are now workspaces in a sidebar and panes as cards, where every pane has a header, the panes have a gap between them, and the focused one has a ring. Pane headers match the terminal's background by default. A `config.toml` that doesn't set these gets the new look. To go back, choose Compact in `Settings > Layout > Panes > Pane style`, "Along the top" in `Settings > Layout > Workspaces > Workspaces`, and Standard in `Settings > Appearance > Colors > Pane headers`.
-- The welcome window's "How should panes look?" page starts on Cards instead of Compact. If you choose Cards there with the workspaces along the top, pane headers show only once a workspace is split, so a single pane doesn't get a second row under the workspaces.
-- If you haven't chosen a color scheme, terminals follow Windows' light and dark mode, with Lit Cell while Windows is dark and Lit Cell Light while it's light. Before, they were always Lit Cell. To keep Lit Cell in light mode too, choose it in `Settings > Appearance > Colors > Color scheme`, or set `theme = "Lit Cell"` under `[colors]`.
-- A color scheme that follows light and dark mode now matches Zinc's windows when `Settings > Appearance > Window > Light or dark` is set to Light or Dark. With "Same as Windows", it follows Windows as before.
-- The welcome window's color scheme page starts with "Follow light and dark mode" on, set to Lit Cell and Lit Cell Light. Before, turning that on switched the dark scheme to Catppuccin Mocha.
-- Clearing the screen at a prompt with Ctrl+L now moves what was on the screen into the scrollback instead of erasing it, as Ghostty does. So does a `clear` that leaves the scrollback alone, like Fedora's. The scrollbar's marks and the bars beside failed commands move with those lines. A `clear` that also clears the scrollback, like bash's and PowerShell's, still erases everything.
-- The bundled color schemes are updated from iTerm2-Color-Schemes, which adds about 580 schemes and updates a few, like the GitHub and TokyoNight ones. Zenbones Light is gone from the collection, because it had the same colors as Zenbones. A config that names Zenbones Light gets a warning and Lit Cell's colors, so choose Zenbones instead.
-- Zinc no longer adds Developer PowerShell and Developer Command Prompt profiles for Visual Studio unless you turn on `Settings > Profiles > Find shells on this PC > Visual Studio developer shells`, or set `visual-studio = true` under `[discover]`. When the setting is on, Zinc now finds Visual Studio Build Tools too, not only the full editions.
-- Zinc starts about 0.6 seconds faster, because the installed app now comes with its code compiled ahead of time, and Zinc prepares its fonts while it builds the window. The compiled code makes the installer about 10 MB bigger.
-- Zinc takes in a program's output two to almost four times faster, which shows when a program prints a lot, like a build or `cat` on a big file. Zinc now uses libghostty-vt 1.0.1, Ghostty's terminal core, which parses faster and no longer slows down once the scrollback is full.
+
+- The installed app starts about 0.6 seconds faster, but the installer grew by about 10 MB.
+- Zinc now processes large volumes of output 2 to nearly 4 times faster with `libghostty-vt 1.0.1`. Filling the scrollback no longer slows it down.
+- `Ctrl+L` at the prompt now moves the screen into scrollback, command marks included. Commands that explicitly clear scrollback still clear it.
+- Added about 580 color schemes and updated several others, including GitHub and TokyoNight.
+- Color scheme pairs now follow the light or dark mode you select in Zinc.
 
 ### Fixed
-- With a font that has no Nerd Font icons, like Fira Code or Consolas, the icons in a Powerline prompt or a file listing now show, drawn from the Cascadia Mono NF that comes with Zinc. Before, they showed as empty boxes unless you added a Nerd Font in `Settings > Appearance > Font > Fallback fonts`.
-- Running a program like `zn` or `git` in PowerShell no longer flashes the path to `pwsh.exe` in the tab, the pane header, and the title bar as the program finishes, and quick commands in Command Prompt no longer flash their command line there. A title a program sets now shows once it has lasted 0.3 seconds, as a command does, so a title from `vim` or `htop` takes that long to appear.
-- A new PowerShell or Command Prompt terminal no longer shows the shell's own path, like `C:\Program Files\PowerShell\7\pwsh.exe`, in the tab, the pane header, and the title bar for a moment as it starts. A terminal with shell integration now keeps its profile's name until the shell reaches its first prompt. If the shell hasn't reached one after 3 seconds, the title the shell set shows instead.
-- A new window no longer flashes black and then gray as it opens. The window now shows once its workspaces are drawn. The Settings and welcome windows open the same way, once their content is drawn.
-- In OSH, a command you type before the prompt has finished drawing is now tracked like any other. The tab and the command center show the command while it runs, and Zinc knows how long it took.
-- The schemes' license file no longer shows as a color scheme called "LICENSE.txt" in `Settings > Appearance > Colors > Color scheme`, the command palette, or the welcome window.
-- Deleting one of your color schemes in Settings now also takes the scheme out of every profile that chose it. Before, those profiles kept the deleted scheme's name, and Zinc warned that it couldn't find the scheme.
-- A WSL profile now starts in its "Starting folder" (`working-directory`). Before, a WSL profile that Zinc found always started in your home folder in Linux, whatever the setting said. In a WSL profile, `~` is your home folder in Linux, a path that starts with `/` is a folder in the distro, and a Windows path like `C:\src` opens at its path in the distro, like `/mnt/c/src`.
-- A WSL tab now opens a Windows folder at the right path, wherever the distro mounts its drives. Before, a workspace's Windows folder, or one you typed into "New tab in folder…" or "Workspace folder…", opened in the wrong place in a distro whose `wsl.conf` sets another `[automount] root`. When the Windows folder doesn't exist, the tab now starts where it usually does, and "New tab in folder…" asks for another folder. Before, the tab started in `/`.
-- When a WSL shell is in a folder on a Windows drive, other shells now open that folder at its Windows path, like `C:\src`, wherever the distro mounts its drives. Before, in a distro whose `wsl.conf` sets another `[automount] root`, a PowerShell split beside a WSL tab opened the folder through the distro's network share.
-- Zinc no longer crashes when the scrollback drops its oldest lines while the cursor is on them, or when narrowing a pane cuts a wide character in two, like a CJK character or an emoji.
-- A Kitty graphics image with a negative z-index now shows under the text and over colored cell backgrounds, as the protocol says. Only a z-index below -1,073,741,824 puts an image under the backgrounds.
-- Selecting wide characters highlights exactly what gets copied, and a wide character that wrapped onto the next line is copied too.
-- Widening a pane no longer drops accents and other combining marks from lines that rewrap.
-- Pasting several lines no longer adds a blank line or an extra Enter after each one.
-- Programs that follow the mouse, like file managers and system monitors, hear about the pointer once each time it enters a new cell, instead of every time it moves a pixel.
-- A pane header with a long title no longer shows a cut-off letter of the profile name after it.
-- The scrollbar's marks and the bars beside failed commands no longer show over a full-screen app like `btm` or `vim`. They come back when the app exits.
-- When a program sets the same title as an earlier command, the tab now shows that title. Before, it showed the command you ran instead.
-- The new-workspace page fits a small window. In a short window, the Profile, Folder, and Layout lists shrink and scroll instead of being cut off at the bottom, and the Reopen chips keep to one row. In a narrow window, the layouts show only their pictures, with their names in a tooltip, and long names end in "…" instead of being cut off.
-- In a short window, the new-workspace page's heading gets smaller and its intro hides. In a narrow window, the page's "Show this page" box hides, so the controls at the bottom stay on one row and the lists keep their room. You can still turn the page off in `Settings > Layout > Workspaces > Start page for new workspaces`.
-- With workspaces in a sidebar, the command center at the top of a narrow window shrinks instead of running under the minimize, maximize, and close buttons.
-- Windows programs that ask for the cursor's position, like fastfetch when it draws an image logo, now get the answer instead of waiting for it. Windows programs that ask whether Kitty images are supported get their answer too.
-- A terminal you can't see no longer keeps a CPU core busy while its program writes output, like a build or a log. That includes a background tab, a minimized window, and a dismissed quick terminal.
-- In `Settings > Appearance > Colors > Color scheme`, a light and dark pair shows both schemes by their full names, like "Lit Cell Light", instead of cutting them short. The dark one comes first, and each name's tooltip says whether it's the dark or the light scheme.
+
+- Fixed a crash when the cursor was on a line that scrolled out of history.
+- Fixed a crash when narrowing a pane split a wide character (like an emoji).
+- Hidden terminals no longer tie up a CPU core while a build or log keeps running.
+- WSL profiles now respect their starting folder. Tabs and splits open the right folder even if WSL mounts Windows drives somewhere other than `/mnt`.
+- Fixed extra line breaks when pasting multiple lines.
+- Fixed selection and copying of wide characters, lost accents after resizing, and missing Nerd Font icons.
+- Fixed flashes when opening windows and flickering or stale tab titles.
+- The new workspace page and command center now fit in smaller windows.
+- Fixed an issue where Zinc could miss commands typed before the OSH prompt finished drawing.
+- Command marks no longer show over full-screen apps like `vim`.
+- Fixed Kitty images with a negative z-index appearing behind cell backgrounds when they should appear just behind the text.
+- Programs that track the mouse now get one update per cell instead of one per pixel.
+- Windows programs now get a response when they ask for the cursor position or check for Kitty graphics support.
+- Color scheme pairs now show both names in full. Deleting a scheme also clears the selection in any profile that used it.
+- Zinc no longer offers `LICENSE.txt` as a color scheme.
 
 ## 0.1.0-pre.1 (2026-11-14)
 
