@@ -71,18 +71,23 @@ If you're trying Zinc for the first time, press `Alt+Shift+Plus` to split your w
 ## 0.1.0-pre.1 (2026-11-14)
 
 ### New
-- A new `config.toml` starts with a `#:schema` line, so editors that read it, like VS Code with Even Better TOML, complete its keys and point out mistakes with no setup.
+
+- New `config.toml` files include a `#:schema` line so compatible editors can suggest settings and flag mistakes as you type.
 
 ### Changed
-- Zinc is now licensed under Apache-2.0. `Settings > About > Open-source software` lists Zinc's own license first.
-- The full list of settings and actions is now on [zincterminal.dev](https://zincterminal.dev/docs/config) instead of in the README, and a new `config.toml` points there. `zn`'s message for an unknown action points to `Settings > Keyboard`.
-- Setting descriptions, command palette entries, notifications, config warnings, and `zn`'s messages are worded more clearly. Config warnings quote what you wrote, and a wrong choice lists the values the setting takes.
-- Settings descriptions show what you'd type in `config.toml`, like `45s` or `~/.ssh/config`, in a code font.
-- Discovered SSH hosts are named like "prod (SSH)" instead of "SSH - prod". Saved workspaces still find them.
+
+- Zinc is now licensed under Apache-2.0. You'll find the license first in `Settings > About > Open-source software`.
+- Moved the settings and action lists from the README to [the website](https://zincterminal.dev/docs/config). New config files link there too.
+- If `zn` doesn't recognize an action, it now points you to `Settings > Keyboard`.
+- Reworded settings, command palette entries, notifications, and `zn` messages.
+- Config warnings now quote what you entered and list the available choices when you pick an invalid one.
+- Settings now uses a monospace font for values you'd type in `config.toml` (like `45s` or `~/.ssh/config`).
+- Discovered SSH hosts now appear as "prod (SSH)" instead of "SSH - prod". Saved workspaces still find them.
 
 ### Fixed
-- Duplicating a workspace named "api 2" names the copy "api 3" instead of "api 2 2".
-- Terminals could stop updating after a big resize, such as dragging the window to another monitor and snapping it to maximize, when a pane header's title was too long to fit. The window kept resizing, but the terminals kept showing their old picture until you restarted Zinc. With pane tabs on, the same resize could instead leave the header's tab running past the pane's edge, with its × and + out of sight.
+
+- Duplicating a workspace named "api 2" now gives you "api 3" instead of "api 2 2".
+- Fixed an issue where resizing a window with a long pane title could freeze terminal output or push the tab controls out of view.
 
 ## 0.1.0-dev.428 (2026-10-22)
 
