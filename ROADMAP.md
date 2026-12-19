@@ -52,7 +52,7 @@ These are wanted but not scheduled, and they're in no order.
 - Default terminal mode works without Windows Terminal installed.
 - The window follows Windows' light and dark setting as it changes, not only at startup.
     - The terminal's colors already do, so after a switch the window and the terminal can disagree until Zinc restarts.
-- Shell integration reaches the shells it misses today, which the README lists under [Known gaps](README.md#known-gaps).
+- Extend shell integration to [more shells and configurations](https://zincterminal.dev/docs#not-yet).
 - A nightly channel has the newest builds, for people who want them.
 - Zinc is translated into other languages.
 
