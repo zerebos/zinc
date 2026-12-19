@@ -6,73 +6,139 @@
     </picture>
   </a>
   <p align="center"><em>Every cell, exactly right.</em></p>
+</div>
+
+Zinc is a native terminal for Windows built around workspaces. It uses libghostty, the same terminal engine that powers [Ghostty](https://ghostty.org).
+
+You can give each project its own workspace and split it into panes. Each pane has its own tabs, so you can switch between PowerShell and WSL on one side while keeping your dev server visible on the other.
+
+<div align="center">
+
+[![Download Zinc][downloads-badge]][downloads-link] [![Documentation][docs-badge]][docs-link] [![Roadmap][roadmap-badge]][roadmap-link] [![Website][website-badge]][website-link] [![Discord][discord-badge]][discord-link]
+
+
+[downloads-badge]: https://img.shields.io/github/downloads/zerebos/zinc/total?label=Download%20Zinc&labelColor=0C110E&color=3DF2A0&style=for-the-badge&logo=data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNDgiIGhlaWdodD0iNDgiIHZpZXdCb3g9IjAgMCA0OCA0OCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPHBhdGggZD0iTTEyLjI1IDM4LjVIMzUuNzVDMzYuNzE2NSAzOC41IDM3LjUgMzkuMjgzNSAzNy41IDQwLjI1QzM3LjUgNDEuMTY4MiAzNi43OTI5IDQxLjkyMTIgMzUuODkzNSA0MS45OTQyTDM1Ljc1IDQySDEyLjI1QzExLjI4MzUgNDIgMTAuNSA0MS4yMTY1IDEwLjUgNDAuMjVDMTAuNSAzOS4zMzE4IDExLjIwNzEgMzguNTc4OCAxMi4xMDY1IDM4LjUwNThMMTIuMjUgMzguNUgzNS43NUgxMi4yNVpNMjMuNjA2NSA2LjI1NThMMjMuNzUgNi4yNUMyNC42NjgyIDYuMjUgMjUuNDIxMiA2Ljk1NzExIDI1LjQ5NDIgNy44NTY0N0wyNS41IDhWMjkuMzMzTDMwLjI5MzEgMjQuNTQwN0MzMC45NzY1IDIzLjg1NzMgMzIuMDg0NiAyMy44NTczIDMyLjc2OCAyNC41NDA3QzMzLjQ1MTQgMjUuMjI0MiAzMy40NTE0IDI2LjMzMjIgMzIuNzY4IDI3LjAxNTZMMjQuOTg5OCAzNC43OTM4QzI0LjMwNjQgMzUuNDc3MiAyMy4xOTg0IDM1LjQ3NzIgMjIuNTE1IDM0Ljc5MzhMMTQuNzM2OCAyNy4wMTU2QzE0LjA1MzQgMjYuMzMyMiAxNC4wNTM0IDI1LjIyNDIgMTQuNzM2OCAyNC41NDA3QzE1LjQyMDIgMjMuODU3MyAxNi41MjgyIDIzLjg1NzMgMTcuMjExNyAyNC41NDA3TDIyIDI5LjMyOVY4QzIyIDcuMDgxODMgMjIuNzA3MSA2LjMyODgxIDIzLjYwNjUgNi4yNTU4TDIzLjc1IDYuMjVMMjMuNjA2NSA2LjI1NThaIiBmaWxsPSIjM0RGMkEwIi8+Cjwvc3ZnPgo=
+[downloads-link]: #installing
+
+[docs-badge]: https://img.shields.io/badge/documentation-green?labelColor=0C110E&color=3DF2A0&style=for-the-badge&logo=readthedocs&logoColor=3DF2A0
+[docs-link]: https://zincterminal.dev/docs
+
+[roadmap-badge]: https://img.shields.io/badge/roadmap-green?labelColor=0C110E&color=3DF2A0&style=for-the-badge&logo=read.cv&logoColor=3DF2A0
+[roadmap-link]: ROADMAP.md
+
+[website-badge]: https://img.shields.io/badge/website-green?labelColor=0C110E&color=3DF2A0&style=for-the-badge&logo=firefoxbrowser&logoColor=3DF2A0
+[website-link]: https://zincterminal.dev
+
+[discord-badge]: https://img.shields.io/badge/discord-green?labelColor=0C110E&color=3DF2A0&style=for-the-badge&logo=discord&logoColor=3DF2A0
+[discord-link]: https://discord.gg/FrcFNCaaBZ
+
+</div>
+
+<div align="center">
   <img src="https://github.com/user-attachments/assets/b063dd2c-835d-4424-a4d8-afebb85f4bec" alt="Zinc with panes in the card style. It shows a focused card with a Powerline prompt, a file tree, and a box-drawn test summary, beside two smaller cards with a git log and a dev server. Three workspaces run along the top, and one has a green mark because its command finished.">
 </div>
 
-Zinc is a native terminal for Windows, organized around how you actually work. It's built on libghostty, the same core that powers [Ghostty](https://ghostty.org).
+## Why Zinc?
 
-Group a project's tabs and splits into a workspace, and they reopen where you left them. Shell integration sets itself up for PowerShell, bash, zsh, fish, and more, and marks each command, so a failure stands out before you read a line. When a command finishes, fails, or needs you while it's out of view, Zinc says so in plain words, like "Tests failed (exit 1) in workspace 2."
+I didn't originally plan on writing my own terminal. I wanted to help bring Ghostty to Windows.
 
-Underneath, it's precise in what it draws and in how you tune it. Box lines, blocks, and Powerline shapes meet without seams in any font, and every setting says what it does and applies the moment you change it.
+When the [Windows port was put on hold](https://github.com/ghostty-org/ghostty/discussions/2563#discussioncomment-18856338), I still wanted a native terminal with some of the features I'd gotten used to on macOS and Linux. I missed Kitty graphics. Windows Terminal didn't support the Kitty keyboard protocol at the time either, which caused problems with my favorite editor, [Flow](https://flow-control.dev/).
 
-Zinc is free. Download the installer from the [latest release](https://github.com/zerebos/zinc/releases/latest) or from [zincterminal.dev](https://zincterminal.dev).
+More than anything, though, I wanted a better way to organize all the terminals I had open.
 
-## What's in it
+One of the biggest inspirations for Zinc was [Muxy](https://muxy.app/). I liked how it handled workspaces, but each tab had its own set of splits. What looked like a couple of tabs could easily be ten terminals.
 
-**Workspaces, panes, and tabs.** A workspace holds one project's terminals, split into panes, and each pane can hold tabs. Workspaces sit along the top or in a sidebar, and Zinc reopens all of them where you left them, with fresh shells in the same folders.
+So I flipped it around and gave each pane its own tabs. Now I can see the whole layout at a glance.
 
-**Shell integration.** Zinc loads its integration into PowerShell, bash, zsh, elvish, and cmd (fullest with Clink) without you editing a profile. Zinc also reads the marks that fish and nushell send on their own. Each command gets a mark in the gutter, and you can jump between prompts, copy a command's output, or click to move the cursor along the line you're typing.
+I wrote a bit more about [how Zinc came together](https://zerebos.com/projects/zinc/), including how it went through three names in its first week.
 
-**Notifications.** A dot on the tab or workspace, and a Windows notification if you're elsewhere, says what happened: a command finished, failed, or is waiting for you.
+## Features
 
-**Box drawing and Powerline.** Zinc draws box lines, blocks, Powerline separators, and Braille itself, cell by cell, so they line up in any font and at any line height. Powerline prompts work without a patched font. Emoji and CJK fall back to the right fonts, and Kitty graphics show images inline.
+**Workspaces.** Keep your workspaces in the sidebar or along the top of the window. When you reopen Zinc, it restores your layout and starts fresh shells in the folders you left them in.
 
-**Settings.** Zinc is configured with a `config.toml` file, but you never have to open it. The Settings window explains every setting in plain words, shows a preview as you change it, writes only the line that changed, and puts everything back with one click. About 1,200 color schemes come with it, along with custom shaders written for Ghostty or Shadertoy.
+**Shell integration.** Zinc sets up shell integration automatically for PowerShell, bash, zsh, and several other shells. Jump between prompts, copy the output of a single command, or click to move the cursor along the line you're typing. See [what works in each shell](https://zincterminal.dev/docs#shell-integration).
 
-**Windows integration.** Zinc uses Mica, and it has a tray icon, a quick terminal on a global hotkey, the Windows default terminal, a jump list, and an "Open in Zinc" entry in Explorer. Zinc finds your shells on its own, including WSL distros, Git Bash, MSYS2, and SSH hosts. It can find the Visual Studio developer shells too, once you turn that on in Settings.
+**Notifications.** If your tests fail in another workspace, Zinc marks both the tab and the workspace so you know where to look. Press `Ctrl+Shift+O` to find the tab. Tabs that need your attention come first. You can also enable Windows notifications.
 
-**Scripting.** `zn`, the command-line tool, opens and arranges windows, workspaces, and panes, and it can type into terminals and read them. It works once you turn on "Remote control" in Settings.
+**Rendering.** Zinc uses Ghostty's rasterizer to draw box lines, blocks, Braille, and Powerline separators cell by cell. To see why that matters, try increasing the line height with a box-drawn table on screen. The rows get farther apart, but the borders still meet. Zinc also supports inline images and animations through the Kitty graphics protocol.
+
+**Settings.** Press `Ctrl+,` to preview fonts, browse roughly 1,200 color schemes, or try a shader. Each setting shows its config key.
+
+**Windows integration.** Open a folder in Zinc from Explorer or bring up the quick terminal with a global hotkey. Zinc automatically finds WSL distributions, Git Bash, MSYS2, and SSH hosts. To set Zinc as your default terminal, you'll need Windows Terminal installed. Preview and Canary work too.
+
+**Scripting.** Zinc comes with its own command-line tool, `zn`. You can script an entire workspace layout, send commands to individual terminals, and read their output. To get started, enable **Remote control** in `Settings > Terminal > Command line`.
 
 ## Installing
 
-Zinc runs on Windows 10 version 2004 (build 19041) or later, and on Windows 11, on x64 and ARM64 PCs. On an ARM64 PC, use `Zinc-win-arm64-Setup.exe` instead of `Zinc-win-Setup.exe`. The ARM64 build is new and has had much less testing than x64.
+Zinc is free and open source. It runs on Windows 11 and Windows 10 version 2004 (build 19041) or later.
 
-The installer sets Zinc up for your user only, with no admin prompt. Zinc isn't signed yet, so Windows may show "Windows protected your PC" the first time. Select **More info**, then **Run anyway**. Installed copies update themselves, and you choose when to restart. The portable zip on the same release runs from any folder, without updates.
+Screen readers can read tabs, menus, and Settings, but they can't read terminal output yet.
+
+| Your PC | Installer | Portable ZIP |
+| --- | --- | --- |
+| x64 (most PCs) | [Zinc-win-Setup.exe](https://github.com/zerebos/zinc/releases/latest/download/Zinc-win-Setup.exe) | [Zinc-win-Portable.zip](https://github.com/zerebos/zinc/releases/latest/download/Zinc-win-Portable.zip) |
+| ARM64 (Windows on Arm) | [Zinc-win-arm64-Setup.exe](https://github.com/zerebos/zinc/releases/latest/download/Zinc-win-arm64-Setup.exe) | [Zinc-win-arm64-Portable.zip](https://github.com/zerebos/zinc/releases/latest/download/Zinc-win-arm64-Portable.zip) |
+
+The ARM64 build has had much less testing than x64.
+
+**Installer.** Zinc installs just for you, so you don't need admin rights. It downloads updates in the background and lets you choose when to restart.
+
+**Portable ZIP.** Extract the entire ZIP to any folder and run `zinc.exe`. To update, download a new ZIP from the [latest release](https://github.com/zerebos/zinc/releases/latest).
+
+> [!NOTE]
+> Zinc isn't signed yet, so you may see "Windows protected your PC" the first time you run it.
+
+## Keyboard shortcuts
+
+If you're coming from Windows Terminal, a lot of the default shortcuts should feel familiar.
+
+| Action | Shortcut |
+| --- | --- |
+| Open a new workspace | `Ctrl+Alt+T` |
+| Open a new tab in the current pane | `Ctrl+Shift+T` |
+| Add a pane to the right | `Alt+Shift+Plus` |
+| Add a pane below | `Alt+Shift+Minus` |
+| Move between panes | `Alt` + arrow keys |
+| Open the tab switcher | `Ctrl+Shift+O` |
+
+Press `Ctrl+Shift+P` to open the command palette. You can search for an action, see its shortcut, and run it right from the palette.
+
+To change a shortcut, go to `Settings > Keyboard` or edit the `[keys]` table in `config.toml`.
 
 ## Configuration
 
-The first time Zinc starts, a welcome page asks how you like to work and writes your answers to `%APPDATA%\Zinc\config.toml`. After that, **Settings** (`Ctrl+,`) edits the same file, and Zinc picks up any change to it the moment it's saved, from the Settings window or from your editor.
+After building [Ghostty Config](https://zerebos.com/projects/ghostty-config/), I figured it'd be a little silly if I had to dig through a config file to change the font in my own terminal.
 
-The [guide](https://zincterminal.dev/docs) covers getting started, configuration, shell integration, and `zn`, and the [config reference](https://zincterminal.dev/docs/config) lists every setting and every action.
+The first time you open Zinc, it'll ask you a few questions and save your answers to `%APPDATA%\Zinc\config.toml`. You can change those settings and plenty more in **Settings** (`Ctrl+,`) or edit the file directly.
 
-## Keys
+You can mix and match, too. Zinc picks up changes as soon as you save the file. If you change a setting through the UI, Zinc leaves your comments and formatting alone.
 
-The default keys follow Windows Terminal's, so `Ctrl+Shift+T` opens a tab and `Alt+Shift+Plus` splits a pane. The command palette (`Ctrl+Shift+P`) lists every action with its key, and `Settings > Keyboard` changes them. A `[keys]` table in `config.toml` does the same, and the [config reference](https://zincterminal.dev/docs/config) lists the actions it can bind.
-
-## Known gaps
-
-- Sixel isn't supported, because libghostty has no sixel API.
-- Links and URLs continue across rows the terminal wrapped, but a URL an app broke with its own line break (to fit a fixed width, for example) is cut there.
-- Default terminal mode needs Windows Terminal installed, or its Preview or Canary version, because its console host does the other half.
-- Shell integration doesn't reach a bash in WSL whose startup files replace `PROMPT_COMMAND` (a bash started directly, like Git Bash, is fine), elvish inside WSL, YSH, or xonsh. Without Clink, cmd reports no exit codes.
-- Git Bash and MSYS2 programs write to a console a few bytes at a time, so very large colorful output from them is slow in any Windows terminal (native programs and WSL are fine).
-
-The [roadmap](ROADMAP.md) has what's planned next, what isn't planned, and why.
+See the [config reference](https://zincterminal.dev/docs/config) for a full list of settings and actions.
 
 ## Building from source
 
+You'll need Windows, Git, the .NET 10 SDK, Zig 0.17.0, and PowerShell 7.4 or later.
+
+To build and test Zinc for x64, run these commands from the root of the repository.
+
 ```powershell
-pwsh scripts/build/libghostty.ps1   # the native DLLs, which need Zig 0.17
+pwsh scripts/build/libghostty.ps1
 dotnet build
 dotnet test
 ```
 
-[docs/development.md](docs/development.md) covers what you need to install, running a dev build next to an installed Zinc, testing, releasing, and forking. [docs/architecture.md](docs/architecture.md) explains how Zinc works inside and where things live.
+The first command fetches Ghostty and builds Zinc's native DLLs. If you're only changing C# or XAML, you can skip that step after the first build.
 
-## Open-source software
+The development guide covers [building for ARM64](docs/development.md#building-for-arm64) and [running a dev build alongside an installed copy](docs/development.md#running-a-dev-build). For a tour of the codebase, see the [architecture guide](docs/architecture.md).
 
-Zinc ships Ghostty's terminal core (libghostty-vt, with simdutf, Highway, uucode, and the Zig standard library compiled in), z2d (in the built-in glyphs), glslang and SPIRV-Cross (custom shaders), Cascadia Mono NF, iTerm2-Color-Schemes, the Windows App SDK, Win2D, Vortice.Windows, ConPTY and OpenConsole, .NET, Tomlyn, Velopack, and a Heroicons shape. Settings > About lists them with their licenses, and the license texts are in `Licenses\` next to `zinc.exe`.
+## Acknowledgments
+
+Thank you to everyone who works on the open source projects that make Zinc possible, from [Ghostty](https://ghostty.org) for the terminal engine to [Heroicons](https://heroicons.com) for the little reset arrow in Settings.
+
+You can find the [full list of projects and their licenses](https://zincterminal.dev/notices) on the website or in `Settings > About > Open-source software`.
 
 ## License
 
-Copyright 2026 Zerebos. Zinc is licensed under [Apache-2.0](LICENSE). The license doesn't cover the Zinc name or icon, so if you ship a fork, give it its own name and icon. Saying it's based on Zinc is fine.
+Copyright 2026 Zerebos. Zinc is licensed under the [Apache License, Version 2.0](LICENSE).
+
+If you [distribute a fork](docs/development.md#forking), give it its own name and icon. Saying it's based on Zinc is fine.

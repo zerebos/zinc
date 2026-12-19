@@ -35,6 +35,11 @@ GOOD TO KNOW
   "Default terminal app" (Settings > Layout) opens console programs in Zinc instead of a console
   window. It needs Windows Terminal installed, which provides the other half.
 
+  Zinc recognizes links that wrap onto the next line. If a program inserts a line break in a URL,
+  only the part before the break is clickable.
+
+  Git Bash and MSYS2 can be slow when a command prints a lot of output, especially in color.
+
 REMOVING ZINC
   An installed copy: Settings > Apps > Zinc > Uninstall. It also stops Zinc starting with Windows and
   gives the default terminal back. A portable copy: delete its folder. To remove your settings and
