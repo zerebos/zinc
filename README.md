@@ -64,7 +64,7 @@ I wrote a bit more about [how Zinc came together](https://zerebos.com/projects/z
 
 **Settings.** Press `Ctrl+,` to preview fonts, browse roughly 1,200 color schemes, or try a shader. Each setting shows its config key.
 
-**Windows integration.** Open a folder in Zinc from Explorer or bring up the quick terminal with a global hotkey. Zinc automatically finds WSL distributions, Git Bash, MSYS2, and SSH hosts. To set Zinc as your default terminal, you'll need Windows Terminal installed. Preview and Canary work too.
+**Windows integration.** Open a folder in Zinc from Explorer or bring up the quick terminal with a global keyboard shortcut. Zinc automatically finds WSL distributions, Git Bash, MSYS2, and SSH hosts. To set Zinc as your default terminal, you'll need Windows Terminal installed. Preview and Canary work too.
 
 **Scripting.** Zinc comes with its own command-line tool, `zn`. You can script an entire workspace layout, send commands to individual terminals, and read their output. To get started, enable **Remote control** in `Settings > Terminal > Command line`.
 

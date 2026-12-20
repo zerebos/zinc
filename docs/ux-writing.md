@@ -29,7 +29,9 @@ Talk to the person as "you", and call the app "Zinc". Never write "we", because 
 
 Use sentence case for names, buttons, section titles, and menu items. Write "Tab width mode", not "Tab Width Mode". The one exception is a window title, which follows Windows' own title case, as in "Zinc Settings".
 
-Keep Zinc on its own terms. Don't compare Zinc with other terminals in the interface. Name another app only when it affects the person reading. "Windows Terminal uses Win+` for its quake mode" is fine, because it tells them who took their hotkey.
+Use "shortcut" for keyboard shortcuts, including the quick terminal shortcut. Keep exact config keys like `quick-terminal.hotkey`.
+
+Name another app only when it affects what someone needs to do. If Zinc can't register a shortcut, it doesn't know which app is using it. Say "Another app may be using this shortcut."
 
 Keep limitations out of the interface. Don't advertise what Zinc doesn't do yet, like "Ligatures aren't supported yet" next to the font picker. That belongs in the docs and release notes. Mention a limit only when it affects what the person is doing right now, and then name the real cause (see [State](#state)).
 
@@ -73,7 +75,7 @@ A description also says these things:
 
 Choice labels are menu items, so keep them to a word or two, like "Automatic", "Quit", or "Stay in the tray".
 
-When a choice needs explaining, the explanation goes under the setting's name while that choice is picked (`SettingChoice.Detail`), not in the label. For example, "While the quick terminal's hotkey is set, Zinc stays in the tray so the hotkey keeps working. Otherwise it quits." Only choices that need one get a detail.
+When a choice needs explaining, the explanation goes under the setting's name while that choice is picked (`SettingChoice.Detail`), not in the label. For example, "Zinc stays in the tray if you've set a quick terminal shortcut. Otherwise it quits." Only choices that need one get a detail.
 
 Show instead of describing where you can. A cursor shape comes with its glyph ("Bar ( ┃ )"), a color scheme is a tile in its own colors, and a path translation shows an example ("WSL (C:\ → /mnt/c)").
 

@@ -7,6 +7,10 @@ made from.
 
 ## Unreleased
 
+### Changed
+
+- Open a shader directly from its compilation error or change an unavailable quick terminal shortcut from the notice.
+
 ## 0.1.1 (2026-12-14)
 
 ### Changed

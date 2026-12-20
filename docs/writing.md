@@ -72,6 +72,10 @@ Start with the action or answer someone came for. Give separate tasks their own 
 >
 > If you're working on a project, pick its folder and a two-pane layout before pressing `Enter`. Both terminals start in that folder, and so will any new tabs you open in the workspace.
 
+Pick examples that show why a distinction matters. If you're explaining how the default profile and profile order work independently, put the default profile second in the list.
+
+Let the example do some of the explaining. Use the surrounding prose or a comment to point out something the reader might miss, like why a Windows path uses single quotes in TOML. You don't need to walk through every line.
+
 ### Tutorials
 
 Use a tutorial when the reader wants to learn by trying something, as in Getting Started. Pick a small, useful goal. Establish where the reader starts, then walk through one example in an order they can follow. Let them see the result before explaining why it matters.
@@ -84,13 +88,19 @@ Write as if you're trying it together. Ask a question when the reader can answer
 
 Pick one way to accomplish the task. Alternate shortcuts and configuration details can usually wait until the reader has finished the exercise.
 
+Reuse a familiar example when it gives the reader a head start. The `zn` walkthrough builds the same workspace as Getting Started, this time from a script. Someone who skipped Getting Started should still be able to follow along.
+
 ### Reference
 
-Put the name, shortcut, value, or default where someone can find it quickly. Use a table for comparisons, like which shells report exit codes. Keep exceptions beside the entries they affect. Link to a walkthrough if readers need help getting started.
+Put the name, shortcut, value, or default where someone can find it quickly. Use a table for comparisons, like which shells report exit codes. Keep exceptions beside the entries they affect.
+
+Someone looking up a shortcut may already know how to change it. Keep the reference easy to scan and link to the guide for instructions. In the guide, show how to change a shortcut and link back to the full list of actions.
 
 ### Formatting
 
 Use the names people see on screen. Bold a control they need to click. Use backticks for paths like `Settings > Keyboard`, commands, config keys, and versioned dependencies. Write a shortcut as one chord. Use `<kbd>Ctrl+Shift+T</kbd>` in website MDX and backticks in Markdown.
+
+Save notes and warnings for things someone might regret missing. Undo in Settings can also undo changes made in a text editor. That's worth calling out. A second way to open Settings can usually stay in the paragraph.
 
 ## Development and architecture
 
@@ -116,4 +126,4 @@ Use a short, lowercase, imperative subject with no trailing period, like `show r
 - Use the serial comma. Prefer periods or parentheses to semicolons and em dashes. Avoid trailing possessive apostrophes when there's an easy alternative, like “the Windows default terminal.”
 - An aside can earn its place by explaining a real decision. Don't add one just to make a section sound friendly.
 
-Read the surrounding paragraphs once before you finish. If the reader already knows the point, stop there.
+Read the surrounding paragraphs once before you finish. If you've been working section by section, read the whole document together, too. Look for repeated explanations, missing transitions, and references to things you moved or removed.
