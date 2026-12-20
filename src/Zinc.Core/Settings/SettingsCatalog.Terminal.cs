@@ -36,7 +36,7 @@ public static partial class SettingsCatalog
         new("terminal", "Shell", "terminal.shell-titles", "Folder and command as the title",
             "Shows the folder at the prompt, and the running command otherwise. A program's own title still wins. Needs shell integration.",
             SettingKind.Toggle) { Binding = Bind.Bool(c => c.ShellTitles, (c, v) => c with { ShellTitles = v }) },
-        new("terminal", "Scrollback", "terminal.scrollback-lines", "Scrollback lines", "How far back you can scroll.", SettingKind.Number)
+        new("terminal", "Scrollback", "terminal.scrollback-lines", "Scrollback lines", "", SettingKind.Number)
         {
             Minimum = 0, Maximum = Config.MaxScrollbackLines, Step = 1000,
             Binding = Bind.Number(c => c.ScrollbackLines, (c, v) => c with { ScrollbackLines = (int)v }, whole: true),
@@ -72,7 +72,7 @@ public static partial class SettingsCatalog
                 ],
                 Binding = Bind.Enum<RightClick>((c, v) => c with { RightClick = v }),
             },
-        new("terminal", "Mouse", "terminal.link-click", "Open links with", "Web links and files in the terminal open with this.",
+        new("terminal", "Mouse", "terminal.link-click", "Open links with", "",
             SettingKind.Choice)
             {
                 Choices =
@@ -108,8 +108,8 @@ public static partial class SettingsCatalog
             },
         new("terminal", "Clipboard", "terminal.large-paste-warning", "Large pastes", "Asks before pasting more than 5 KB.",
             SettingKind.Toggle) { Binding = Bind.Bool(c => c.LargePasteWarning, (c, v) => c with { LargePasteWarning = v }) },
-        new("terminal", "Clipboard", "terminal.clipboard-write", "Programs may copy",
-            "Copying with OSC 52, as tmux, Neovim, and remote shells do.", SettingKind.Toggle)
+        new("terminal", "Clipboard", "terminal.clipboard-write", "Write to clipboard",
+            "Allow programs like tmux and Neovim to copy text to your clipboard using OSC 52, even over SSH.", SettingKind.Toggle)
             {
                 // true or false, or "allow" or "deny" as the read setting takes them.
                 Binding = Bind.Custom((c, v) => v switch
@@ -119,8 +119,8 @@ public static partial class SettingsCatalog
                     _ => null,
                 }, [Accepts.Bool], c => c.ClipboardWrite),
             },
-        new("terminal", "Clipboard", "terminal.clipboard-read", "Programs reading the clipboard",
-            "Anything running, including a remote host, could read the clipboard.", SettingKind.Choice)
+        new("terminal", "Clipboard", "terminal.clipboard-read", "Read from clipboard",
+            "Programs can request the contents of your clipboard using OSC 52. This includes programs running on remote machines.", SettingKind.Choice)
             {
                 Choices =
                 [
@@ -165,11 +165,11 @@ public static partial class SettingsCatalog
             "Type Japanese, Chinese, Korean, and more with Windows' input methods (IME). Turn it off if keys behave oddly.",
             SettingKind.Toggle) { Binding = Bind.Bool(c => c.InputMethod, (c, v) => c with { InputMethod = v }) },
         new("terminal", "Troubleshooting", "window.low-latency-drawing", "Low-latency drawing",
-            "What you type shows up about one screen refresh sooner. Turn it off if a terminal draws wrong or stops drawing, and open an issue. Applies to terminals opened from now on.",
+            "Reduces the delay between typing and seeing characters on screen by about one frame. Turn this off if the terminal stops updating or displays text incorrectly. Applies to new terminals.",
             SettingKind.Toggle)
             { Binding = Bind.Bool(c => c.LowLatencyDrawing, (c, v) => c with { LowLatencyDrawing = v }) },
-        new("terminal", "Troubleshooting", "window.free-hidden-memory", "Free memory of hidden tabs",
-            "Background tabs, minimized windows, and the dismissed quick terminal give back their graphics memory and rebuild it when you return. Turn it off if switching tabs flashes. Applies only while \"Low-latency drawing\" is on.",
+        new("terminal", "Troubleshooting", "window.free-hidden-memory", "Free graphics memory when hidden",
+            "Release graphics memory used by hidden tabs, minimized windows, and the hidden quick terminal. Turn this off if you notice a flash when switching tabs. Requires \"Low-latency drawing\".",
             SettingKind.Toggle)
             { Binding = Bind.Bool(c => c.FreeHiddenMemory, (c, v) => c with { FreeHiddenMemory = v }) },
         new("terminal", "Troubleshooting", "window.free-hidden-after", "Free memory after",

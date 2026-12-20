@@ -238,7 +238,7 @@ internal sealed partial class SettingsWindow
                 else
                 {
                     row.Detail.Foreground = (Brush)Application.Current.Resources["SystemFillColorCriticalBrush"];
-                    SetText(row.Detail, loaded.Errors[0]);
+                    SetText(row.Detail, loaded.Errors[0].Message);
                 }
             }
             catch (Exception ex)

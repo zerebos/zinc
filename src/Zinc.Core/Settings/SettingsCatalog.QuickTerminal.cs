@@ -5,7 +5,7 @@ public static partial class SettingsCatalog
     /// <summary>The settings in the Quick terminal section, in the order the window shows them.</summary>
     private static SettingDef[] QuickSettings() =>
     [
-        new("quick", "Summon", "quick-terminal.hotkey", "Hotkey", "Shows and hides the quick terminal from anywhere, for example `win+grave` or `ctrl+alt+t`.", SettingKind.Text)
+        new("quick", "Summon", "quick-terminal.hotkey", "Shortcut", "Shows and hides the quick terminal from anywhere, for example `win+grave` or `ctrl+alt+t`.", SettingKind.Text)
             {
                 Binding = Bind.Custom(
                     (c, v) => v is string s && Config.TryHotkey(s) ? Quick(c, q => q with { Hotkey = s }) : null,

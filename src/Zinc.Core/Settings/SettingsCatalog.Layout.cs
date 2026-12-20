@@ -34,14 +34,14 @@ public static partial class SettingsCatalog
                 ],
                 Binding = Bind.Enum<Panes.WorkspaceColorMode>((c, v) => c with { WorkspaceColors = v }),
             },
-        new("layout", "Panes", "window.start-in", "New tabs and splits start",
-            "New tabs in a workspace with its own folder start there. Without \"Tabs inside panes\", this is for splits only, because a new tab is a new workspace.",
+        new("layout", "Panes", "window.start-in", "Starting folder for new tabs and splits",
+            "New tabs always use the workspace folder if you've set one. If you've turned off \"Tabs inside panes\", this setting only affects splits.",
             SettingKind.Choice)
             {
                 Choices =
                 [
-                    new("Where you are", "current", "Otherwise, a new tab or split starts in the focused terminal's current folder."),
-                    new("In the profile's folder", "profile", "Otherwise, a new tab or split starts in its profile's folder."),
+                    new("Current folder", "current", "Start in the folder you're working in."),
+                    new("Profile's starting folder", "profile", "Use the starting folder configured for the profile."),
                 ],
                 Binding = Bind.Enum<Terminal.NewTerminalFolder>((c, v) => c with { StartIn = v }),
             },
@@ -90,7 +90,7 @@ public static partial class SettingsCatalog
             "Puts the same gap around the outside, split or not, so splitting never moves a pane's outer edges. Applies only when \"Gap between panes\" is above 0.",
             SettingKind.Toggle)
             { Binding = Bind.Bool(c => c.PaneGapEdges, (c, v) => c with { PaneGapEdges = v }) },
-        new("layout", "Panes", "window.pane-focus", "Show focus with", "How the focused pane stands out from the others.",
+        new("layout", "Panes", "window.pane-focus", "Show focus with", "",
             SettingKind.Choice)
             {
                 Choices =
@@ -138,7 +138,7 @@ public static partial class SettingsCatalog
             {
                 Choices =
                 [
-                    new("Automatic", null, "While the quick terminal's hotkey is set, Zinc stays in the tray so the hotkey keeps working. Otherwise it quits."),
+                    new("Automatic", null, "Zinc stays in the tray if you've set a quick terminal shortcut. Otherwise it quits."),
                     new("Quit", true),
                     new("Stay in the tray", false, "Click the tray icon to open a window again."),
                 ],
@@ -149,7 +149,7 @@ public static partial class SettingsCatalog
                 Choices =
                 [
                     new("Don't start Zinc", "off"),
-                    new("Start in the tray", "tray", "No window opens. The quick terminal's hotkey works, and the tray icon opens your windows."),
+                    new("Start in the tray", "tray", "No window opens. The quick terminal shortcut works, and the tray icon opens your windows."),
                     new("Open my windows", "windows", "Your windows open as you left them, or a new window opens."),
                 ],
                 Binding = Bind.Custom((c, v) => v switch

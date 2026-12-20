@@ -326,7 +326,7 @@ public sealed partial class MainWindow
             if (running.Count > 0)
             {
                 dialog.Title = running.Count == 1 ? "A command is still running" : $"{running.Count} commands are still running";
-                dialog.Content = $"{list}\n\n{doing} stops {(running.Count == 1 ? "this command" : $"these {running.Count} commands")}.";
+                dialog.Content = $"{list}\n\n{doing} {(running.Count == 1 ? "stops this command" : "will stop these commands")}.";
             }
             else
             {

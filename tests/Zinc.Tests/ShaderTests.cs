@@ -10,6 +10,29 @@ public class ShaderTests : IDisposable
 
     public void Dispose() => Directory.Delete(_dir, recursive: true);
 
+    [Fact]
+    public void SourceProblemsKeepTheFileAndCompilerDetails()
+    {
+        var file = Path.Combine(_dir, "bad.glsl");
+        var issue = new ShaderProblem("bad.glsl, line 3: syntax error", file);
+        Assert.Equal("Line 3: syntax error", issue.Detail);
+        Assert.Equal(file, issue.SourceFile);
+        Assert.NotEqual(issue, new ShaderProblem(issue.Message, Path.Combine(_dir, "other", "bad.glsl")));
+        Assert.Equal("unavailable", new ShaderProblem("unavailable").Detail);
+    }
+
+    [Fact]
+    public void MissingShadersHaveNoFileToOpen()
+    {
+        var named = ShaderProblem.Missing(Path.Combine(ShaderPaths.BundledFolder, "unknown.glsl"));
+        Assert.Null(named.SourceFile);
+        Assert.Contains("\"unknown\"", named.Message);
+        var file = Path.Combine(_dir, "unknown.glsl");
+        var missing = ShaderProblem.Missing(file);
+        Assert.Null(missing.SourceFile);
+        Assert.Contains(file, missing.Message);
+    }
+
     private ConfigFile Parse(string text) => ConfigFile.Parse(text, Path.Combine(_dir, "config.toml"), _dir);
 
     // Ghostty's src/renderer/shaders/test_shadertoy_crt.glsl, shortened (Shadertoy's style: texture(), iTime).

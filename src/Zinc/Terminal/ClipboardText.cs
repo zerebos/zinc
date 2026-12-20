@@ -4,7 +4,7 @@ using Windows.ApplicationModel.DataTransfer;
 
 namespace Zinc.Terminal;
 
-/// <summary>The answer to "Let a program read the clipboard?".</summary>
+/// <summary>The answer to the clipboard permission prompt.</summary>
 public enum ClipboardReadAnswer
 {
     Deny,
@@ -82,13 +82,16 @@ public static partial class ClipboardText
     private static async Task<bool> ConfirmPaste(string text, PasteConcern why, Microsoft.UI.Xaml.XamlRoot root)
     {
         var lines = PasteCheck.Lines(text);
+        var lineTitle = lines == 1 ? "Paste 1 line?" : $"Paste {lines} lines?";
         var kb = Math.Max(1, System.Text.Encoding.UTF8.GetByteCount(text) / 1024);
         var (title, message) = why switch
         {
-            PasteConcern.CouldRunCommands => ($"Paste {lines} lines?",
-                "Each line runs as a command as soon as it's pasted."),
-            PasteConcern.MultipleLines => ($"Paste {lines} lines?", "The program receives them as one paste."),
-            _ => ($"Paste {kb} KB?", "That's a lot of text. Once the paste starts, it can't be stopped."),
+            PasteConcern.CouldRunCommands => (lineTitle,
+                "Line breaks act like pressing Enter, so commands may run immediately."),
+            PasteConcern.MultipleLines => (lineTitle, lines == 1
+                ? "The paste includes a line break at the end."
+                : $"The program will receive all {lines} lines as a single paste."),
+            _ => ($"Paste {kb} KB?", "You can't cancel a paste once it starts."),
         };
 
         // The first lines, as they'll arrive.
@@ -138,7 +141,7 @@ public static partial class ClipboardText
     /// showing what it would get. Deny is the default. Any failure (no window, another question
     /// open) answers deny.
     /// </summary>
-    public static async void AskToRead(Microsoft.UI.Xaml.XamlRoot? root, string who, TaskCompletionSource<ClipboardReadAnswer> answer)
+    public static async void AskToRead(Microsoft.UI.Xaml.XamlRoot? root, string? command, TaskCompletionSource<ClipboardReadAnswer> answer)
     {
         try
         {
@@ -148,7 +151,8 @@ public static partial class ClipboardText
                 return;
             }
 
-            var text = ReadNow() ?? "";
+            var clipboard = ReadNow();
+            var text = clipboard ?? "";
             var lines = text.Replace("\r\n", "\n").Split('\n');
             var shown = string.Join('\n', lines.Take(6));
             if (shown.Length > 400)
@@ -156,20 +160,29 @@ public static partial class ClipboardText
                 shown = shown[..400] + "…";
             }
 
-            var content = new Microsoft.UI.Xaml.Controls.StackPanel { Spacing = 12 };
-            content.Children.Add(new Microsoft.UI.Xaml.Controls.TextBlock
+            static Microsoft.UI.Xaml.Controls.TextBlock Paragraph(string message) => new()
             {
-                Text = $"{who} in this tab asked for what's on the clipboard. Anything running there could see it, " +
-                       "including a program on a remote host over ssh.",
+                Text = message,
                 TextWrapping = Microsoft.UI.Xaml.TextWrapping.Wrap,
-            });
+            };
+
+            var content = new Microsoft.UI.Xaml.Controls.StackPanel { Spacing = 12 };
+            content.Children.Add(Paragraph("A program in this tab wants to read your clipboard."));
+            if (!string.IsNullOrWhiteSpace(command))
+            {
+                var running = Paragraph($"Running command: {command}");
+                running.MaxLines = 3;
+                running.TextTrimming = Microsoft.UI.Xaml.TextTrimming.CharacterEllipsis;
+                content.Children.Add(running);
+            }
             content.Children.Add(text.Length == 0
-                ? new Microsoft.UI.Xaml.Controls.TextBlock { Text = "The clipboard holds no text now.", Opacity = 0.7 }
+                ? Paragraph(clipboard == null ? "Zinc couldn't preview your clipboard." : "There's no text on your clipboard.")
                 : Preview(shown + (lines.Length > 6 ? "\n…" : "")));
+            content.Children.Add(Paragraph("Allowing access for this tab also lets other programs in it read your clipboard, including programs running over SSH."));
             var dialog = new Microsoft.UI.Xaml.Controls.ContentDialog
             {
                 XamlRoot = root,
-                Title = "Let a program read the clipboard?",
+                Title = "Allow access to your clipboard?",
                 Content = content,
                 PrimaryButtonText = "Allow once",
                 SecondaryButtonText = "Allow in this tab",

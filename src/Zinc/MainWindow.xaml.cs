@@ -5,6 +5,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Zinc.Input;
 using Zinc.Panes;
+using Zinc.Shaders;
 using Zinc.Terminal;
 
 namespace Zinc;
@@ -226,6 +227,7 @@ public sealed partial class MainWindow : Window
         Activated += OnActivated;
         TrackNormalBounds();
         TrackMinimized();
+        ChangeShortcutButton.Click += (_, _) => App.Instance.ShowSettings("quick");
         HotkeyNotice.Closed += (_, _) => _hotkeyNoticeDismissed = true;
         if (!quick)
         {
@@ -404,7 +406,7 @@ public sealed partial class MainWindow : Window
         Action bell = () => OnBell(tab, pane);
         Action<uint> exited = code => OnExited(tab, pane, code);
         Action progress = () => OnProgress(tab);
-        Action<IReadOnlyList<string>> shaders = problems => ShowShaderProblems(control, problems);
+        Action<IReadOnlyList<ShaderProblem>> shaders = problems => ShowShaderProblems(control, problems);
         RoutedEventHandler focus = (_, _) =>
         {
             tab.Workspace.Activate(pane);

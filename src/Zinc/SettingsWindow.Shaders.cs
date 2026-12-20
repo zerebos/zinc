@@ -110,7 +110,7 @@ internal sealed partial class SettingsWindow
                 var loaded = await ShaderLoader.Load(full);
                 if (current == check && loaded.Errors.Count > 0)
                 {
-                    SetText(state, loaded.Errors.Count == 1 ? $"One shader doesn't compile. {AsSentence(loaded.Errors[0])}" : $"{loaded.Errors.Count} shaders don't compile. \"Edit shaders\" shows why.");
+                    SetText(state, loaded.Errors.Count == 1 ? AsSentence(loaded.Errors[0].Message) : $"Couldn't load {loaded.Errors.Count} shaders. \"Edit shaders\" shows why.");
                     state.Foreground = (Brush)Application.Current.Resources["SystemFillColorCriticalBrush"];
                 }
             }
@@ -245,7 +245,7 @@ internal sealed partial class SettingsWindow
                 icon.Foreground = (Brush)Application.Current.Resources["SystemFillColorCriticalBrush"];
                 icon.Opacity = 1;
                 state.Foreground = (Brush)Application.Current.Resources["SystemFillColorCriticalBrush"];
-                var message = loaded.Errors[0];
+                var message = loaded.Errors[0].Message;
                 // The message names the shader first ("crt.glsl, line 3: ...", "nope: no shader..."). The row already
                 // shows the name, so it's cut from the message.
                 foreach (var name in new[] { Path.GetFileName(full), Path.GetFileNameWithoutExtension(full) })
@@ -316,16 +316,22 @@ internal sealed partial class SettingsWindow
     /// <summary>
     /// Opens the file in the app .glsl files open with, or else in Notepad, because most PCs have no app for them.
     /// </summary>
-    private static void OpenShader(string file)
+    internal static void OpenShader(string file)
     {
         try
         {
-            Process.Start(new ProcessStartInfo(file) { UseShellExecute = true });
+            // A config can name any file. Only use the shell association for GLSL source.
+            if (Path.GetExtension(file).Equals(".glsl", StringComparison.OrdinalIgnoreCase))
+            {
+                Process.Start(new ProcessStartInfo(file) { UseShellExecute = true });
+                return;
+            }
         }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception)
         {
             Log.Write($"shader: no app for {Path.GetExtension(file)} ({ex.Message}); using notepad");
-            Process.Start("notepad.exe", $"\"{file}\"");
         }
+
+        Process.Start(new ProcessStartInfo("notepad.exe") { ArgumentList = { file } });
     }
 }

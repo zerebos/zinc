@@ -700,7 +700,7 @@ internal sealed partial class WelcomeWindow : Window
             Children =
             {
                 SectionTitle("Default shell"),
-                Note("New tabs open with this shell. The others stay a click away in the ▾ menu."),
+                Note("Choose which shell to start with. You can always open another from the dropdown menu."),
                 shells,
             },
         };

@@ -20,13 +20,13 @@ public static partial class SettingsCatalog
                 Choices = WeightChoices,
                 Binding = Weight((c, w) => c with { FontWeight = w }),
             },
-        new("appearance", "Font", "font.bold-weight", "Bold weight", "How heavy bold text is.", SettingKind.Choice)
+        new("appearance", "Font", "font.bold-weight", "Bold weight", "", SettingKind.Choice)
             {
                 Choices = WeightChoices,
                 Binding = Weight((c, w) => c with { BoldWeight = w }),
             },
         new("appearance", "Font", "font.ligatures", "Ligatures",
-            "Fonts that have them (Cascadia Code, JetBrains Mono, Fira Code) join `=>`, `!=`, `->`, and the like into one shape. Each character keeps its own cell, and the character under the cursor isn't joined.",
+            "Combine characters like `=>` and `!=` into a single symbol when the font supports it. Moving the cursor over a character shows it separately.",
             SettingKind.Toggle) { Binding = Bind.Bool(c => c.FontLigatures, (c, v) => c with { FontLigatures = v }) },
         new("appearance", "Font", "font.fallback", "Fallback fonts",
             "Zinc tries these fonts in order for characters your font lacks, before Windows picks one. Separate them with commas.",
@@ -239,12 +239,12 @@ public static partial class SettingsCatalog
                 _ => null,
             }, [Accepts.Choices]),
         },
-        new("appearance", "Spacing", "terminal.padding-x", "Padding left and right", "Adds space between the window's edge and the text.", SettingKind.Number)
+        new("appearance", "Spacing", "terminal.padding-x", "Terminal padding (left and right)", "", SettingKind.Number)
         {
             Unit = "pt", Maximum = 100,
             Binding = Padding(c => c.PaddingLeft, (c, a, b) => c with { PaddingLeft = a, PaddingRight = b }),
         },
-        new("appearance", "Spacing", "terminal.padding-y", "Padding top and bottom", "Adds space between the window's edge and the text.", SettingKind.Number)
+        new("appearance", "Spacing", "terminal.padding-y", "Terminal padding (top and bottom)", "", SettingKind.Number)
         {
             Unit = "pt", Maximum = 100,
             Binding = Padding(c => c.PaddingTop, (c, a, b) => c with { PaddingTop = a, PaddingBottom = b }),

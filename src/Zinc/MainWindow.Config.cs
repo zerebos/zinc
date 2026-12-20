@@ -125,10 +125,10 @@ public sealed partial class MainWindow
             return;
         }
 
-        ConfigNotice.Severity = applied ? InfoBarSeverity.Warning : InfoBarSeverity.Error;
-        ConfigNotice.Title = applied
-            ? "Some settings in config.toml were ignored"
-            : "config.toml has an error";
+        ConfigNotice.Severity = config.HasErrors ? InfoBarSeverity.Error : InfoBarSeverity.Warning;
+        ConfigNotice.Title = !applied ? "Couldn't reload settings"
+            : config.HasErrors ? "Couldn't load all settings"
+            : "Some settings were ignored";
         const int shown = 4;
         var lines = config.Warnings.Take(shown).ToList();
         if (config.Warnings.Count > shown)
@@ -139,7 +139,11 @@ public sealed partial class MainWindow
 
         if (!applied)
         {
-            lines.Insert(0, "Your previous settings stay until the error is fixed.");
+            lines.Insert(0, "Zinc is still using your previous settings. Fix the error and save the file to try again.");
+        }
+        else if (config.HasErrors)
+        {
+            lines.Insert(0, "Fix the error and save the file to try again.");
         }
 
         ConfigNotice.Message = string.Join("\n", lines);
