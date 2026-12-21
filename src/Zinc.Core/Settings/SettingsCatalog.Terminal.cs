@@ -150,39 +150,8 @@ public static partial class SettingsCatalog
         new("terminal", "Bell", "terminal.screen-flash-bell", "Visual bell",
             "Treat screen flashes from programs like Git Bash as a bell. The same alert and sound settings apply.", SettingKind.Toggle)
             { Binding = Bind.Bool(c => c.ScreenFlashBell, (c, v) => c with { ScreenFlashBell = v }) },
-        new("terminal", "Command line", "cli.remote-control", "Remote control",
-            "Any program running under your account can use `zn` to open, arrange, and close tabs, read their contents, and send keystrokes.",
-            SettingKind.Toggle)
-            { Binding = Bind.Bool(c => c.RemoteControl, (c, v) => c with { RemoteControl = v }) },
-        new("terminal", "Command line", "cli.path", "Use zn in other terminals",
-            "Adds `zn` to your PATH for new shells. You can always use `zn` in Zinc.",
-            SettingKind.Toggle)
-            { Binding = Bind.Bool(c => c.ZnOnPath, (c, v) => c with { ZnOnPath = v }) },
-        new("terminal", "Troubleshooting", "terminal.input-method", "Input methods",
+        new("terminal", "Input", "terminal.input-method", "Input methods",
             "Use Windows input methods (IME) to type in languages like Japanese, Chinese, and Korean. Turn this off if keystrokes behave unexpectedly.",
             SettingKind.Toggle) { Binding = Bind.Bool(c => c.InputMethod, (c, v) => c with { InputMethod = v }) },
-        new("terminal", "Troubleshooting", "window.low-latency-drawing", "Low-latency drawing",
-            "Shows typed characters about one frame sooner. Turn this off if text looks wrong or stops updating. Applies to new terminals.",
-            SettingKind.Toggle)
-            { Binding = Bind.Bool(c => c.LowLatencyDrawing, (c, v) => c with { LowLatencyDrawing = v }) },
-        new("terminal", "Troubleshooting", "window.free-hidden-memory", "Free graphics memory when hidden",
-            "Applies to hidden tabs, minimized windows, and the hidden quick terminal. Turn this off if switching tabs causes a flash. Requires \"Low-latency drawing\".",
-            SettingKind.Toggle)
-            { Binding = Bind.Bool(c => c.FreeHiddenMemory, (c, v) => c with { FreeHiddenMemory = v }) },
-        new("terminal", "Troubleshooting", "window.free-hidden-after", "Free memory after",
-            "Enter a delay in seconds or include a unit (like `45s` or `2m`).", SettingKind.Text)
-            {
-                Placeholder = "60", NumbersAsNumbers = true,
-                Binding = Bind.Custom(
-                    (c, v) => Bind.AsText(v) is { } s && Config.TryDuration(s, out var d) && d >= TimeSpan.FromSeconds(1)
-                        ? c with { FreeHiddenAfter = d }
-                        : null,
-                    [Accepts.Number(1, null), Accepts.Text()],
-                    c => Bind.Tidy(c.FreeHiddenAfter.TotalSeconds)),
-            },
-        new("terminal", "Troubleshooting", "window.software-rendering", "Software rendering",
-            "Uses the CPU instead of the GPU. This can be slower, but may fix display issues in virtual machines or over Remote Desktop. Applies to new terminals.",
-            SettingKind.Toggle)
-            { Binding = Bind.Bool(c => c.SoftwareRendering, (c, v) => c with { SoftwareRendering = v }) },
     ];
 }

@@ -7,12 +7,12 @@ using Zinc.Terminal;
 namespace Zinc;
 
 /// <summary>
-/// About's drawing benchmark, which runs in a <see cref="BenchmarkWindow"/> and shows the last results with a button
+/// Advanced's drawing benchmark, which runs in a <see cref="BenchmarkWindow"/> and shows the last results with a button
 /// to copy them.
 /// </summary>
 internal sealed partial class SettingsWindow
 {
-    /// <summary>The last run's results, for the app's life (shown again whenever About is).</summary>
+    /// <summary>The last run's results, for the app's life (shown again whenever Advanced is).</summary>
     private static BenchmarkReport? _lastBenchmark;
 
     private static bool _benchmarkSoftware;

@@ -15,7 +15,7 @@ public partial class App : Application
     private long? _memoryBeforeSettings;
 
     /// <summary>
-    /// Measures where memory goes now (Settings > About's memory row), with what only the app can read: every window's
+    /// Measures where memory goes now (Settings > Advanced's memory row), with what only the app can read: every window's
     /// size and scale (the quick terminal included once it exists), the display adapter, and the memory from before
     /// Settings opened.
     /// </summary>

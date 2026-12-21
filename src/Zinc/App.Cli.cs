@@ -97,7 +97,7 @@ public partial class App
         if (!_config.Global.RemoteControl)
         {
             return CliReply.Fail(CliCodes.Off,
-                "Remote control is off. Turn it on in Settings > Terminal > Command line, or set [cli] remote-control = true.");
+                "Remote control is off. Turn it on in Settings > Advanced > Command line, or set [cli] remote-control = true.");
         }
 
         if (_quitting)

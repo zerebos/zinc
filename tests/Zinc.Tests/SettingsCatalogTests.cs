@@ -497,7 +497,7 @@ public class ProfileSettingsTests
     public void EveryCardIsInAGroupItsPageShows()
     {
         // About and Profiles are built by hand, and these are the groups they add cards to.
-        (string Section, string? Group)[] handBuilt = [("about", "Troubleshooting"), ("profiles", "Default")];
+        (string Section, string? Group)[] handBuilt = [("profiles", "Default")];
 
         // Every other page shows the groups of its settings, each followed by its cards.
         var groups = SettingsCatalog.All.Where(s => !s.Unfinished).Select(s => (s.Section, (string?)s.Group)).ToHashSet();

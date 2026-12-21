@@ -132,6 +132,7 @@ public static partial class SettingsCatalog
         new("terminal", "Terminal", ""),
         new("notifications", "Notifications", ""),
         new("quick", "Quick terminal", ""),
+        new("advanced", "Advanced", "\uE713"),
         new("about", "About", ""),
     ];
 
@@ -147,6 +148,7 @@ public static partial class SettingsCatalog
         .. TerminalSettings(),
         .. NotificationSettings(),
         .. QuickSettings(),
+        .. AdvancedSettings(),
         .. AboutSettings(),
     ];
 

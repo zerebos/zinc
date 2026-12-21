@@ -42,9 +42,9 @@ public static partial class SettingsCatalog
             "Save your settings, color schemes, shaders, and window layouts to a zip file."),
         new(SettingsCardId.WelcomePage, "general", "Configuration", "Welcome page",
             "Revisit the layout, colors, font, and default shell you chose during setup."),
-        new(SettingsCardId.DebugLogFile, "about", "Troubleshooting", "Debug log file", "Copy the log for a bug report, clear it, or open its folder."),
-        new(SettingsCardId.CrashLog, "about", "Troubleshooting", "Crash log", "Find crash reports in File Explorer."),
-        new(SettingsCardId.Memory, "about", "Troubleshooting", "Memory usage", "Measure memory use by Zinc and its child processes."),
+        new(SettingsCardId.DebugLogFile, "advanced", "Troubleshooting", "Debug log file", "Copy the log for a bug report, clear it, or open its folder."),
+        new(SettingsCardId.CrashLog, "advanced", "Troubleshooting", "Crash log", "Find crash reports in File Explorer."),
+        new(SettingsCardId.Memory, "advanced", "Troubleshooting", "Memory usage", "Measure memory use by Zinc and its child processes."),
     ];
 
     public static SettingsCard Card(SettingsCardId id) => Cards.First(c => c.Id == id);

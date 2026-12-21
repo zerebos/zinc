@@ -67,7 +67,7 @@ public sealed partial class TerminalControl
             {
                 if (config.ShaderFiles.Count > 0)
                 {
-                    ShaderProblems?.Invoke([new("Custom shaders need low-latency drawing (Settings > Terminal > Troubleshooting, or [window] low-latency-drawing = true).")]);
+                    ShaderProblems?.Invoke([new("Custom shaders need low-latency drawing (Settings > Advanced > Rendering, or [window] low-latency-drawing = true).")]);
                 }
 
                 return;

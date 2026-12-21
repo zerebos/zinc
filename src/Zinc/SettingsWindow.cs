@@ -395,16 +395,16 @@ internal sealed partial class SettingsWindow : Window
             {
                 AddGroup(group.Key, group);
                 AddCards(_section, group.Key);
-                if (group.Key == "Colors")
-                {
-                    _page.Children.Add(Note(SettingsCatalog.FileOnly["colors.palette"]));
-                }
             }
 
             if (_section == "general")
             {
                 _page.Children.Add(GroupTitle("Configuration"));
                 AddCards("general", "Configuration");
+            }
+            else if (_section == "advanced")
+            {
+                BenchmarkRows();
             }
         }
 
@@ -515,14 +515,6 @@ internal sealed partial class SettingsWindow : Window
             "Zinc is a native Windows terminal built on libghostty.",
             null));
         UpdatesGroup();
-        AddGroup("Troubleshooting", ShownSettings.Where(s => s.Section == "about" && s.Group == "Troubleshooting"));
-        if (Log.FromEnvironment)
-        {
-            _page.Children.Add(Note("The ZINC_LOG environment variable keeps logging on even when this switch is off."));
-        }
-
-        AddCards("about", "Troubleshooting");
-        BenchmarkRows();
         OpenSourceList();
     }
 
@@ -661,7 +653,7 @@ internal sealed partial class SettingsWindow : Window
     }
 
     /// <summary>
-    /// Takes the memory card's reading later. A window that opens on About measures once the window has drawn, and
+    /// Takes the memory card's reading later. A window that opens on Advanced measures once the window has drawn, and
     /// search results measure once typing stops.
     /// </summary>
     private Microsoft.UI.Dispatching.DispatcherQueueTimer? _memoryTimer;
@@ -671,7 +663,7 @@ internal sealed partial class SettingsWindow : Window
 
     /// <summary>
     /// Where memory goes (<see cref="Zinc.Pty.MemoryReport"/>): Zinc's own, the .NET heap's share, and the programs it
-    /// started, which Task Manager counts in Zinc's row. Measured when About opens, when a search shows the card, and on
+    /// started, which Task Manager counts in Zinc's row. Measured when Advanced opens, when a search shows the card, and on
     /// "Measure again".
     /// </summary>
     private Border MemoryCard()
@@ -733,7 +725,7 @@ internal sealed partial class SettingsWindow : Window
         }
         else
         {
-            // The reading includes this window. A window that opens on About is still being built here, and it goes on
+            // The reading includes this window. A window that opens on Advanced is still being built here, and it goes on
             // taking memory through its first frames, so the first reading waits until the window has drawn.
             detail.Loaded += (_, _) => _memoryTimer.Start();
         }
@@ -1510,6 +1502,11 @@ internal sealed partial class SettingsWindow : Window
     /// <summary>A setting's description, and what its chosen option means.</summary>
     private static string Explain(SettingDef setting, object? value)
     {
+        if (setting.Key == "debug.logging" && Log.FromEnvironment)
+        {
+            return "`ZINC_LOG` keeps logging on even when this switch is off.";
+        }
+
         var detail = setting.Kind == SettingKind.Choice || setting.Choices.Count > 0
             ? setting.Choices.FirstOrDefault(c => SettingsCatalog.Same(c.Value, value ?? setting.Default))?.Detail
             : null;

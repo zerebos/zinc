@@ -16,7 +16,7 @@ namespace Zinc;
 // (SettingsWindow.ShadersPage.cs).
 internal sealed partial class SettingsWindow
 {
-    private const string ShadersDisabledMessage = "To use shaders, turn on \"Low-latency drawing\" in Terminal > Troubleshooting.";
+    private const string ShadersDisabledMessage = "To use shaders, turn on \"Low-latency drawing\" in Advanced > Rendering.";
     private const string AnimatedShaderTip = "\"Shader animation\" controls when this effect runs while the terminal is idle.";
 
     // The action that refreshes the rows on the shaders page when one of its files is saved, and whether the window
