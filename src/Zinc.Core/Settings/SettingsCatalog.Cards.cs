@@ -31,8 +31,8 @@ public static partial class SettingsCatalog
     /// <summary>The cards Settings builds itself, in the order their groups show them.</summary>
     public static IReadOnlyList<SettingsCard> Cards { get; } =
     [
-        new(SettingsCardId.DefaultTerminal, "layout", "When you come back", "Default terminal app",
-            "Programs that open a console outside a terminal (a script you double-click, Run, an installer) open in a Zinc tab."),
+        new(SettingsCardId.DefaultTerminal, "layout", "Windows integration", "Default terminal app",
+            "Open console programs in Zinc when you launch them from File Explorer, the Run dialog, or an installer."),
         new(SettingsCardId.DefaultProfile, "profiles", "Default", "Default profile",
             "Zinc uses this profile for new windows and workspaces. New tabs inside a pane reuse the current profile."),
         new(SettingsCardId.Environment, "terminal", "Shell", "Environment variables",

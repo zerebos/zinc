@@ -50,7 +50,7 @@ internal sealed partial class SettingsWindow
         {
             var noHost = state == DefaultTerminal.State.NoConsoleHost;
             detail.Text = noHost
-                ? "In Windows Settings, choose Windows Terminal as the default terminal app first. Its Preview and Canary versions work too. Zinc then takes over from the one you chose."
+                ? "Set Windows Terminal as the default terminal app in Windows Settings, then turn this on. Preview and Canary work too."
                 : card.Description;
             open.Visibility = noHost ? Visibility.Visible : Visibility.Collapsed;
             toggle.IsEnabled = !noHost;
