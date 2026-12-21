@@ -154,9 +154,10 @@ internal sealed partial class SettingsWindow
     /// <summary>Adds <paramref name="setting"/>'s card to the page and returns it.</summary>
     private Border AddSettingCard(SettingDef setting, string? profile)
     {
-        var card = setting.Kind == SettingKind.Scheme ? SchemeCard(setting, profile)
-            : setting.Kind == SettingKind.Files ? ShaderFilesCard(setting, profile)
-            : profile == null ? Card(setting) : OverrideCard(setting, profile);
+        var card = profile != null ? ProfileSettingCard(setting, profile, grouped: false)
+            : setting.Kind == SettingKind.Scheme ? SchemeCard(setting, null)
+            : setting.Kind == SettingKind.Files ? ShaderFilesCard(setting, null)
+            : Card(setting);
         _page.Children.Add(card);
         return card;
     }

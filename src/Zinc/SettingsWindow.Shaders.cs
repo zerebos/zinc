@@ -68,7 +68,7 @@ internal sealed partial class SettingsWindow
     /// which opens their own page (the list, the library to choose from, folders). In a profile the card shows the
     /// inherited list until it's changed there, and the reset arrow makes the profile inherit again.
     /// </summary>
-    private Border ShaderFilesCard(SettingDef setting, string? profile)
+    private Border ShaderFilesCard(SettingDef setting, string? profile, bool grouped = false)
     {
         var reset = ResetArrow(setting.Label, profile == null ? "Back to the default: no shaders" : "Back to the shaders every profile inherits");
         var description = DescriptionText();
@@ -90,8 +90,15 @@ internal sealed partial class SettingsWindow
             }
             else
             {
-                var inherited = InheritedShaders();
-                InheritedText(description, setting, [.. inherited.Select(ShaderName)], own != null);
+                var inherited = InheritedShaders().Select(ShaderName).ToArray();
+                if (own != null)
+                {
+                    ProfileReset(reset, setting, inherited.Length == 0 ? "no shaders" : JoinAnd(inherited));
+                }
+                if (!grouped)
+                {
+                    InheritedText(description, setting, inherited, own != null);
+                }
             }
 
             summary.Text = files.Count > 0 ? string.Join(", ", files.Select(ShaderName))

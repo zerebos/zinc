@@ -34,7 +34,7 @@ public static partial class SettingsCatalog
         new(SettingsCardId.DefaultTerminal, "layout", "Windows integration", "Default terminal app",
             "Open console programs in Zinc when you launch them from File Explorer, the Run dialog, or an installer."),
         new(SettingsCardId.DefaultProfile, "profiles", "Default", "Default profile",
-            "Zinc uses this profile for new windows and workspaces. New tabs inside a pane reuse the current profile."),
+            "New windows and workspaces use this profile. New tabs inside a pane reuse the current profile."),
         new(SettingsCardId.Environment, "terminal", "Shell", "Environment variables",
             "Zinc sets these for every program it starts. %NAME% uses a variable's value, as in PATH = %PATH%;C:\\tools. An empty value removes a variable."),
         new(SettingsCardId.ConfigFile, "about", null, "Config file", "The config.toml file that Zinc reads your settings from."),
