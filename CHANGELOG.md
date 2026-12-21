@@ -9,6 +9,7 @@ made from.
 
 ### Changed
 
+- Moved startup, Windows integration, and settings backups to General. Command line, rendering, and troubleshooting are now under Advanced.
 - Open a shader directly from its compilation error or change an unavailable quick terminal shortcut from the notice.
 
 ## 0.1.1 (2026-12-14)

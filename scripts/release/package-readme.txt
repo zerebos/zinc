@@ -20,20 +20,20 @@ UPDATES
   Settings > About > Updates has Check for updates and the switch that turns the daily check off.
 
 WHERE ZINC KEEPS THINGS
-  Settings          %APPDATA%\Zinc\config.toml (Settings > About > Config file opens it)
+  Settings          %APPDATA%\Zinc\config.toml (Settings > General > Configuration > Config file opens it)
   Your themes       %APPDATA%\Zinc\themes\
   Logs, crash log   %APPDATA%\Zinc\
   Uninstalling leaves these, so a reinstall picks up where you were.
 
 REPORTING A PROBLEM
   Open an issue at https://github.com/zerebos/zinc/issues. A debug log helps most. Turn it on in
-  Settings > About > Troubleshooting, make the problem happen, then copy the log into the issue.
+  Settings > Advanced > Troubleshooting, make the problem happen, then copy the log into the issue.
   Check it first, because it can contain folder names from your PC. If Zinc crashed, crash.log is in
   %APPDATA%\Zinc. Security problems go through the Security tab on GitHub instead, privately.
 
 GOOD TO KNOW
-  "Default terminal app" (Settings > Layout) opens console programs in Zinc instead of a console
-  window. It needs Windows Terminal installed, which provides the other half.
+  To open console programs in Zinc, go to Settings > General > Windows integration and turn on
+  "Default terminal app". Windows Terminal must also be installed.
 
   Zinc recognizes links that wrap onto the next line. If a program inserts a line break in a URL,
   only the part before the break is clickable.
