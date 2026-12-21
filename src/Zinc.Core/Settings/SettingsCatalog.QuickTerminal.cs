@@ -5,7 +5,7 @@ public static partial class SettingsCatalog
     /// <summary>The settings in the Quick terminal section, in the order the window shows them.</summary>
     private static SettingDef[] QuickSettings() =>
     [
-        new("quick", "Summon", "quick-terminal.hotkey", "Shortcut", "Shows and hides the quick terminal from anywhere, for example `win+grave` or `ctrl+alt+t`.", SettingKind.Text)
+        new("quick", "Summon", "quick-terminal.hotkey", "Global shortcut", "Show or hide the quick terminal from any app with a shortcut like `win+grave` or `ctrl+alt+t`.", SettingKind.Text)
             {
                 Binding = Bind.Custom(
                     (c, v) => v is string s && Config.TryHotkey(s) ? Quick(c, q => q with { Hotkey = s }) : null,
@@ -18,14 +18,14 @@ public static partial class SettingsCatalog
             },
         new("quick", "Placement", "quick-terminal.screen", "Screen", "", SettingKind.Choice)
             {
-                Choices = [new("With the pointer", "mouse", "The quick terminal opens on the screen the pointer is on."), new("Main", "main", "The quick terminal always opens on the main screen.")],
+                Choices = [new("Screen under the pointer", "mouse"), new("Main screen", "main")],
                 Binding = Bind.Enum<QuickTerminalScreen>((c, v) => Quick(c, q => q with { Screen = v })),
             },
         new("quick", "Placement", "quick-terminal.size", "Size",
-            "Sets the quick terminal's size along its edge, as a percentage or in pixels (`50%`, `600px`). When empty, the size is 50%, or 70% by 60% at \"Center\".", SettingKind.Text)
+            "Enter the width, then the height (like `70%, 600px`). For \"Top\" or \"Bottom\", enter the height first. You can omit the second value.", SettingKind.Text)
             {
-                Placeholder = "50%",
-                DefaultText = "50%, or 70% by 60% at \"Center\"",
+                Placeholder = "Automatic",
+                DefaultText = "Half the screen along an edge, or 70% wide and 60% tall when centered",
                 Binding = Bind.Custom((c, v) => QuickSize(v) is { } s && Config.TryQuickSize(s, out var a, out var b)
                     ? Quick(c, q => q with { Primary = a, Secondary = b })
                     : null,
@@ -35,7 +35,7 @@ public static partial class SettingsCatalog
             {
                 Binding = Bind.Bool(c => c.QuickTerminal.Autohide, (c, v) => Quick(c, q => q with { Autohide = v })),
             },
-        new("quick", "Behavior", "quick-terminal.animation-duration", "Animation", "How long the quick terminal takes to fade in and out. At 0 it appears at once.",
+        new("quick", "Behavior", "quick-terminal.animation-duration", "Fade duration", "Set to 0 to turn off the animation.",
             SettingKind.Number)
             {
                 Unit = "seconds", Minimum = 0, Maximum = 2, Step = 0.05,
