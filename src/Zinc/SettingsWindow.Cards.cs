@@ -33,7 +33,7 @@ internal sealed partial class SettingsWindow
         _cards[(null, card.Key)] = (built, built); // going to it focuses the card's first control
         if (card.Id == SettingsCardId.SettingsBackup)
         {
-            BackupStatus(); // the last export or import's outcome goes under its card, on About and in search results
+            BackupStatus(); // the last export or import's outcome goes under its card, on General and in search results
         }
         return built;
     }

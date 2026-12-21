@@ -84,7 +84,7 @@ public static partial class SettingsCatalog
             { Binding = Bind.Color((c, v) => c with { Theme = c.Theme with { SelectionForeground = v } }) },
         // A color, or how far the made fill stands from the background (`HeaderLevel`). The window shows the
         // choices in a list with "Custom color" last.
-        new("appearance", "Colors", "colors.pane-header", "Pane headers",
+        new("appearance", "Colors", "colors.pane-header", "Pane header background",
             "Sets the background behind pane titles and tabs. Card borders use a stronger shade.", SettingKind.Color)
         {
             Placeholder = "From the background",

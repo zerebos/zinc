@@ -124,6 +124,7 @@ public static partial class SettingsCatalog
 {
     public static IReadOnlyList<SettingsSection> Sections { get; } =
     [
+        new("general", "General", "\uE80F"),
         new("appearance", "Appearance", ""),
         new("layout", "Layout", ""),
         new("profiles", "Profiles", ""),
@@ -140,6 +141,7 @@ public static partial class SettingsCatalog
     /// </summary>
     public static IReadOnlyList<SettingDef> All { get; } =
     [
+        .. GeneralSettings(),
         .. AppearanceSettings(),
         .. LayoutSettings(),
         .. TerminalSettings(),

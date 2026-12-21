@@ -86,9 +86,6 @@ public static partial class SettingsCatalog
         new("terminal", "Mouse", "terminal.middle-click-paste", "Paste on middle-click",
             "Programs that capture the mouse handle the click instead.", SettingKind.Toggle)
             { Binding = Bind.Bool(c => c.MiddleClickPaste, (c, v) => c with { MiddleClickPaste = v }) },
-        new("terminal", "Mouse", "window.focus-follows-mouse", "Focus follows mouse",
-            "Moving the pointer into a pane gives it keyboard focus.", SettingKind.Toggle)
-            { Binding = Bind.Bool(c => c.FocusFollowsMouse, (c, v) => c with { FocusFollowsMouse = v }) },
         new("terminal", "Clipboard", "terminal.copy-on-select", "Copy on select",
             "Text stays selected after it's copied.", SettingKind.Toggle)
             { Binding = Bind.Bool(c => c.CopyOnSelect, (c, v) => c with { CopyOnSelect = v }) },

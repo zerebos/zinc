@@ -6,7 +6,7 @@ using Zinc.Terminal;
 namespace Zinc;
 
 /// <summary>
-/// About's "Settings backup" card. Export settings writes the config, color schemes, shaders and the session into one
+/// The "Settings backup" card on General. Export settings writes the config, color schemes, shaders and the session into one
 /// zip. Import settings asks first, and Core's <see cref="SettingsBackup"/> saves what's there into backups\ before
 /// writing. The config watcher applies an imported config, and an imported session waits for the next start.
 /// </summary>

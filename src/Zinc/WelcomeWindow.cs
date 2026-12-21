@@ -381,7 +381,7 @@ internal sealed partial class WelcomeWindow : Window
                 SectionTitle("How should panes look?"),
                 Note("When you split a workspace, or put several tabs in one pane."),
                 row,
-                Note("Mix the two in Settings > Layout > Panes: the gap, headers, their buttons, and how focus shows."),
+                Note("Customize the gaps, headers, buttons, and focus indicator in Settings > Layout > Pane appearance."),
             },
         };
         return (page, compact, cards);

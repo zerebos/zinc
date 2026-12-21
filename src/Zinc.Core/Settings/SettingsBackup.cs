@@ -25,7 +25,7 @@ public sealed class ImportFailedException(string entry, int written, string safe
 }
 
 /// <summary>
-/// Settings backup (Settings > About): one zip with config.toml (and other .toml files under its folder, for includes), the
+/// Settings backup (Settings > General): one zip with config.toml (and other .toml files under its folder, for includes), the
 /// user's color schemes (themes\) and shaders (shaders\), and the session (session.json). Paths inside are relative to
 /// the config folder, with forward slashes. An import first saves what's there into backups\, then writes the
 /// backup's files over it, and files the backup doesn't have stay. The backup's session waits next to session.json for

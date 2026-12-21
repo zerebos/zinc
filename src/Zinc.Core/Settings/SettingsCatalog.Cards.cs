@@ -31,17 +31,17 @@ public static partial class SettingsCatalog
     /// <summary>The cards Settings builds itself, in the order their groups show them.</summary>
     public static IReadOnlyList<SettingsCard> Cards { get; } =
     [
-        new(SettingsCardId.DefaultTerminal, "layout", "Windows integration", "Default terminal app",
+        new(SettingsCardId.DefaultTerminal, "general", "Windows integration", "Default terminal app",
             "Open console programs in Zinc when you launch them from File Explorer, the Run dialog, or an installer."),
         new(SettingsCardId.DefaultProfile, "profiles", "Default", "Default profile",
             "New windows and workspaces use this profile. New tabs inside a pane reuse the current profile."),
         new(SettingsCardId.Environment, "terminal", "Shell", "Environment variables",
             "Zinc sets these for every program it starts. %NAME% uses a variable's value, as in PATH = %PATH%;C:\\tools. An empty value removes a variable."),
-        new(SettingsCardId.ConfigFile, "about", null, "Config file", "Open config.toml in an editor or show it in File Explorer."),
-        new(SettingsCardId.WelcomePage, "about", null, "Welcome page",
-            "Revisit the layout, colors, font, and default shell you chose during setup."),
-        new(SettingsCardId.SettingsBackup, "about", null, "Settings backup",
+        new(SettingsCardId.ConfigFile, "general", "Configuration", "Config file", "Open config.toml in an editor or show it in File Explorer."),
+        new(SettingsCardId.SettingsBackup, "general", "Configuration", "Settings backup",
             "Save your settings, color schemes, shaders, and window layouts to a zip file."),
+        new(SettingsCardId.WelcomePage, "general", "Configuration", "Welcome page",
+            "Revisit the layout, colors, font, and default shell you chose during setup."),
         new(SettingsCardId.DebugLogFile, "about", "Troubleshooting", "Debug log file", "Copy the log for a bug report, clear it, or open its folder."),
         new(SettingsCardId.CrashLog, "about", "Troubleshooting", "Crash log", "Find crash reports in File Explorer."),
         new(SettingsCardId.Memory, "about", "Troubleshooting", "Memory usage", "Measure memory use by Zinc and its child processes."),

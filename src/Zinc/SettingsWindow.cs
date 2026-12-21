@@ -400,6 +400,12 @@ internal sealed partial class SettingsWindow : Window
                     _page.Children.Add(Note(SettingsCatalog.FileOnly["colors.palette"]));
                 }
             }
+
+            if (_section == "general")
+            {
+                _page.Children.Add(GroupTitle("Configuration"));
+                AddCards("general", "Configuration");
+            }
         }
 
         PlacePreview(heading);
@@ -508,7 +514,6 @@ internal sealed partial class SettingsWindow : Window
         _page.Children.Add(Row(TerminalSession.Version.Replace("zinc", "Zinc"),
             "Zinc is a native Windows terminal built on libghostty.",
             null));
-        AddCards("about", null);
         UpdatesGroup();
         AddGroup("Troubleshooting", ShownSettings.Where(s => s.Section == "about" && s.Group == "Troubleshooting"));
         if (Log.FromEnvironment)

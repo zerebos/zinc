@@ -6,7 +6,7 @@ using Zinc.Settings;
 namespace Zinc;
 
 /// <summary>
-/// Layout > Panes' "Pane style". Choosing Compact or Cards sets the five pane settings at once (Core's
+/// Layout > Pane appearance > Pane style. Choosing Compact or Cards sets the five pane settings at once (Core's
 /// <see cref="PaneStyle"/>), and the fold under the style holds the settings themselves. When they match neither
 /// style, the style reads Custom. Settings the app doesn't honor yet (<see cref="SettingDef.Unfinished"/>) stay out of
 /// the window, and the style with them.

@@ -34,7 +34,7 @@ public static partial class SettingsCatalog
                 ],
                 Binding = Bind.Enum<Panes.WorkspaceColorMode>((c, v) => c with { WorkspaceColors = v }),
             },
-        new("layout", "Panes", "window.start-in", "Starting folder for new tabs and splits",
+        new("layout", "Tabs and splits", "window.start-in", "Starting folder for new tabs and splits",
             "When \"Tabs inside panes\" is off, this only affects splits.",
             SettingKind.Choice)
             {
@@ -45,9 +45,9 @@ public static partial class SettingsCatalog
                 ],
                 Binding = Bind.Enum<Terminal.NewTerminalFolder>((c, v) => c with { StartIn = v }),
             },
-        new("layout", "Panes", "window.pane-tabs", "Tabs inside panes", "New tabs open in the focused pane. Turn this off to open a new workspace instead.", SettingKind.Toggle)
+        new("layout", "Tabs and splits", "window.pane-tabs", "Tabs inside panes", "New tabs open in the focused pane. Turn this off to open a new workspace instead.", SettingKind.Toggle)
             { Binding = Bind.Bool(c => c.PaneTabs, (c, v) => c with { PaneTabs = v }) },
-        new("layout", "Panes", "window.pane-tabs-as", "Show pane tabs as", "Applies only while \"Tabs inside panes\" is on.", SettingKind.Choice)
+        new("layout", "Tabs and splits", "window.pane-tabs-as", "Show pane tabs as", "Applies only while \"Tabs inside panes\" is on.", SettingKind.Choice)
             {
                 Choices =
                 [
@@ -56,7 +56,7 @@ public static partial class SettingsCatalog
                 ],
                 Binding = Bind.Enum<PaneTabsAs>((c, v) => c with { PaneTabsAs = v }),
             },
-        new("layout", "Panes", "window.pane-headers", "Pane headers", "Shows the pane title or tabs above the terminal.", SettingKind.Choice)
+        new("layout", "Pane appearance", "window.pane-headers", "Pane headers", "Shows the pane title or tabs above the terminal.", SettingKind.Choice)
             {
                 Choices =
                 [
@@ -67,7 +67,7 @@ public static partial class SettingsCatalog
                 ],
                 Binding = Bind.Enum<PaneHeaders>((c, v) => c with { PaneHeaders = v }),
             },
-        new("layout", "Panes", "window.pane-header-buttons", "Header buttons", "Controls when the split, maximize, and other pane buttons appear.",
+        new("layout", "Pane appearance", "window.pane-header-buttons", "Header buttons", "Controls when the split, maximize, and other pane buttons appear.",
             SettingKind.Choice)
             {
                 Choices =
@@ -80,17 +80,17 @@ public static partial class SettingsCatalog
                 ],
                 Binding = Bind.Enum<PaneHeaderButtons>((c, v) => c with { PaneHeaderButtons = v }),
             },
-        new("layout", "Panes", "window.pane-gap", "Gap between panes",
+        new("layout", "Pane appearance", "window.pane-gap", "Gap between panes",
             "Set the gap to 0 to replace rounded cards with a thin divider.", SettingKind.Number)
             {
                 Unit = "px", Minimum = 0, Maximum = 32, Step = 1,
                 Binding = Bind.Number(c => c.PaneGap, (c, v) => c with { PaneGap = (int)v }, whole: true),
             },
-        new("layout", "Panes", "window.pane-gap-edges", "Gap at the workspace edges",
+        new("layout", "Pane appearance", "window.pane-gap-edges", "Gap at the workspace edges",
             "Keeps the outer edges in place when you split a pane. Requires \"Gap between panes\" above 0.",
             SettingKind.Toggle)
             { Binding = Bind.Bool(c => c.PaneGapEdges, (c, v) => c with { PaneGapEdges = v }) },
-        new("layout", "Panes", "window.pane-focus", "Pane focus indicator", "",
+        new("layout", "Pane appearance", "window.pane-focus", "Pane focus indicator", "",
             SettingKind.Choice)
             {
                 Choices =
@@ -102,77 +102,28 @@ public static partial class SettingsCatalog
                 ],
                 Binding = Bind.Enum<PaneFocus>((c, v) => c with { PaneFocus = v }),
             },
-        new("layout", "Panes", "window.pane-animations", "Pane animations",
-            "Panes slide into place when you split, close, maximize, or move them. Requires \"Animation effects\" in Windows Settings.",
-            SettingKind.Toggle)
-            { Binding = Bind.Bool(c => c.PaneAnimations, (c, v) => c with { PaneAnimations = v }) },
-        new("layout", "Panes", "window.pane-resize-step", "Resize step",
-            "Each resize shortcut moves the divider by this percentage of the split's width or height.", SettingKind.Number)
-            {
-                Unit = "%", Minimum = 1, Maximum = 50, Step = 1,
-                Binding = Bind.Number(c => c.PaneResizeStep * 100, (c, v) => c with { PaneResizeStep = v / 100 }),
-            },
-        new("layout", "Panes", "window.unfocused-pane-opacity", "Unfocused panes",
+        new("layout", "Pane appearance", "window.unfocused-pane-opacity", "Unfocused panes",
             "Lower values dim unfocused panes. Set this to 1 to turn off dimming.", SettingKind.Number)
             {
                 Minimum = 0.15, Maximum = 1, Step = 0.05,
                 Binding = Bind.Number(c => c.UnfocusedPaneOpacity, (c, v) => c with { UnfocusedPaneOpacity = v }, clamp: true),
             },
-        new("layout", "Panes", "window.unfocused-pane-fill", "Dimming color", "Unfocused panes fade toward this color.", SettingKind.Color)
+        new("layout", "Pane appearance", "window.unfocused-pane-fill", "Dimming color", "Unfocused panes fade toward this color.", SettingKind.Color)
             { Placeholder = "The pane's background", Binding = Bind.Color((c, v) => c with { UnfocusedPaneFill = v }) },
-        new("layout", "Panes", "window.divider-color", "Divider color", "Only visible when \"Gap between panes\" is 0.", SettingKind.Color)
+        new("layout", "Pane appearance", "window.divider-color", "Divider color", "Only visible when \"Gap between panes\" is 0.", SettingKind.Color)
             { Placeholder = "Zinc's grey", Binding = Bind.Color((c, v) => c with { DividerColor = v }) },
-        new("layout", "Startup and exit", "window.save-state", "When Zinc starts", "", SettingKind.Choice)
-            {
-                Choices =
-                [
-                    new("Reopen windows", "always", "Restores workspaces, splits, tabs, and folders. Commands and terminal output aren't restored."),
-                    new("Start fresh", "never"),
-                ],
-                Binding = Bind.Custom((c, v) => v switch
-                {
-                    true or "always" or "default" => c with { SaveState = true },
-                    false or "never" => c with { SaveState = false },
-                    _ => null,
-                }, [Accepts.Choices]),
-            },
-        new("layout", "Startup and exit", "window.quit-after-last-window-closed", "When the last window closes",
-            "", SettingKind.Choice)
-            {
-                Choices =
-                [
-                    new("Automatic", null, "Zinc stays in the tray if you've set a quick terminal shortcut. Otherwise it quits."),
-                    new("Quit", true),
-                    new("Stay in the tray", false, "Click the tray icon to open a window."),
-                ],
-                Binding = Bind.Custom((c, v) => v is bool b ? c with { QuitAfterLastWindowClosed = b } : null, [Accepts.Bool]),
-            },
-        new("layout", "Startup and exit", "window.launch-at-login", "When you sign in to Windows", "", SettingKind.Choice)
-            {
-                Choices =
-                [
-                    new("Don't start Zinc", "off"),
-                    new("Start in the tray", "tray", "The quick terminal shortcut works without an open window."),
-                    new("Open Zinc", "windows", "The \"When Zinc starts\" setting determines which windows open."),
-                ],
-                Binding = Bind.Custom((c, v) => v switch
-                {
-                    true => c with { LaunchAtLogin = LaunchAtLogin.Windows },
-                    false => c with { LaunchAtLogin = LaunchAtLogin.Off },
-                    string s when Config.TryMode<LaunchAtLogin>(s, out var login) => c with { LaunchAtLogin = login },
-                    _ => null,
-                }, [Accepts.Choices]),
-            },
-        new("layout", "Windows integration", "window.explorer-menu", "Open in Zinc from File Explorer",
-            "Right-click a folder or drive to open it in Zinc. On Windows 11, look under \"Show more options\".",
+        new("layout", "Pane behavior", "window.pane-animations", "Pane animations",
+            "Panes slide into place when you split, close, maximize, or move them. Requires \"Animation effects\" in Windows Settings.",
             SettingKind.Toggle)
-            { Binding = Bind.Bool(c => c.ExplorerMenu, (c, v) => c with { ExplorerMenu = v }) },
-        new("layout", "Closing", "window.confirm-close", "Ask before closing",
-            "Applies when closing multiple tabs at once or interrupting a running command. Zinc uses shell integration to detect running commands.",
-            SettingKind.Toggle)
-            { Binding = Bind.Bool(c => c.ConfirmClose, (c, v) => c with { ConfirmClose = v }) },
-        new("layout", "Closing", "window.confirm-quit", "Ask before quitting",
-            "Only when a command is running. This includes restarts for updates.", SettingKind.Toggle)
-            { Binding = Bind.Bool(c => c.ConfirmQuit, (c, v) => c with { ConfirmQuit = v }) },
+            { Binding = Bind.Bool(c => c.PaneAnimations, (c, v) => c with { PaneAnimations = v }) },
+        new("layout", "Pane behavior", "window.pane-resize-step", "Resize step",
+            "Each resize shortcut moves the divider by this percentage of the split's width or height.", SettingKind.Number)
+            {
+                Unit = "%", Minimum = 1, Maximum = 50, Step = 1,
+                Binding = Bind.Number(c => c.PaneResizeStep * 100, (c, v) => c with { PaneResizeStep = v / 100 }),
+            },
+        new("layout", "Pane behavior", "window.focus-follows-mouse", "Focus follows mouse",
+            "Moving the pointer into a pane gives it keyboard focus.", SettingKind.Toggle)
+            { Binding = Bind.Bool(c => c.FocusFollowsMouse, (c, v) => c with { FocusFollowsMouse = v }) },
     ];
 }
