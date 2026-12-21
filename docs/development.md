@@ -124,6 +124,8 @@ CI (`.github/workflows/ci.yml`) runs on every push to `main` and on pull request
 
 Every setting is defined once, in the settings catalog, and the Settings window, the reference export, and the config schema all read it from there.
 
+The schema uses each choice's label and detail for Taplo's completion hints. If the setting has no description, the schema also lists the choices and their TOML values in the key's description. A choice with a null value means leaving the key out.
+
 1. Add a property to `Config` (`src/Zinc.Core/Config.cs`), with its default as the initializer. A `Config` property is named after its config key (`ConfirmClose` for `confirm-close`), even when it's a boolean.
 2. Add one entry to the Settings page's catalog file, `src/Zinc.Core/Settings/SettingsCatalog.<Section>.cs`. It gives the section, group, key, label, description, kind, the range or choices, and a `Binding`. Use a `Bind` helper (`Bool`, `Number`, `Text`, `Color`, `Enum`, `Paths`) when one fits. A `Bind.Custom` reader lists the forms of TOML value the docs describe in `Accepts`, and the schema flags any other spelling the reader forgives.
 3. Write the code that uses it, and add a line to `CHANGELOG.md` under Unreleased.
