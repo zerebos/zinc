@@ -79,6 +79,8 @@ Read the description with each choice selected. Settings shows the selected deta
 
 ### State
 
+- Check what the interface already shows. In the shader library, a ring marks the shader in the preview. Expose "Previewing" to screen readers and keep compiler errors visible so everyone can tell why a preview failed.
+- Skip placeholder text that only fills space. A minimum card height keeps shader names and buttons aligned without saying "No description in the file." Keep an empty state when it means something, like a profile that explicitly turns off inherited shaders.
 - Show where a value comes from. A profile's setting reads "Inherited from Appearance, where it's 11 pt." until the profile has its own value, and then "Changed here. In Appearance, it's 11 pt." Collapsed groups use the same two words, "Inherited" and "Changed here". Never make people hover over a disabled control to find out.
 - Mark what's changed, and offer the way back in the same place. The reset arrow sits beside a setting's name and appears only while there's something to reset. After a reset, focus moves to the setting's control.
 - When a setting depends on another, disable it instead of hiding it, and say why in its description. Hide only what can't apply on this machine.

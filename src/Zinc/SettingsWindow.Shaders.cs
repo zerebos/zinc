@@ -16,6 +16,9 @@ namespace Zinc;
 // (SettingsWindow.ShadersPage.cs).
 internal sealed partial class SettingsWindow
 {
+    private const string ShadersDisabledMessage = "To use shaders, turn on \"Low-latency drawing\" in Terminal > Troubleshooting.";
+    private const string AnimatedShaderTip = "\"Shader animation\" controls when this effect runs while the terminal is idle.";
+
     // The action that refreshes the rows on the shaders page when one of its files is saved, and whether the window
     // listens for those saves.
     private Action? _shaderRows;
@@ -44,7 +47,7 @@ internal sealed partial class SettingsWindow
         {
             if (error != null)
             {
-                Show(error, "config.toml has an error. Fix it first. The error is shown at the top of this page.");
+            Show(error, "Fix the config.toml error shown at the top of this page before changing shaders.");
             }
 
             return false;
@@ -72,7 +75,7 @@ internal sealed partial class SettingsWindow
         var summary = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) };
         var state = DescriptionText();
         var edit = new Button { Content = "Edit shaders" };
-        AutomationProperties.SetName(edit, profile == null ? "Edit shaders" : $"Edit shaders of {profile}");
+        AutomationProperties.SetName(edit, profile == null ? "Edit shaders" : $"Edit shaders for {profile}");
         edit.Click += (_, _) => OpenShaders(profile);
         var check = 0;
 
@@ -95,7 +98,7 @@ internal sealed partial class SettingsWindow
                 : profile != null && own != null ? "No shaders in this profile." : "";
             summary.Visibility = summary.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
             SetText(state, !_config.Global.LowLatencyDrawing && files.Count > 0
-                ? "Shaders need \"Low-latency drawing\", which is off in Terminal > Troubleshooting."
+                ? ShadersDisabledMessage
                 : "");
             if (files.Count > 0 && _config.Global.LowLatencyDrawing)
             {
@@ -238,8 +241,8 @@ internal sealed partial class SettingsWindow
                 icon.Glyph = ""; // check mark
                 icon.Foreground = (Brush)Application.Current.Resources["SystemFillColorSuccessBrush"];
                 icon.Opacity = 1;
-                SetText(state, loaded.Shaders[0].UsesTime ? "Compiles. Animated." : "Compiles.");
-                ToolTipService.SetToolTip(state, loaded.Shaders[0].UsesTime ? "Keeps redrawing while the terminal is idle. The \"Animation\" setting decides when." : null);
+                SetText(state, loaded.Shaders[0].UsesTime ? "Compiled · Animated" : "Compiled");
+                ToolTipService.SetToolTip(state, loaded.Shaders[0].UsesTime ? AnimatedShaderTip : null);
             }
             else
             {
