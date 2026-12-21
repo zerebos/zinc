@@ -70,19 +70,18 @@ public sealed record MemoryReport(
         get
         {
             var windows = TerminalWindows.ToList();
-            var text = new StringBuilder($"Zinc uses {Mb(PrivateBytes)}, including {Mb(ManagedHeapBytes)} for .NET, ");
+            var text = new StringBuilder($"Zinc uses {Mb(PrivateBytes)} ");
             text.Append(windows.Count == 0
-                ? "with no windows open."
+                ? "with no terminal windows open."
                 : $"across {Plural(windows.Sum(w => w.Panes), "pane")} in {Plural(windows.Count, "window")}.");
-            text.Append(" Most of Zinc's memory goes to Windows' UI framework, the graphics driver, and your terminals' screens and scrollback.");
             if (PrivateBytesBeforeSettings is { } before)
             {
                 text.Append($" Before Settings opened, Zinc used {Mb(before)}.");
             }
 
             text.Append(ChildCount == 0
-                ? " Zinc hasn't started any programs."
-                : $" Programs Zinc started use {Mb(ChildBytes)} in {Plural(ChildCount, "process", "processes")}.");
+                ? " No child processes are running."
+                : $" {Plural(ChildCount, "child process", "child processes")} {(ChildCount == 1 ? "uses" : "use")} another {Mb(ChildBytes)}.");
             return text.ToString();
         }
     }

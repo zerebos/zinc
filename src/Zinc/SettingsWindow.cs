@@ -506,14 +506,14 @@ internal sealed partial class SettingsWindow : Window
         AutomationProperties.SetName(image, "Zinc");
         _page.Children.Add(image);
         _page.Children.Add(Row(TerminalSession.Version.Replace("zinc", "Zinc"),
-            "Zinc is a precise, native terminal for Windows, organized around how you work and built on libghostty. Below is Zinc's own license, then the open-source software it includes, each with its license.",
+            "Zinc is a native Windows terminal built on libghostty.",
             null));
         AddCards("about", null);
         UpdatesGroup();
         AddGroup("Troubleshooting", ShownSettings.Where(s => s.Section == "about" && s.Group == "Troubleshooting"));
         if (Log.FromEnvironment)
         {
-            _page.Children.Add(Note("ZINC_LOG is set, so the log is always on, in the file it names."));
+            _page.Children.Add(Note("The ZINC_LOG environment variable keeps logging on even when this switch is off."));
         }
 
         AddCards("about", "Troubleshooting");
@@ -635,7 +635,7 @@ internal sealed partial class SettingsWindow : Window
         {
             var text = Log.ReadText();
             ClipboardText.Set($"Zinc debug log: {Log.About}{Environment.NewLine}{Environment.NewLine}" +
-                (text.Length > 0 ? text : "(The log is empty. Turn the debug log on, make the problem happen, then copy the log again.)"));
+                (text.Length > 0 ? text : "(The log is empty. Turn on the debug log, reproduce the problem, then copy the log again.)"));
             copy.Content = "Copied";
         });
 

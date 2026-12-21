@@ -73,8 +73,7 @@ internal sealed partial class SettingsWindow
             var leftOut = SettingsBackup.LeftOut(_config);
             Log.Write($"backup: exported {count} files to {file.Path}; left out {leftOut.Count}: {string.Join(", ", leftOut)}");
             ShowBackupStatus($"Exported {Files(count)} to {file.Path}." + (leftOut.Count == 0 ? "" :
-                $" Your settings also use files outside Zinc's settings folder, which the zip file leaves out: {string.Join(", ", leftOut)}. " +
-                "Copy them yourself to take them to another PC."), file.Path);
+                $" The zip excludes files outside the settings folder. Copy these separately if you're moving to another PC: {string.Join(", ", leftOut)}."), file.Path);
         }
         catch (Exception ex)
         {
@@ -132,12 +131,12 @@ internal sealed partial class SettingsWindow
         {
             // The import stopped partway, so some files are the backup's and the rest are not imported.
             Log.Write($"backup: import failed after {ex.Written} files: {ex}");
-            ShowBackupStatus($"The import stopped partway. {AsSentence(ex.Message)} Your settings from before are in " + $"{Path.GetFileName(ex.SafetyCopy)}. Import that file to go back.", ex.SafetyCopy);
+            ShowBackupStatus($"Import stopped after {Files(ex.Written)}. {AsSentence(ex.Message)} Import {Path.GetFileName(ex.SafetyCopy)} to restore your previous settings.", ex.SafetyCopy);
         }
         catch (Exception ex)
         {
             Log.Write($"backup: import failed: {ex}");
-            ShowBackupStatus($"Couldn't import the settings. {AsSentence(ex.Message)} Nothing was changed. Check that the file can be opened, and try again.");
+            ShowBackupStatus($"Couldn't import settings. {AsSentence(ex.Message)} Your settings haven't changed.");
         }
     }
 
@@ -146,16 +145,10 @@ internal sealed partial class SettingsWindow
     /// <summary>What an import did, for the row's status.</summary>
     private static string ImportDone(ImportResult result)
     {
-        // TODO: we should do proper i18n with pluralization at some point
-        var done = result.Files > 0
-            ? $"Imported {Files(result.Files)}." + (result.Session ? " The windows from the backup open the next time Zinc starts." : "")
-            : result.Session ? "Imported the windows from the backup. They open the next time Zinc starts." : "Imported nothing, because the backup has no settings.";
-        var skipped = result.Skipped > 0
-            ? result.Skipped == 1
-                ? " 1 file in the backup wasn't restored, because Zinc doesn't use it. That file comes from a newer version of Zinc, or it isn't a setting."
-                : $" {Files(result.Skipped)} in the backup weren't restored, because Zinc doesn't use them. Those files come from a newer version of Zinc, or they aren't settings."
-            : "";
-        return $"{done}{skipped} Your settings from before are in {Path.GetFileName(result.SafetyCopy)}.";
+        var done = result.Files > 0 ? $"Imported {Files(result.Files)}." : result.Session ? "Imported the window layout." : "No settings were imported.";
+        var windows = result.Session ? " The saved windows will open the next time Zinc starts." : "";
+        var skipped = result.Skipped > 0 ? $" Zinc skipped {Files(result.Skipped)} with unsupported names or paths." : "";
+        return $"{done}{windows}{skipped} Your previous settings are in {Path.GetFileName(result.SafetyCopy)}.";
     }
 
     /// <summary>What an import will do, for the question before it.</summary>
@@ -175,11 +168,10 @@ internal sealed partial class SettingsWindow
             parts.Add(shaders == 1 ? "1 shader" : $"{shaders} shaders");
         }
 
-        var adds = parts.Count > 0
-            ? $" The backup also adds {JoinAnd(parts)}, which replace any of yours with the same names. The rest of yours stay."
-            : "";
+        var includes = parts.Count > 0 ? $"The backup includes {JoinAnd(parts)}. " : "";
         var windows = contents.HasSession && keepsSessions ? " The windows in the backup open the next time Zinc starts." : "";
-        return $"{from}Importing replaces your settings. They're saved first, in the backups folder next to config.toml.{adds}{windows}";
+        return $"{from}{includes}Zinc will save your current settings in the backups folder next to config.toml before importing. " +
+            $"Only files with matching names will be replaced.{windows}";
     }
 
     /// <summary>A list in words, with a serial comma: "a", "a and b", "a, b, and c".</summary>

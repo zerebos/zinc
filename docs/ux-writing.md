@@ -73,6 +73,8 @@ Quote other settings and choices by their exact labels. For example, *If your sh
 
 Keep choice labels short enough to scan, like "Automatic", "Quit", and "Stay in the tray". Show a preview where you can, like a cursor glyph or a scheme in its own colors.
 
+Read the choices side by side. Can you tell when you'd pick one over another? "In the background" and "Unfocused" could mean the same thing. "When another window is active" names the difference. "Always notify" works when the setting already explains which tabs qualify.
+
 Put information that applies to every choice in the setting description. Put an exception for one choice in `SettingChoice.Detail`. For "Automatic", that might be "Zinc stays in the tray if you've set a quick terminal shortcut. Otherwise it quits."
 
 Read the description with each choice selected. Settings shows the selected detail alongside the description. Check that they make sense together and that the description still works on its own in the reference.

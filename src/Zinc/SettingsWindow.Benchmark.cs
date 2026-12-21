@@ -20,7 +20,7 @@ internal sealed partial class SettingsWindow
 
     private void BenchmarkRows()
     {
-        var software = new CheckBox { Content = "Also with software rendering", IsChecked = _benchmarkSoftware, MinWidth = 0 };
+        var software = new CheckBox { Content = "Compare with software rendering", IsChecked = _benchmarkSoftware, MinWidth = 0 };
         software.Checked += (_, _) => _benchmarkSoftware = true;
         software.Unchecked += (_, _) => _benchmarkSoftware = false;
 
@@ -30,8 +30,8 @@ internal sealed partial class SettingsWindow
 
         var controls = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, Children = { software, run } };
         _page.Children.Add(Row("Drawing benchmark",
-            $"Measures how fast Zinc draws on this computer, with {Enum.GetValues<BenchmarkWorkload>().Length} tests of {BenchmarkWindow.Seconds:0} seconds each " +
-            "in a window of their own. Software rendering draws without the graphics card, which shows how a slower computer would do.",
+            $"Runs {Enum.GetValues<BenchmarkWorkload>().Length} tests in a separate window for {BenchmarkWindow.Seconds:0} seconds each. " +
+            "Select \"Compare with software rendering\" to repeat the tests on the CPU.",
             controls));
 
         if (_lastBenchmark is { } report)
@@ -145,8 +145,8 @@ internal sealed partial class SettingsWindow
                 table,
                 new TextBlock
                 {
-                    Text = "\"Program output\" is how fast Zinc read a busy program's output. \"Drawn\" is how many frames a second Zinc showed. " +
-                        "\"Frame time\" is how long one frame took to draw. \"Copy results\" has the details.",
+                    Text = "\"Program output\" measures how fast Zinc reads data. \"Drawn\" shows frames per second. " +
+                        "Zinc drew 95% of frames in the p95 time or less.",
                     FontSize = 12,
                     Foreground = secondary,
                     TextWrapping = TextWrapping.Wrap,

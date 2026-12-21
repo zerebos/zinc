@@ -62,20 +62,24 @@ public class MemoryReportTests
     public void SummarySaysWhatZincUsedBeforeSettingsOpened()
     {
         Assert.Equal(
-            "Zinc uses 202 MB, including 7 MB for .NET, across 2 panes in 1 window. " + Explanation +
-            " Before Settings opened, Zinc used 170 MB. Programs Zinc started use 32 MB in 8 processes.",
+            "Zinc uses 202 MB across 2 panes in 1 window. " +
+            "Before Settings opened, Zinc used 170 MB. 8 child processes use another 32 MB.",
             TwoPanes().Summary);
     }
 
     [Fact]
-    public void SummaryWithOnlySettingsOpenSaysNoWindowsAreOpen()
+    public void SummaryCountsOneChildProcessSeparately()
     {
-        var report = TwoPanes() with { Windows = [new WindowReading(WindowKind.Settings, 1000, 800, 1, Panes: 0)] };
-        Assert.StartsWith("Zinc uses 202 MB, including 7 MB for .NET, with no windows open. " + Explanation, report.Summary);
+        var report = TwoPanes() with { Children = [Leaf("cmd.exe", 3)] };
+        Assert.EndsWith("1 child process uses another 3 MB.", report.Summary);
     }
 
-    private const string Explanation =
-        "Most of Zinc's memory goes to Windows' UI framework, the graphics driver, and your terminals' screens and scrollback.";
+    [Fact]
+    public void SummaryWithOnlySettingsOpenSaysNoTerminalWindowsAreOpen()
+    {
+        var report = TwoPanes() with { Windows = [new WindowReading(WindowKind.Settings, 1000, 800, 1, Panes: 0)] };
+        Assert.StartsWith("Zinc uses 202 MB with no terminal windows open.", report.Summary);
+    }
 
     [Fact]
     public void AReadingOutsideSettingsLeavesTheEarlierFigureOut()
@@ -87,7 +91,7 @@ public class MemoryReportTests
             Children = [],
             Windows = [new WindowReading(WindowKind.Main, 1100, 700, 1, Panes: 1)],
         };
-        Assert.Equal("Zinc uses 202 MB, including 7 MB for .NET, across 1 pane in 1 window. " + Explanation + " Zinc hasn't started any programs.", report.Summary);
+        Assert.Equal("Zinc uses 202 MB across 1 pane in 1 window. No child processes are running.", report.Summary);
         string[] expected =
         [
             "Zinc memory: private 202 MB, working set 263 MB",

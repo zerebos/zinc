@@ -22,7 +22,6 @@ internal sealed partial class SettingsWindow
         open.Click += (_, _) => Reveal(Path.Combine(AppContext.BaseDirectory, OpenSourceNotices.Zinc.LicenseFile));
         header.Children.Add(open);
         _page.Children.Add(header);
-        _page.Children.Add(Note("Zinc's own license comes first, then the projects Zinc is built with and ships. Select a license to read it."));
 
         var list = new StackPanel { Margin = new Thickness(0, 6, 0, 0) };
         List<OpenSourceComponent> components = [OpenSourceNotices.Zinc, .. OpenSourceNotices.Components];
