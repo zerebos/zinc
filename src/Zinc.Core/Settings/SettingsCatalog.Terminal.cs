@@ -108,6 +108,7 @@ public static partial class SettingsCatalog
         new("terminal", "Clipboard", "terminal.clipboard-write", "Write to clipboard",
             "Allow programs like tmux and Neovim to copy text to your clipboard using OSC 52, even over SSH.", SettingKind.Toggle)
             {
+                SearchTerms = "OSC52",
                 // true or false, or "allow" or "deny" as the read setting takes them.
                 Binding = Bind.Custom((c, v) => v switch
                 {
@@ -119,6 +120,7 @@ public static partial class SettingsCatalog
         new("terminal", "Clipboard", "terminal.clipboard-read", "Read from clipboard",
             "Programs can request the contents of your clipboard using OSC 52. This includes programs running on remote machines.", SettingKind.Choice)
             {
+                SearchTerms = "OSC52",
                 Choices =
                 [
                     new("Ask each time", "ask", "Zinc asks whether to let the program read the clipboard once, for the tab, or not at all."),

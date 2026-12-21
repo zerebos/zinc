@@ -6,6 +6,31 @@ public class SettingsCatalogTests
 {
     public static TheoryData<string> Keys() => new(SettingsCatalog.All.Select(s => s.Key));
 
+    [Theory]
+    [InlineData("window.save-state", "reopen windows")]
+    [InlineData("window.save-state", "General START fresh")]
+    [InlineData("window.save-state", "restore session")]
+    [InlineData("terminal.paste-warning", "clipboard bracketed paste")]
+    [InlineData("terminal.paste-warning", "never 5 KB")]
+    [InlineData("terminal.bell", "taskbar flashes")]
+    [InlineData("terminal.clipboard-read", "read OSC52")]
+    [InlineData("terminal.clipboard-write", "write osc52")]
+    [InlineData("quick-terminal.hotkey", "quake shortcut")]
+    [InlineData("window.low-latency-drawing", "advanced window.low-latency-drawing")]
+    public void SearchCombinesWordsFromTheSettingAndItsChoices(string key, string query)
+    {
+        Assert.True(SettingsCatalog.MatchesSearch(SettingsCatalog.Find(key)!, query.Split(' ')));
+    }
+
+    [Fact]
+    public void SearchRequiresEveryWordAndDoesNotMatchCodeFormatting()
+    {
+        var shortcut = SettingsCatalog.Find("quick-terminal.hotkey")!;
+        Assert.True(SettingsCatalog.MatchesSearch(shortcut, ["win+grave"]));
+        Assert.False(SettingsCatalog.MatchesSearch(shortcut, ["`win+grave`"]));
+        Assert.False(SettingsCatalog.MatchesSearch(shortcut, ["quake", "clipboard"]));
+    }
+
     [Fact]
     public void FoldsHoldNeighboringSettingsOfOneGroup()
     {

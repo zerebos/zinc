@@ -7,6 +7,7 @@ public static partial class SettingsCatalog
     [
         new("quick", "Summon", "quick-terminal.hotkey", "Global shortcut", "Show or hide the quick terminal from any app with a shortcut like `win+grave` or `ctrl+alt+t`.", SettingKind.Text)
             {
+                SearchTerms = "quake",
                 Binding = Bind.Custom(
                     (c, v) => v is string s && Config.TryHotkey(s) ? Quick(c, q => q with { Hotkey = s }) : null,
                     [Accepts.Text()], c => c.QuickTerminal.Hotkey),

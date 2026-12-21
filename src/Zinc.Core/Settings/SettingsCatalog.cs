@@ -66,6 +66,9 @@ public sealed record SettingDef(string Section, string Group, string Key, string
 
     public IReadOnlyList<SettingChoice> Choices { get; init; } = [];
 
+    /// <summary>Alternate terms for Settings search only, such as "quake" for the quick terminal shortcut.</summary>
+    public string SearchTerms { get; init; } = "";
+
     /// <summary>Shown after a number, or as a Text setting's hint.</summary>
     public string? Unit { get; init; }
 
@@ -161,6 +164,16 @@ public static partial class SettingsCatalog
 
     /// <summary>The setting with config.toml path <paramref name="key"/> ("font.size"), if <see cref="All"/> has one.</summary>
     public static SettingDef? Find(string key) => (_byKey ??= All.ToDictionary(s => s.Key)).GetValueOrDefault(key);
+
+    /// <summary>Search every choice so changing the selected value never hides a result.</summary>
+    public static bool MatchesSearch(SettingDef setting, IEnumerable<string> words)
+    {
+        var section = Sections.First(s => s.Id == setting.Section).Title;
+        var text = $"{section} {setting.Group} {setting.Label} {setting.Key} {CodeText.Plain(setting.Description)} {setting.SearchTerms}";
+        return words.All(word => text.Contains(word, StringComparison.OrdinalIgnoreCase) ||
+            setting.Choices.Any(choice => choice.Label.Contains(word, StringComparison.OrdinalIgnoreCase) ||
+                (choice.Detail != null && CodeText.Plain(choice.Detail).Contains(word, StringComparison.OrdinalIgnoreCase))));
+    }
 
     // Built on first use, so it doesn't depend on the order the static fields are initialized in. ToDictionary throws
     // on a key listed twice.

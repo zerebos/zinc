@@ -7,6 +7,7 @@ public static partial class SettingsCatalog
     [
         new("general", "Startup and exit", "window.save-state", "When Zinc starts", "", SettingKind.Choice)
             {
+                SearchTerms = "restore session",
                 Choices =
                 [
                     new("Reopen windows", "always", "Restores workspaces, splits, tabs, and folders. Commands and terminal output aren't restored."),

@@ -33,7 +33,6 @@ internal sealed partial class SettingsWindow
     {
         var words = query.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         static bool All(string text, IEnumerable<string> words) => words.All(w => text.Contains(w, StringComparison.OrdinalIgnoreCase));
-        static string Text(SettingDef s) => $"{s.Label} {CodeText.Plain(s.Description)} {s.Key} {s.Group} {SectionTitle(s.Section)}";
 
         // Matching folds with a title of their own (like "Pane style") show whole, and matching settings show on their
         // own, each under the section it lives in. A setting inside a matching fold shows only in that fold.
@@ -43,7 +42,7 @@ internal sealed partial class SettingsWindow
             .ToList();
         var inFolds = folds.SelectMany(f => f.Children).ToHashSet();
         var matching = ShownSettings.Concat(SettingsCatalog.Discovery.Where(Shown)) // the Profiles page's "Find shells on this PC" switches
-            .Where(s => !inFolds.Contains(s.Key) && All(Text(s), words)).ToList();
+            .Where(s => !inFolds.Contains(s.Key) && SettingsCatalog.MatchesSearch(s, words)).ToList();
         var cards = SettingsCatalog.Cards.Where(c => All($"{c.Label} {c.Description} {c.Group} {SectionTitle(c.Section)}", words)).ToList();
         string? lastTitle = null; // the title of the group added last, so a profile's row joins a "Profiles" group that ends the page so far instead of starting another
         foreach (var section in SettingsCatalog.Sections)
@@ -108,7 +107,7 @@ internal sealed partial class SettingsWindow
                 continue;
             }
 
-            var settings = ShownSettings.Where(s => s.ProfileOverridable && All(Text(s), rest)).ToList();
+            var settings = ShownSettings.Where(s => s.ProfileOverridable && SettingsCatalog.MatchesSearch(s, rest)).ToList();
             if (settings.Count == 0)
             {
                 continue;

@@ -57,7 +57,9 @@ The second sentence matters because someone might reasonably expect a new tab to
 
 > Allow programs like tmux and Neovim to copy text to your clipboard using OSC 52, even over SSH.
 
-The label gives the direction. The description says who gets access and how far it reaches. Keeping OSC 52 here also lets someone find the setting by protocol. Settings searches descriptions, so check what would become harder to find before deleting one. Leave unrelated search terms out.
+The label gives the direction. The description says who gets access and how far it reaches. Keeping OSC 52 here also lets someone find the setting by protocol.
+
+Settings searches the label, description, config key, page, group, and every choice's label and description. Check what would become harder to find before cutting text. Use `SearchTerms` for alternate names or spellings like "quake" or "OSC52" that people might search for. Leave out words the setting already matches.
 
 Write in the present tense. When the label supplies the subject, start with a verb, as in "Builds the rest of the 256-color palette from the scheme's 16 colors." You can also describe the result directly, as in "Text turns black or white if its contrast falls below this ratio."
 
