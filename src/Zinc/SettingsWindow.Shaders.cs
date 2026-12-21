@@ -91,7 +91,9 @@ internal sealed partial class SettingsWindow
                 InheritedText(description, setting, [.. inherited.Select(ShaderName)], own != null);
             }
 
-            summary.Text = files.Count == 0 ? "None" : string.Join(", ", files.Select(ShaderName));
+            summary.Text = files.Count > 0 ? string.Join(", ", files.Select(ShaderName))
+                : profile != null && own != null ? "No shaders in this profile." : "";
+            summary.Visibility = summary.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
             SetText(state, !_config.Global.LowLatencyDrawing && files.Count > 0
                 ? "Shaders need \"Low-latency drawing\", which is off in Terminal > Troubleshooting."
                 : "");

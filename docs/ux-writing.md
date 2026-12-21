@@ -33,7 +33,7 @@ Zinc is calm and precise. Write the way you'd answer someone sitting next to you
 
 Give the setting a short, positive name. A noun phrase like "Pane animations" works well for a toggle. An action like "Write to clipboard" can make the direction of a permission clearer.
 
-Use the group heading for context. If "Padding" could mean the space around the window or the space inside the terminal, put "Terminal padding" in the label. Someone scanning the page may never read the description.
+If several labels repeat the same detail, try putting it in the group heading. Under "Terminal spacing", "Left and right padding" and "Top and bottom padding" make it clear which space you're adjusting. Check that the labels still make sense in search results.
 
 Check what else the label could mean in Zinc. "Session history" sounds like a list of past sessions. If the setting controls how many commands a tab remembers, call it "Command history limit".
 
@@ -43,7 +43,7 @@ Check what else the label could mean in Zinc. "Session history" sounds like a li
 
 ### Descriptions
 
-Leave the description empty if the label and control already tell the whole story. When there's something to add, start with the part someone might get wrong.
+Leave the description empty if the label and control already tell the whole story. Sometimes the useful detail is why a setting might appear to have no effect. The cursor shape picker shows the available shapes, but it can't tell you that programs like Vim can override your choice.
 
 Leave out background facts that only helped you understand the setting. If the description says programs can tell Zinc their current folder over OSC 7, stop there. You don't need to add that Zinc never sends the folder back. Keep exceptions that affect the decision, like which programs get access to the clipboard.
 
@@ -59,7 +59,13 @@ The second sentence matters because someone might reasonably expect a new tab to
 
 The label gives the direction. The description says who gets access and how far it reaches. Keeping OSC 52 here also lets someone find the setting by protocol. Settings searches descriptions, so check what would become harder to find before deleting one. Leave unrelated search terms out.
 
-Use ordinary sentences in the present tense. "Expands the focused pane's scrollbar and keeps it expanded." works under a label. Keep a short example in parentheses if it helps. Spell out rules and exceptions, including when a change takes effect. Tell people before they make the change, as in "Applies to new windows." or "Restart Zinc to apply."
+Write in the present tense. When the label supplies the subject, start with a verb, as in "Builds the rest of the 256-color palette from the scheme's 16 colors." You can also describe the result directly, as in "Text turns black or white if its contrast falls below this ratio."
+
+Name Zinc when it matters who does what. For example, the description for "Fallback fonts" explains when Windows takes over.
+
+> For missing characters, Zinc tries these fonts in order before asking Windows to pick one. Separate font names with commas.
+
+Keep a short example in parentheses if it helps. Spell out rules and exceptions, including when a change takes effect. Tell people before they make the change, as in "Applies to new windows." or "Restart Zinc to apply."
 
 Quote other settings and choices by their exact labels. For example, *If your shell doesn't support bracketed paste, choose "Always".* For a setting outside Zinc, say where it is, as in *while "Animation effects" is off in Windows Settings*.
 
