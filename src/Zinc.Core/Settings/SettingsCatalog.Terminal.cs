@@ -6,13 +6,13 @@ public static partial class SettingsCatalog
     private static SettingDef[] TerminalSettings() =>
     [
         new("terminal", "Shell", "terminal.shell-integration", "Shell integration",
-            "Marks prompts and commands in PowerShell, bash, zsh, cmd, and elvish (WSL too), so you can jump between prompts, copy a command's output, and see which commands failed.",
+            "Jump between prompts and copy a command's output in PowerShell, bash, zsh, cmd, and Elvish (including shells in WSL). Applies to new tabs.",
             SettingKind.Choice)
             {
                 Choices = [new("On", "auto"), new("Off", "off")],
                 Binding = Bind.Enum<ShellIntegrationMode>((c, v) => c with { ShellIntegration = v }),
             },
-        new("terminal", "Shell", "terminal.command-marks", "Command marks", "Shows a bar beside the output of these commands.", SettingKind.Choice)
+        new("terminal", "Shell", "terminal.command-marks", "Command marks", "Marks command output with a bar in the margin. Requires shell integration.", SettingKind.Choice)
             {
                 Choices = [new("Failed commands", "failures"), new("Every command", "all"), new("None", "none")],
                 Binding = Bind.Enum<CommandMarks>((c, v) => c with { CommandMarks = v }),
@@ -21,22 +21,22 @@ public static partial class SettingsCatalog
             {
                 Choices =
                 [
-                    new("Close if it succeeded", "success", "When the program fails, the pane stays open so you can read why. Any key then closes the pane."),
+                    new("Close on success", "success", "If the program fails, the tab stays open until you press a key."),
                     new("Always close", "always"),
-                    new("Keep it open", "never", "Any key closes the pane."),
+                    new("Keep the tab open", "never", "Press any key to close the tab."),
                 ],
                 Binding = Bind.Enum<CloseOnExit>((c, v) => c with { CloseOnExit = v }),
             },
-        new("terminal", "Shell", "terminal.reload-environment", "Pick up environment changes",
-            "New tabs read PATH and other variables from Windows as they start, so an installer's changes work without restarting Zinc.",
+        new("terminal", "Shell", "terminal.reload-environment", "Refresh environment variables",
+            "New tabs pick up changes to PATH and other Windows environment variables without restarting Zinc.",
             SettingKind.Toggle) { Binding = Bind.Bool(c => c.ReloadEnvironment, (c, v) => c with { ReloadEnvironment = v }) },
-        new("terminal", "Shell", "terminal.program-titles", "Program titles",
-            "Shells and programs set the tab's title (often the folder or the running command). When off, tabs show the profile's name.",
+        new("terminal", "Shell", "terminal.program-titles", "Program tab titles",
+            "Lets programs set their own tab title, even when \"Shell tab titles\" is on.",
             SettingKind.Toggle) { Binding = Bind.Bool(c => c.ProgramTitles, (c, v) => c with { ProgramTitles = v }) },
-        new("terminal", "Shell", "terminal.shell-titles", "Folder and command as the title",
-            "Shows the folder at the prompt, and the running command otherwise. A program's own title still wins. Needs shell integration.",
+        new("terminal", "Shell", "terminal.shell-titles", "Shell tab titles",
+            "Shows the current folder at the prompt and the command while it runs. Requires shell integration.",
             SettingKind.Toggle) { Binding = Bind.Bool(c => c.ShellTitles, (c, v) => c with { ShellTitles = v }) },
-        new("terminal", "Scrollback", "terminal.scrollback-lines", "Scrollback lines", "", SettingKind.Number)
+        new("terminal", "Scrollback", "terminal.scrollback-lines", "Scrollback lines", "Lowering this limit discards the oldest lines when the terminal next receives output.", SettingKind.Number)
         {
             Minimum = 0, Maximum = Config.MaxScrollbackLines, Step = 1000,
             Binding = Bind.Number(c => c.ScrollbackLines, (c, v) => c with { ScrollbackLines = (int)v }, whole: true),
@@ -52,22 +52,22 @@ public static partial class SettingsCatalog
                 }, [Accepts.Choices]),
             },
         new("terminal", "Mouse", "terminal.word-boundaries", "Word boundaries",
-            "These characters end a word when you double-click. Space and tab always do. When this is empty, Zinc uses the characters shown.", SettingKind.Text)
+            "Double-click selects a word up to one of these characters, a space, or a tab. Leave this blank to use the characters shown.", SettingKind.Text)
             {
                 Placeholder = "'\"│`|:;,()[]{}<>$", DefaultText = "Zinc's own set",
                 // Empty means the built-in set, so it's accepted too.
                 Binding = Bind.Custom((c, v) => v is string s ? c with { WordBoundaries = s.Length > 0 ? s : null } : null, [Accepts.Text()]),
             },
         new("terminal", "Mouse", "terminal.click-to-move", "Click to move the cursor",
-            "At a shell prompt, clicking in the command you're typing moves the cursor there. Needs shell integration.",
+            "Click anywhere in the command you're typing to move the cursor there. Requires shell integration.",
             SettingKind.Toggle) { Binding = Bind.Bool(c => c.ClickToMove, (c, v) => c with { ClickToMove = v }) },
-        new("terminal", "Mouse", "terminal.right-click", "Right-click", "Shift+F10 or the Menu key opens the menu anywhere.",
+        new("terminal", "Mouse", "terminal.right-click", "Right-click", "Shift+F10 or the Menu key always opens the context menu.",
             SettingKind.Choice)
             {
                 Choices =
                 [
-                    new("Menu", "menu", "A right-click opens the menu too. It has copy, paste, find, the link or command you clicked, split, and close."),
-                    new("Copy or paste", "copy-paste", "A right-click copies the selection, or pastes when nothing is selected."),
+                    new("Context menu", "menu"),
+                    new("Copy or paste", "copy-paste", "Copies the selection or pastes if nothing is selected."),
                     new("Paste", "paste"),
                 ],
                 Binding = Bind.Enum<RightClick>((c, v) => c with { RightClick = v }),
@@ -79,34 +79,34 @@ public static partial class SettingsCatalog
                 [
                     new("Ctrl+click", "ctrl", "Holding Ctrl underlines the links."),
                     new("Alt+click", "alt", "Holding Alt underlines the links."),
-                    new("A click", "click", "Dragging across a link still selects it. A program using the mouse still gets the click."),
+                    new("Single click", "click", "Drag across a link to select it. Programs that capture the mouse still get the click."),
                 ],
                 Binding = Bind.Enum<LinkClick>((c, v) => c with { LinkClick = v }),
             },
-        new("terminal", "Mouse", "terminal.middle-click-paste", "Middle-click pastes",
-            "Pastes the clipboard unless the program uses the mouse.", SettingKind.Toggle)
+        new("terminal", "Mouse", "terminal.middle-click-paste", "Paste on middle-click",
+            "Programs that capture the mouse handle the click instead.", SettingKind.Toggle)
             { Binding = Bind.Bool(c => c.MiddleClickPaste, (c, v) => c with { MiddleClickPaste = v }) },
         new("terminal", "Mouse", "window.focus-follows-mouse", "Focus follows mouse",
-            "Moving the pointer into a pane focuses it.", SettingKind.Toggle)
+            "Moving the pointer into a pane gives it keyboard focus.", SettingKind.Toggle)
             { Binding = Bind.Bool(c => c.FocusFollowsMouse, (c, v) => c with { FocusFollowsMouse = v }) },
         new("terminal", "Clipboard", "terminal.copy-on-select", "Copy on select",
-            "Copies text as soon as you select it. The selection stays.", SettingKind.Toggle)
+            "Text stays selected after it's copied.", SettingKind.Toggle)
             { Binding = Bind.Bool(c => c.CopyOnSelect, (c, v) => c with { CopyOnSelect = v }) },
         new("terminal", "Clipboard", "terminal.copy-formatting", "Copy with formatting",
-            "Copies colors and styles too, for documents and email. Apps that take plain text still get plain text.", SettingKind.Toggle)
+            "Includes colors and text styles when you paste into apps that support them.", SettingKind.Toggle)
             { Binding = Bind.Bool(c => c.CopyFormatting, (c, v) => c with { CopyFormatting = v }) },
-        new("terminal", "Clipboard", "terminal.paste-warning", "Paste warning", "Asks before pasting text with more than one line.",
+        new("terminal", "Clipboard", "terminal.paste-warning", "Multiline paste warning", "",
             SettingKind.Choice)
             {
                 Binding = Bind.Enum<Terminal.PasteWarning>((c, v) => c with { PasteWarning = v }),
                 Choices =
                 [
-                    new("Automatic", "auto", "Zinc asks only when the program would take each line as Enter and run it. A program that marks pastes (bracketed paste) gets no warning."),
-                    new("Always", "multiline", "Zinc asks even when the program marks pastes (bracketed paste)."),
-                    new("Never", "never"),
+                    new("Automatic", "auto", "Asks before pasting text with a line break unless the program has enabled bracketed paste."),
+                    new("Always", "multiline", "Asks before pasting text with a line break, even if it's only at the end."),
+                    new("Never", "never", "You may still see a warning for pastes over 5 KB if \"Large paste warning\" is on."),
                 ],
             },
-        new("terminal", "Clipboard", "terminal.large-paste-warning", "Large pastes", "Asks before pasting more than 5 KB.",
+        new("terminal", "Clipboard", "terminal.large-paste-warning", "Large paste warning", "Asks before pasting more than 5 KB.",
             SettingKind.Toggle) { Binding = Bind.Bool(c => c.LargePasteWarning, (c, v) => c with { LargePasteWarning = v }) },
         new("terminal", "Clipboard", "terminal.clipboard-write", "Write to clipboard",
             "Allow programs like tmux and Neovim to copy text to your clipboard using OSC 52, even over SSH.", SettingKind.Toggle)
@@ -137,43 +137,43 @@ public static partial class SettingsCatalog
                     _ => null,
                 }, [Accepts.Choices]),
             },
-        new("terminal", "Bell", "terminal.bell", "Bell", "Says what happens when a program rings the bell, for example at a failed tab completion.",
+        new("terminal", "Bell", "terminal.bell", "Bell alerts", "",
             SettingKind.Choice)
             {
                 Choices =
                 [
-                    new("Tab dot", "attention", "When you aren't looking at the program's pane, a dot shows on the pane's tab and the taskbar button flashes."),
-                    new("Flash the pane", "flash", "The program's pane flashes, and its tab also gets a dot, as with \"Tab dot\"."),
-                    new("None", "none"),
+                    new("Tab dot", "attention", "Shows a dot on an unfocused tab. The taskbar button also flashes if Zinc is in the background."),
+                    new("Flash the pane", "flash", "Also shows a dot on an unfocused tab and flashes the taskbar button if Zinc is in the background."),
+                    new("None", "none", "Turns off visual alerts. \"Bell sound\" still works."),
                 ],
                 Binding = Bind.Enum<BellMode>((c, v) => c with { Bell = v }),
             },
-        new("terminal", "Bell", "terminal.bell-sound", "Bell sound", "Plays Windows' default sound too.", SettingKind.Toggle)
+        new("terminal", "Bell", "terminal.bell-sound", "Bell sound", "Plays the Windows default sound even when \"Bell alerts\" is set to \"None\".", SettingKind.Toggle)
             { Binding = Bind.Bool(c => c.BellSound, (c, v) => c with { BellSound = v }) },
         new("terminal", "Bell", "terminal.screen-flash-bell", "Visual bell",
-            "Programs that flash the screen instead of beeping (Git Bash does) ring Zinc's bell, as set in \"Bell\".", SettingKind.Toggle)
+            "Treat screen flashes from programs like Git Bash as a bell. The same alert and sound settings apply.", SettingKind.Toggle)
             { Binding = Bind.Bool(c => c.ScreenFlashBell, (c, v) => c with { ScreenFlashBell = v }) },
         new("terminal", "Command line", "cli.remote-control", "Remote control",
-            "Lets zn, Zinc's command-line tool, open, arrange, and close tabs, type into them, and read them. Any program running as you could use zn.",
+            "Any program running under your account can use `zn` to open, arrange, and close tabs, read their contents, and send keystrokes.",
             SettingKind.Toggle)
             { Binding = Bind.Bool(c => c.RemoteControl, (c, v) => c with { RemoteControl = v }) },
         new("terminal", "Command line", "cli.path", "Use zn in other terminals",
-            "Adds zn to your PATH, so other terminals find zn too. Zinc's own terminals always do. Shells started from now on see the change.",
+            "Adds `zn` to your PATH for new shells. You can always use `zn` in Zinc.",
             SettingKind.Toggle)
             { Binding = Bind.Bool(c => c.ZnOnPath, (c, v) => c with { ZnOnPath = v }) },
         new("terminal", "Troubleshooting", "terminal.input-method", "Input methods",
-            "Type Japanese, Chinese, Korean, and more with Windows' input methods (IME). Turn it off if keys behave oddly.",
+            "Use Windows input methods (IME) to type in languages like Japanese, Chinese, and Korean. Turn this off if keystrokes behave unexpectedly.",
             SettingKind.Toggle) { Binding = Bind.Bool(c => c.InputMethod, (c, v) => c with { InputMethod = v }) },
         new("terminal", "Troubleshooting", "window.low-latency-drawing", "Low-latency drawing",
-            "Reduces the delay between typing and seeing characters on screen by about one frame. Turn this off if the terminal stops updating or displays text incorrectly. Applies to new terminals.",
+            "Shows typed characters about one frame sooner. Turn this off if text looks wrong or stops updating. Applies to new terminals.",
             SettingKind.Toggle)
             { Binding = Bind.Bool(c => c.LowLatencyDrawing, (c, v) => c with { LowLatencyDrawing = v }) },
         new("terminal", "Troubleshooting", "window.free-hidden-memory", "Free graphics memory when hidden",
-            "Release graphics memory used by hidden tabs, minimized windows, and the hidden quick terminal. Turn this off if you notice a flash when switching tabs. Requires \"Low-latency drawing\".",
+            "Applies to hidden tabs, minimized windows, and the hidden quick terminal. Turn this off if switching tabs causes a flash. Requires \"Low-latency drawing\".",
             SettingKind.Toggle)
             { Binding = Bind.Bool(c => c.FreeHiddenMemory, (c, v) => c with { FreeHiddenMemory = v }) },
         new("terminal", "Troubleshooting", "window.free-hidden-after", "Free memory after",
-            "This is in seconds unless you add a unit, like `45s` or `2m`.", SettingKind.Text)
+            "Enter a delay in seconds or include a unit (like `45s` or `2m`).", SettingKind.Text)
             {
                 Placeholder = "60", NumbersAsNumbers = true,
                 Binding = Bind.Custom(
@@ -184,7 +184,7 @@ public static partial class SettingsCatalog
                     c => Bind.Tidy(c.FreeHiddenAfter.TotalSeconds)),
             },
         new("terminal", "Troubleshooting", "window.software-rendering", "Software rendering",
-            "Draws with the processor instead of the graphics card, which is slower. Use it for broken graphics drivers, some virtual machines, and remote desktop glitches. Applies to terminals opened from now on.",
+            "Uses the CPU instead of the GPU. This can be slower, but may fix display issues in virtual machines or over Remote Desktop. Applies to new terminals.",
             SettingKind.Toggle)
             { Binding = Bind.Bool(c => c.SoftwareRendering, (c, v) => c with { SoftwareRendering = v }) },
     ];

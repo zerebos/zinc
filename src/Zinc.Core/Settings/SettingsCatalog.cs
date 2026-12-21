@@ -185,7 +185,7 @@ public static partial class SettingsCatalog
         new(null, null, "window.unfocused-pane-opacity", ["window.unfocused-pane-fill"]),
         new(null, null, "terminal.paste-warning", ["terminal.large-paste-warning"]),
         new(null, null, "colors.palette-generate", ["colors.palette-harmonious"]),
-        new("Programs using the clipboard", "Copying and reading with OSC 52, as tmux, Neovim, and remote shells do.", null,
+        new("Clipboard access for programs", "Control whether local and remote programs can read or write to your clipboard using OSC 52.", null,
             ["terminal.clipboard-write", "terminal.clipboard-read"]),
         new(null, null, "notify.command-finished", ["notify.command-finished-after", "notify.command-finished-sound"]),
         new(null, null, "window.free-hidden-memory", ["window.free-hidden-after"]),
