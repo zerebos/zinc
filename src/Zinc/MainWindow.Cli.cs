@@ -317,5 +317,5 @@ public sealed partial class MainWindow
         }
     }
 
-    private static CliReply NotClosed() => CliReply.Fail(CliCodes.Failed, "Close canceled.");
+    private static CliReply NotClosed() => CliReply.Fail(CliCodes.Failed, "Close canceled. A command was still running.");
 }
