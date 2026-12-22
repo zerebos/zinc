@@ -17,11 +17,11 @@ public sealed partial class MainWindow
             .OrderByDescending(e => e.Tab.Attention) // failed, a program's notification, finished, then the rest
             .ThenBy(e => e.Order)
             .Select(e => new PaletteCommand(null, TabLabel(e.Workspace, e.Number, e.Tab, several), null,
-                () => BringToPane(e.Workspace, e.Tab), Icon: e.Tab, IsTab: true));
+                () => BringToPane(e.Workspace, e.Tab), Icon: e.Tab, IsTab: true, SearchWords: e.Tab.Control.CurrentFolder));
     }
 
     /// <summary>
-    /// What the switcher searches: "title · its dot's state · what it runs (or its folder) · workspace".
+    /// The running command takes the folder's place in the label. The folder stays searchable.
     /// </summary>
     private static string TabLabel(WorkspaceTab workspace, int number, TerminalTab tab, bool withWorkspace)
     {

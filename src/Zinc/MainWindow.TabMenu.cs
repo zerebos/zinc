@@ -64,9 +64,17 @@ public sealed partial class MainWindow
         split.Items.Add(Item("Split down", null, Shortcut(new ActionInvocation(TerminalAction.SplitPane, Direction: PaneDirection.Down)), () => SplitFocused(tab, PaneDirection.Down)));
         split.Items.Add(Item("Duplicate pane", null, Shortcut(TerminalAction.DuplicatePane), () =>
             HandleAction(new ActionInvocation(TerminalAction.DuplicatePane), tab, tab.Active)));
-        split.Items.Add(new MenuFlyoutSeparator());
-        split.Items.Add(Item("Move pane to new workspace", null, null, () => MovePaneToNewTab(tab, tab.Active)));
-        split.Items.Add(Item("Move pane to new window", null, null, () => MovePaneToNewWindow(tab, tab.Active)));
+        var separator = new MenuFlyoutSeparator();
+        var moveToWorkspace = Item("Move pane to new workspace", null, null, () => MovePaneToNewTab(tab, tab.Active));
+        var moveToWindow = Item("Move pane to new window", null, null, () => MovePaneToNewWindow(tab, tab.Active));
+        split.Items.Add(separator);
+        split.Items.Add(moveToWorkspace);
+        split.Items.Add(moveToWindow);
+        menu.Opening += (_, _) =>
+        {
+            var visibility = tab.Workspace.Layout.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
+            separator.Visibility = moveToWorkspace.Visibility = moveToWindow.Visibility = visibility;
+        };
         menu.Items.Add(split);
 
         menu.Items.Add(Item("Save tab text…", "", null, () => _ = ExportText(tab)));

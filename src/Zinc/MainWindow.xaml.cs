@@ -262,6 +262,7 @@ public sealed partial class MainWindow : Window
         };
 
         BuildNewTabMenu();
+        NewTabMenu.Opening += (_, _) => UpdateProfileShortcuts();
         SolidNoticeBacks();
         SaveTextNotice.CloseButtonClick += (_, _) => RetrySaveTextButton.Command = null;
         SetUpConfigNotice();
@@ -1435,19 +1436,11 @@ public sealed partial class MainWindow : Window
     private void BuildNewTabMenu()
     {
         NewTabMenu.Items.Clear(); // rebuilt when the config reloads
-        var index = 0;
         foreach (var profile in _config.VisibleProfiles)
         {
-            var item = new MenuFlyoutItem { Text = profile.Name, Icon = new ImageIconElement(ProfileIcons.For(profile)) };
-            if (index < 9)
-            {
-                // Mirrors the profile bindings (Ctrl+Shift+N by default).
-                item.KeyboardAcceleratorTextOverride = ShortcutForProfile(profile, index) ?? "";
-            }
-
+            var item = new MenuFlyoutItem { Text = profile.Name, Icon = new ImageIconElement(ProfileIcons.For(profile)), Tag = profile };
             item.Click += (_, _) => OpenProfile(profile);
             NewTabMenu.Items.Add(item);
-            index++;
         }
 
         // Then Zinc itself (as Windows Terminal's menu has): settings, the palette, about.
@@ -1470,8 +1463,18 @@ public sealed partial class MainWindow : Window
 
     }
 
+    private void UpdateProfileShortcuts()
+    {
+        // A click opens a workspace. Profile shortcuts open pane tabs when enabled and don't run on the start page.
+        var opensWorkspace = !_config.Global.PaneTabs && SelectedTab != null;
+        for (var i = 0; i < NewTabMenu.Items.Count && NewTabMenu.Items[i] is MenuFlyoutItem { Tag: Profile profile } item; i++)
+        {
+            item.KeyboardAcceleratorTextOverride = opensWorkspace ? ShortcutForProfile(profile, i) ?? "" : "";
+        }
+    }
+
     /// <summary>
-    /// Opens a profile from the profile menu: a new tab, or with Alt held a split of the
+    /// Opens a profile from the profile menu: a new workspace, or with Alt held a split of the
     /// focused pane (along its longer side), or with Shift held a new window.
     /// </summary>
     private void OpenProfile(Profile profile)

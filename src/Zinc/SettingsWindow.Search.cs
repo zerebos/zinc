@@ -127,9 +127,10 @@ internal sealed partial class SettingsWindow
         var lines = KeyBindingEditor.Lines(_config);
         var keyHits = KeyActions()
             .Select(a => (Action: a, Title: Actions.Title(a, PaneTabs),
+                Variant: a.Action == TerminalAction.NewTab ? Actions.NewTabVariant(_config.Global) : "",
                 Chords: _config.Keybindings.All.Where(b => b.Action == a).Select(b => b.Chord).ToList(),
                 Sequences: _config.Keybindings.Sequences.Where(s => s.Action == a).Select(s => s.Keys).ToList()))
-            .Where(k => All($"{k.Title} {Actions.Format(k.Action)} {Actions.Category(k.Action)} {string.Join(' ', k.Chords)}", words))
+            .Where(k => All($"{k.Title} {k.Variant} {Actions.Format(k.Action)} {Actions.Category(k.Action)} {string.Join(' ', k.Chords)}", words))
             .Take(8)
             .ToList();
         if (keyHits.Count > 0)
@@ -137,7 +138,8 @@ internal sealed partial class SettingsWindow
             _page.Children.Add(GroupTitle("Keyboard"));
             foreach (var hit in keyHits)
             {
-                var row = KeyRow(hit.Action, hit.Title, hit.Chords, hit.Sequences, lines);
+                var label = hit.Variant.Length == 0 ? hit.Title : $"{hit.Title} ({hit.Variant})";
+                var row = KeyRow(hit.Action, label, hit.Chords, hit.Sequences, lines);
                 _page.Children.Add(row);
                 var title = hit.Title;
                 AddGoTo(row, "Show in Keyboard", () => GoTo("keyboard", null, null, keyFilter: title));

@@ -84,7 +84,7 @@ internal sealed partial class SettingsWindow
             {
                 var actions = family.ToList();
                 var text = string.Join(' ', actions.Select(a =>
-                    $"{Actions.Title(a, PaneTabs)} {Actions.Format(a)} {Actions.VariantLabel(a, profiles)} {string.Join(' ', ChordsOf(a))} {string.Join(' ', SequencesOf(a))}"));
+                    $"{Actions.Title(a, PaneTabs)} {Actions.Format(a)} {Actions.VariantLabel(a, profiles, _config.Global)} {string.Join(' ', ChordsOf(a))} {string.Join(' ', SequencesOf(a))}"));
                 if (!Matches($"{group.Key} {Actions.FamilyTitle(family.Key, PaneTabs)} {text}"))
                 {
                     continue;
@@ -177,7 +177,7 @@ internal sealed partial class SettingsWindow
     {
         var title = Actions.FamilyTitle(family, PaneTabs);
         var argument = Actions.ArgumentName(family);
-        var variants = Actions.Variants(family, profiles);
+        var variants = Actions.Variants(family, profiles, _config.Global);
 
         var many = argument == "way" ? $"ways to {title.ToLowerInvariant()}" : argument + "s";
 
@@ -193,7 +193,7 @@ internal sealed partial class SettingsWindow
         {
             var label = new TextBlock
             {
-                Text = Actions.VariantLabel(action, profiles),
+                Text = Actions.VariantLabel(action, profiles, _config.Global),
                 TextWrapping = TextWrapping.Wrap,
                 VerticalAlignment = VerticalAlignment.Center,
                 Margin = new Thickness(indent, 0, 0, 0),

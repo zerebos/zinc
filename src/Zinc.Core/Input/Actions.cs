@@ -96,7 +96,7 @@ public static class Actions
         new("next-attention", TerminalAction.NextAttention, Arg.None, "Next tab needing attention",
             "Jump to a tab marked with a dot. Zinc checks for program errors first, then failed commands, bells, notifications, and finished commands."),
         new("toggle-sidebar", TerminalAction.ToggleSidebar, Arg.OptionalSidebarMode, "Toggle sidebar",
-            "Cycle through all three sidebar modes. Use \"rail\" (icons only) or \"auto-hide\" to switch between that mode and the full sidebar."),
+            "Cycle through all three sidebar modes. Use \"rail\" (icons only) or \"auto-hide\" to switch between that mode and the full sidebar. Requires the sidebar layout."),
         new("toggle-title-bar", TerminalAction.ToggleTitleBar, Arg.None, "Toggle title bar",
             "Switch between showing the title bar and hiding it automatically. Requires the sidebar layout."),
         new("focus-mode", TerminalAction.FocusMode, Arg.None, "Focus mode",
@@ -197,11 +197,11 @@ public static class Actions
 
     /// <summary>
     /// Every way to invoke <paramref name="family"/>, labeled for a person ("Right", "The last one",
-    /// "Ubuntu"): directions, workspaces 1-9 and the last, the default profile and each of
+    /// "Ubuntu"): directions, workspaces 1-9 and the last, the configured new-tab behavior and each of
     /// <paramref name="profiles"/> (id, name). Each is what <see cref="Parse"/> makes of it, so it
     /// writes and reads back the same.
     /// </summary>
-    public static IReadOnlyList<ActionVariant> Variants(string family, IEnumerable<(string Id, string Name)> profiles)
+    public static IReadOnlyList<ActionVariant> Variants(string family, IEnumerable<(string Id, string Name)> profiles, Config? config = null)
     {
         var definition = DefinitionOf(family);
         IEnumerable<(string Label, string Arg)> args = definition.Arg switch
@@ -209,7 +209,7 @@ public static class Actions
             Arg.Direction or Arg.PromptDirection => Fixed(definition.Arg),
             Arg.Workspace => Enumerable.Range(1, 9).Select(i => (i.ToString(CultureInfo.InvariantCulture), i.ToString(CultureInfo.InvariantCulture)))
                 .Concat(Fixed(Arg.Workspace)),
-            Arg.OptionalProfile => profiles.Select(p => (p.Name, p.Id)).Prepend(("The default profile", "")),
+            Arg.OptionalProfile => profiles.Select(p => (p.Name, p.Id)).Prepend((NewTabVariant(config), "")),
             Arg.CopyMode => Fixed(Arg.CopyMode).Prepend(("Always", "")),
             Arg.OptionalSidebarMode => Fixed(Arg.OptionalSidebarMode).Prepend(("Each in turn", "")),
             _ => [(definition.Title, "")],
@@ -222,12 +222,19 @@ public static class Actions
         ];
     }
 
+    public static string NewTabVariant(Config? config) => config switch
+    {
+        { PaneTabs: false, NewWorkspacePage: true } => "Workspace start page",
+        { PaneTabs: false } => "Default profile",
+        _ => "Current profile",
+    };
+
     /// <summary>
     /// <paramref name="invocation"/>'s label among its family's variants ("Right", "Ubuntu"). An invocation that isn't
     /// among them gets a label that names its argument ("Profile 3 in the menu", or as written).
     /// </summary>
-    public static string VariantLabel(ActionInvocation invocation, IEnumerable<(string Id, string Name)> profiles) =>
-        Variants(Family(invocation), profiles).FirstOrDefault(v => v.Invocation == invocation)?.Label
+    public static string VariantLabel(ActionInvocation invocation, IEnumerable<(string Id, string Name)> profiles, Config? config = null) =>
+        Variants(Family(invocation), profiles, config).FirstOrDefault(v => v.Invocation == invocation)?.Label
         ?? (invocation is { Action: TerminalAction.NewTabFromProfile, Profile: null }
             ? $"Profile {invocation.Index + 1} in the menu"
             : Format(invocation));
