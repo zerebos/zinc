@@ -23,7 +23,7 @@
 ## Documentation
 
 - [ ] I added an entry under Unreleased in `CHANGELOG.md` if users would notice the change
-- [ ] `docs/architecture.md` and `docs/development.md` still match the code
+- [ ] The affected guides (architecture, development, or releasing) still match the code
 
 ## AI disclosure
 

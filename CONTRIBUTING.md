@@ -48,7 +48,7 @@ The build should finish with no warnings and all tests should pass. CI checks bo
 - Describe what you tested and anything you couldn't check, like how the pointer behaves on hover. Include a screenshot for visible changes.
 - For changes to the layout, tabs, sidebar, or window controls, mention [which settings you tried](docs/development.md#testing).
 - If users will notice the change, add a line under [Unreleased](CHANGELOG.md#unreleased).
-- Update the architecture and development guides in the same pull request if they're out of date after your change.
+- Update any affected guides in the same pull request, including the [release guide](docs/releasing.md) if you change packaging or publishing.
 
 ## AI use
 

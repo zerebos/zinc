@@ -1,6 +1,6 @@
 # How Zinc works
 
-This guide is about how Zinc works inside. It covers where things live, how the pieces talk to each other, and the rules the code relies on. Most of those rules exist because something in WinUI, Win2D, ConPTY, or libghostty behaves in a way you wouldn't guess. Building, testing, and releasing are in [development.md](development.md).
+This guide is about how Zinc works inside. It covers where things live, how the pieces talk to each other, and the rules the code relies on. Most of those rules exist because something in WinUI, Win2D, ConPTY, or libghostty behaves in a way you wouldn't guess. See the [development guide](development.md) for building and testing and the [release guide](releasing.md) for packaging and publishing.
 
 ## The three layers
 
