@@ -1,71 +1,123 @@
 # How Zinc works
 
-This guide is about how Zinc works inside. It covers where things live, how the pieces talk to each other, and the rules the code relies on. Most of those rules exist because something in WinUI, Win2D, ConPTY, or libghostty behaves in a way you wouldn't guess. See the [development guide](development.md) for building and testing and the [release guide](releasing.md) for packaging and publishing.
+If you're new to the codebase, start with how a workspace fits together, then follow a key press from the keyboard to the screen. If you're looking for a particular feature, skip to [Where things live](#where-things-live).
 
-## The three layers
+For build instructions, see the [development guide](development.md). For installers and updates, see the [release guide](releasing.md).
 
+## Workspaces, panes, and terminals
+
+Say you're running a build and a dev server in separate tabs on the left, with Git open on the right. That's one workspace, two panes, and three terminals.
+
+```mermaid
+flowchart TD
+    W[Workspace] --> L[Left pane]
+    W --> R[Right pane]
+    L --> B[Build tab]
+    L --> S[Server tab]
+    R --> G[Git tab]
 ```
- keyboard/mouse ──► TerminalControl ──encode (libghostty key/mouse encoders)──► ConPTY ──► shell
-                          ▲                                                       │
-                     Win2D renderer ◄── render state ◄── libghostty-vt terminal ◄─┘ (reader thread)
+
+In [Workspace.cs](../src/Zinc.Core/Panes/Workspace.cs), each leaf of the `PaneTree` holds a `TabGroup`. That's a pane, even if it has only one tab or the tab strip is hidden. Splitting a pane changes the tree. Opening a tab in an existing pane changes just that group.
+
+Each group remembers which tab it's showing (`TabGroup.Active`). The workspace remembers which pane has focus (`Workspace.ActiveGroup`). Put those together and you have `Workspace.Active`, the terminal that gets keyboard input. In the example above, Git can be visible without having focus.
+
+In the WinUI app, `MainWindow` pairs each workspace with a `WorkspaceTab` and builds the layout from the tree. `GroupView` draws a pane's frame and tab strip. Each `TerminalTab` has its own `TerminalControl`, which manages the lifetime of its `TerminalSession`. Switch to the server tab and the build keeps running. Git stays in view on the right.
+
+## From a key press to the screen
+
+Press the Up Arrow at a PowerShell prompt and you'll usually see the last command you ran. PowerShell knows your command history. Zinc needs to tell it which key you pressed, then draw what it sends back.
+
+```mermaid
+sequenceDiagram
+    participant UI as UI thread
+    participant Session as TerminalSession
+    participant PTY as ConPTY
+    participant Shell as PowerShell
+    UI->>Session: TerminalControl asks to encode Up Arrow
+    Session-->>UI: Encoded bytes
+    UI->>Session: Send input
+    Session->>PTY: Write input
+    PTY->>Shell: Deliver key
+    Shell->>PTY: Redraw the command line
+    PTY->>Session: Read output on the reader thread
+    Note over Session: libghostty updates the screen
+    UI->>Session: TerminalRenderer updates its render state
+    Note over UI: Draw with Win2D
 ```
 
-A key press starts in the pane's `TerminalControl`, which asks libghostty's encoders for the bytes the program expects and writes them to ConPTY, which hands them to the shell. The shell's output comes back the other way. A reader thread takes it from ConPTY and feeds it to the libghostty terminal, and the renderer draws from the terminal's render state.
+A shortcut that Zinc handles stops in the app. For keys headed to the terminal, [KeyDecision.Route](../src/Zinc.Core/Input/KeyDecision.cs) decides whether to wait for Windows to deliver a character or ask libghostty to encode the key. Ordinary text usually takes the character path. For a key like Up Arrow, the bytes depend on the keyboard modes the program has enabled.
 
-- **libghostty-vt** is Ghostty's terminal core, built as `ghostty-vt.dll` and called through P/Invoke. It parses the shell's output, keeps the screen and its scrollback, reflows text on a resize, handles selection, and encodes keys, mouse events, and pastes for the program that's running.
-- **ConPTY** is how Windows runs a console program inside a terminal. Zinc ships Windows Terminal's newer ConPTY (`conpty.dll` and `OpenConsole.exe`, from the `Microsoft.Windows.Console.ConPTY` package), and falls back to the one built into Windows when those files are missing.
-- **Win2D** draws the render state. Backgrounds go down as one bitmap. Text comes from a glyph atlas, where each glyph is drawn once and then copied into its cell, so a whole frame of text is one sprite batch instead of thousands of separate glyph runs. Characters the font lacks (CJK, emoji, symbols) are laid out by DirectWrite once and kept in the atlas too. Box drawing, blocks, Powerline, and Braille come from Ghostty's own sprite code, built as `zinc-sprite.dll`, so their lines meet exactly at the cell edges whatever the font.
+- **ConPTY** connects Zinc to the console program. Zinc ships the version from Windows Terminal (`conpty.dll` and `OpenConsole.exe` from `Microsoft.Windows.Console.ConPTY`) and falls back to the Windows version if those files are missing.
+- **libghostty-vt** parses the output and keeps track of the screen, scrollback, and selection. It also reflows text on resize and encodes keys, mouse events, and pastes. Zinc calls `ghostty-vt.dll` through P/Invoke.
+- **Win2D** draws the backgrounds as a bitmap and the text as a batch of sprites. Zinc caches glyphs in a texture called a glyph atlas, including fallback glyphs from DirectWrite. For box drawing, blocks, Powerline, and Braille, `zinc-sprite.dll` uses Ghostty's rasterizer to fit each glyph to the cell.
 
-Everything else, from the windows and tabs to the settings, is Zinc's own WinUI 3 code.
-
-## Where things live
-
-`src/Zinc.Core` holds everything that doesn't need a window, which is also what the tests load.
-
-- `Ghostty/` has the bindings (`Native.cs`, plus `GhosttyKey.g.cs`, which `scripts/build/gen-keys.ps1` generates), the check that the loaded library is a release the bindings fit (`LibraryVersion.cs`), and the sprite bindings (`Sprites.cs`).
-- `Pty/` has `ConPty.cs` (the pseudoconsole, the child process, and the reader thread), the child's environment, the default terminal, the user's `PATH`, and install cleanup.
-- `Terminal/TerminalSession*.cs` owns one libghostty terminal, its encoders, and its `ConPty`. Around that it handles libghostty's callbacks, color schemes, find, links, prompt clicks, notifications, and the commands it learns about from shell marks.
-- `Terminal/` also has shell integration (`ShellIntegration.cs` and `ShellMarks.cs`, with the scripts in `assets/shell-integration`), where new terminals start (`ShellDirectory`, `WorkspaceFolder`, `NewTerminalStart`), Kitty images, links, file drops, and the benchmark workloads.
-- `Config.cs` is one resolved set of settings, and `ConfigFile.cs` reads `config.toml` into it, with profiles and renamed keys. `ProfileDiscovery.cs` finds the installed shells, `ConfigEditor.cs` writes changes back without touching the rest of the file, and `ShellResolver.cs` picks the shell a terminal starts. The config and scheme files are read with shared access and a few short retries (`ConfigFile.ReadShared`), because an editor may be partway through saving one. A config that can't be read counts as a config with errors, so Zinc reports it instead of falling back to the defaults.
-- `Input/` has key handling (`KeyDecision`, `Keybindings`, and key sequences) and the actions in `Actions.cs`.
-- `Panes/` has workspaces, the pane tree, tab groups, start layouts, and how a workspace looks. `Session/` has `session.json`, capturing and restoring layouts, recents, and closed workspaces and windows.
-- `Settings/` has the settings catalog (`SettingsCatalog*.cs`, every setting), the writer, the key binding editor, and scheme files.
-- `Shaders/` has the custom shader library, `Commands/` the palette's filtering and history, and `Shell/` what Zinc adds to Windows' shell (the Explorer menu entry and the jump list's content).
-  The palette saves command IDs in `session.json`. Registered actions use `Actions.Format` so arguments like split directions count. Profile commands include the profile ID. Give palette-only commands a stable ID and leave it null for transient entries like open tabs and answers to prompts.
-- `Cli/` is `zn`'s protocol. `zn` compiles four of these files as linked source, without the rest of Core (`CliProtocol`, `CliPipe`, `CliCommandLine`, `CliText`), so those four can't use other Core types.
-- The files at the top level are app-wide pieces without a folder of their own, such as `Log.cs`, `AppFolders.cs`, `FirstRun.cs`, `UpdateFeed.cs`, `ReleaseNotes.cs`, and `ReferenceExport.cs`.
-
-`src/Zinc` is the WinUI app.
-
-- `MainWindow*.cs` is the window. That covers workspaces (as tabs or the sidebar list), drags, the palette, menus, the new-workspace page, the quick terminal, and the title bar. `GroupView*.cs` is one pane's frame, with its tab strip or header around the terminal.
-- `Terminal/TerminalControl*.cs` is one terminal: the session's lifetime, keyboard, mouse, IME, the scrollbar, find, and menus. `Terminal/TerminalRenderer*.cs`, `GlyphAtlas.cs`, `SwapChainSurface.cs`, and `ShaderPass.cs` draw the terminal.
-- `SettingsWindow*.cs` is the Settings window, built in code. `WelcomeWindow.cs` is the welcome window, which opens on the first run and from the palette.
-- `Brand.cs` holds the app's colors for each theme, and `Assets/` the icon and the other images the app ships. `WindowIcon.cs` gives each window the `.ico` frames that exactly match its DPI, because `AppWindow.SetIcon` rescales a single frame and smears the 16-pixel icon.
-- `App*.cs` is the app's lifetime, and it wires up the pieces that live in their own files, like `TrayIcon.cs`, `Updater.cs`, `CliServer.cs` (`zn`'s server), and the jump list.
-
-The rest of the repo:
-
-- `src/Zinc.Cli` is `zn`, the command-line tool, compiled with Native AOT.
-- `src/Zinc.Native.targets` brings the native DLLs and the bundled ConPTY into the projects that run Zinc.Core, which are the app and the tests.
-- `tests/Zinc.Tests` has the unit tests, `AbiTests` (the bindings against libghostty's own type manifest), and the session tests, which run `cmd.exe` and other shells on a real ConPTY.
-- `native-src/` has the C APIs Zinc builds around Ghostty's sprite code and around glslang and SPIRV-Cross.
-- `patches/ghostty/` has Zinc's fixes to Ghostty that aren't upstream yet. The build applies them.
-- `assets/` has the bundled fonts, color schemes, shaders, shell integration scripts, and license texts.
-- `scripts/` has the build, dev, and release scripts, which [development.md](development.md#the-scripts) lists.
+The reader can keep processing output while a tab is hidden. When you switch back, the renderer can draw the current screen without replaying everything the program printed.
 
 ## What goes in Core
 
-Zinc is split so that what the terminal does and how WinUI shows it are separate, and most of the code could run under another front end. `Zinc.Core` holds the first part and `src/Zinc` the second.
+**If you can test a decision without a window, put it in `Zinc.Core` and write a test for it.** The test project loads Core directly. A decision buried in a WinUI event handler is out of reach of those tests.
 
-Code that can be tested without a window goes in `Zinc.Core`, with a test. A window or a control turns events into calls on Core types, and turns what they return into what's on screen. `KeyDecision` decides what a key press does, and `TerminalControl` carries it out. `PaneTree` owns a workspace's layout, and `MainWindow` builds the `Grid`s for it. It's tempting to write a decision next to the event handler that needs it, but the tests load Core alone, so logic left in a WinUI class has no tests.
+| Decision in Core | Work in the app |
+| --- | --- |
+| `KeyDecision` chooses how to handle a key. | `TerminalControl` reads the Windows event and follows that decision. |
+| `PaneTree` records how the panes are split. | `MainWindow` builds the nested grids and attaches the pane hosts. |
+| `TabGroup` tracks the active terminal. | `GroupView` shows the corresponding tab and terminal. |
 
-Core itself uses no UI framework. Nothing in it names a type from WinUI (`Microsoft.UI`), `Windows.UI`, or Win2D (`Microsoft.Graphics.Canvas`), and `CoreReferencesTests` fails when one appears. Core does call Windows, and each call lives in a type named for what that type does, like `ConPty`, `Keyboard`, and `UserPath`. Most of those types are in `Pty/` and `Shell/`. Other Core code calls those types instead of Windows. Two Windows types are used outside them. The key bindings name keys with `VirtualKey`, and `KittyImages` decodes pictures with the WinRT image decoder.
+Some existing handlers still make decisions themselves. If you're adding a second way to do something, check the first one. For example, a keyboard shortcut and a palette command that select a workspace by number should agree on whether the new-workspace page counts. Put that rule in one place and test it there.
 
-The app makes the same split on its side. A Windows feature that isn't UI, like the tray icon, the global keyboard shortcut, the jump list, or taskbar progress, has a file and a type of its own (`TrayIcon`, `HotkeyListener`, `JumpListWriter`, `TaskbarProgress`), apart from the window classes.
+[CoreReferencesTests](../tests/Zinc.Tests/CoreReferencesTests.cs) checks the compiled assembly for references to WinUI (`Microsoft.UI`), Windows UI types (`Windows.UI`), and Win2D (`Microsoft.Graphics.Canvas`). It can't tell whether a decision belongs in Core. That's a code review question.
+
+Core can call Windows APIs. Keep those calls in focused types like `ConPty`, `Keyboard`, and `UserPath`. Key bindings also use `VirtualKey`, and `KittyImages` uses the WinRT image decoder. In the app, keep Windows integrations in their own types too, like `TrayIcon`, `HotkeyListener`, `JumpListWriter`, and `TaskbarProgress`.
+
+## Where things live
+
+### Terminal and application logic
+
+Paths here are relative to [src/Zinc.Core](../src/Zinc.Core).
+
+| Area | Start here |
+| --- | --- |
+| Workspaces and panes | [Panes/](../src/Zinc.Core/Panes) for the tree, tab groups, initial layout, and workspace appearance. [Session/](../src/Zinc.Core/Session) for `session.json`, restoring layouts, recents, and reopening closed workspaces or windows. |
+| Terminal sessions | [Terminal/TerminalSession.cs](../src/Zinc.Core/Terminal/TerminalSession.cs) and its partials own the libghostty terminal, encoders, and `ConPty`. They handle callbacks, schemes, Find, prompt clicks, notifications, and command tracking. |
+| Shell integration | `Terminal/ShellIntegration.cs` and `Terminal/ShellMarks.cs` work with the scripts in [assets/shell-integration](../assets/shell-integration). For starting directories, see `ShellDirectory`, `WorkspaceFolder`, and `NewTerminalStart`. |
+| Other terminal features | [Terminal/](../src/Zinc.Core/Terminal) also handles Kitty images, links, file drops, and benchmark workloads. |
+| Ghostty bindings | [Ghostty/](../src/Zinc.Core/Ghostty) contains `Native.cs`, the version check in `LibraryVersion.cs`, and `Sprites.cs`. Regenerate `GhosttyKey.g.cs` with `scripts/build/gen-keys.ps1`. |
+| Windows integration | [Pty/](../src/Zinc.Core/Pty) handles the pseudoconsole, child process, reader thread, environment, default terminal, user `PATH`, and install cleanup. [Shell/](../src/Zinc.Core/Shell) covers Explorer and jump list content. |
+| Input and commands | [Input/](../src/Zinc.Core/Input) for key bindings, sequences, and `Actions.cs`. [Commands/](../src/Zinc.Core/Commands) for palette filtering and history. |
+| Settings and profiles | `Config.cs` holds resolved settings. `ConfigFile.cs` reads profiles and renamed keys, `ConfigEditor.cs` edits the file in place, `ProfileDiscovery.cs` finds shells, and `ShellResolver.cs` picks one to start. |
+| Settings editors | [Settings/](../src/Zinc.Core/Settings) for the catalog, settings writer, shortcut editor, and scheme files. [Shaders/](../src/Zinc.Core/Shaders) for the shader library. |
+| App-wide services | Look in the project root for `Log.cs`, `AppFolders.cs`, `FirstRun.cs`, `UpdateFeed.cs`, `ReleaseNotes.cs`, and `ReferenceExport.cs`. |
+
+Two details are easy to miss when changing settings or commands.
+
+- **Reading config files.** An editor may still be saving when Zinc notices a change. `ConfigFile.ReadShared` opens config and scheme files with shared access and retries briefly. If the config still can't be read, Zinc reports the error. Silently loading defaults would make the user's settings appear to vanish.
+- **Palette history.** Zinc saves command IDs in `session.json`. Registered actions use `Actions.Format` so different arguments count separately. Profile commands include the profile ID. Give palette-only commands stable IDs. Leave the ID null for transient entries like open tabs and answers to prompts.
+
+### Windows and controls
+
+Paths here are relative to [src/Zinc](../src/Zinc).
+
+| Area | Start here |
+| --- | --- |
+| Startup and shutdown | `App*.cs` connects services including `TrayIcon.cs`, `Updater.cs`, `CliServer.cs`, and the jump list. |
+| Workspaces | `MainWindow*.cs` handles the sidebar, workspace tabs, dragging, menus, palette, start page, quick terminal, and title bar. `GroupView*.cs` handles the individual pane frames. |
+| Terminal input | `Terminal/TerminalControl*.cs` manages the session, keyboard, mouse, IME, scrollbar, Find, and menus. |
+| Rendering | `Terminal/TerminalRenderer*.cs`, `GlyphAtlas.cs`, `SwapChainSurface.cs`, and `ShaderPass.cs`. |
+| Settings and welcome | `SettingsWindow*.cs` builds Settings in code. `WelcomeWindow.cs` opens on first run and from the palette. |
+| Appearance | `Brand.cs` defines theme colors. `Assets/` holds images. `WindowIcon.cs` selects the right `.ico` frame for the window's DPI because `AppWindow.SetIcon` rescales a single frame and blurs the 16-pixel icon. |
+
+### The CLI, tests, and build
+
+[Zinc.Cli](../src/Zinc.Cli) builds `zn` with Native AOT. It compiles four files from [Zinc.Core/Cli](../src/Zinc.Core/Cli) as linked source (`CliProtocol`, `CliPipe`, `CliCommandLine`, and `CliText`). Keep those files independent of the rest of Core. The server runs in the app.
+
+- [tests/Zinc.Tests](../tests/Zinc.Tests) includes unit tests, ABI checks against libghostty's type manifest, and session tests that run real shells on ConPTY.
+- [Zinc.Native.targets](../src/Zinc.Native.targets) copies the native DLLs and bundled ConPTY into the app and test projects.
+- [native-src/](../native-src) contains the C interfaces to Ghostty's sprite code, glslang, and SPIRV-Cross. The build applies the patches in [patches/ghostty/](../patches/ghostty).
+- [assets/](../assets) contains the bundled fonts, color schemes, shaders, shell integration scripts, and licenses. See [The scripts](development.md#the-scripts) for build, development, and release tools.
 
 ## Threads and the terminal lock
 
-A shell's output is read and parsed on ConPTY's reader thread, one thread per pane. The UI thread draws and encodes input. Both touch the same libghostty terminal, so **every libghostty call that touches a terminal holds `TerminalSession.Lock`**. libghostty's terminal isn't thread-safe, so a call without the lock races the reader's next write.
+Each ConPTY has its own reader thread, which reads and parses the program's output. The UI thread draws and encodes input. Both touch the same libghostty terminal, so **every libghostty call that touches a terminal holds `TerminalSession.Lock`**. libghostty's terminal isn't thread-safe, so a call without the lock races the reader's next write.
 
 libghostty's callbacks (writing to the PTY, the title, the bell, size queries) fire during `vt_write` or a resize, on whichever thread holds the lock at that moment. So a callback must not call back into the terminal. It sets a flag or notes a value, and the code reads the state after the write returns. The title works this way, with the reader setting `_titleDirty` and the pane taking the title on the UI thread.
 
