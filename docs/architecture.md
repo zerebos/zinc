@@ -115,52 +115,133 @@ Paths here are relative to [src/Zinc](../src/Zinc).
 - [native-src/](../native-src) contains the C interfaces to Ghostty's sprite code, glslang, and SPIRV-Cross. The build applies the patches in [patches/ghostty/](../patches/ghostty).
 - [assets/](../assets) contains the bundled fonts, color schemes, shaders, shell integration scripts, and licenses. See [The scripts](development.md#the-scripts) for build, development, and release tools.
 
-## Threads and the terminal lock
+## Terminal sessions
 
-Each ConPTY has its own reader thread, which reads and parses the program's output. The UI thread draws and encodes input. Both touch the same libghostty terminal, so **every libghostty call that touches a terminal holds `TerminalSession.Lock`**. libghostty's terminal isn't thread-safe, so a call without the lock races the reader's next write.
+Each running terminal has a [TerminalSession](../src/Zinc.Core/Terminal/TerminalSession.cs). It owns the libghostty terminal that tracks what's on screen and the [ConPty](../src/Zinc.Core/Pty/ConPty.cs) that connects it to the program. The program can keep writing output while another tab has focus.
 
-libghostty's callbacks (writing to the PTY, the title, the bell, size queries) fire during `vt_write` or a resize, on whichever thread holds the lock at that moment. So a callback must not call back into the terminal. It sets a flag or notes a value, and the code reads the state after the write returns. The title works this way, with the reader setting `_titleDirty` and the pane taking the title on the UI thread.
+### Starting a session
 
-A closed session stays safe to call. A pane's UI can still call into its session after the pane closed (a late resize, wheel, or key event), and the reader thread can be partway through a read. So every public member of `TerminalSession` that reaches the terminal checks `_disposed` inside the lock and returns an empty value. Code outside the session that uses its handle checks `IsDisposed` in the same lock. `ClosedSessionTests` calls each of these members on a closed session, and a new member belongs in its list.
+Zinc can start a program itself or accept a console from Windows as the default terminal. In both cases, `TerminalSession.Attach` subscribes to output and exit events. The timing differs.
 
-About 190 native threads at idle is normal for Zinc, and nearly all of them belong to the GPU driver and the frameworks. The .NET thread pool is empty at idle.
+- **New process.** `TerminalSession.Start` builds the child's environment without changing Zinc's own. The `ConPty` constructor launches the program and starts the reader and exit threads before returning. That leaves a window where output or an exit event can arrive before the session subscribes.
+- **Console handoff.** The threads wait until `Attach` has subscribed and calls `ConPty.Begin`. Resize the session after handoff so the program learns the pane's dimensions.
 
-The reader thread parses on the same thread that reads, so ConPTY and libghostty take turns. That's fine for most output, but ConPTY takes in a whole large write before it emits any of it, so a program writing tens of megabytes at once makes the screen pause between batches.
+A handed-over console uses separate input and output pipes, just like one Zinc creates. Windows Terminal uses a single duplex pipe for handoff. With a synchronous duplex handle, a pending read would block Zinc's first write. If the console was waiting for a reply before sending more output, neither side could proceed.
 
-## libghostty-vt
+### Threads and the terminal lock
 
-Zinc builds a libghostty-vt release. Its C ABI is stable within a major version, because a 1.x release only adds functions, enum values, and fields at the end of sized structs. A binding that doesn't match C still corrupts memory without a word, so most of these rules are about keeping the bindings honest.
+Each ConPTY has a reader thread. It reads a block of output, passes it to `TerminalSession.OnPtyOutput`, and waits for that call to return before reading again. The UI thread can be drawing a frame or encoding a key at the same time.
 
-- The bindings are checked against the library. Structs are laid out field by field to match C, most with explicit offsets, and C `bool` is mapped to `byte` so the structs stay blittable. `AbiTests` compares the structs and enums with libghostty's own manifest (`ghostty_type_json()`). A struct field that flattens a C union needs `[AbiField("value.coordinate.x")]` so the test can find it. The manifest describes types only, though, so the argument types and order of each imported function aren't checked. The test only confirms each export exists.
-- What a value means is in the header's comments, not its types, so read them too. A setter given NULL restores the option's default, which for the scrollback byte limit is 10,000 bytes, so Zinc passes `SIZE_MAX` for no limit. A get call's output type can change while the key stays the same, as `GRAPHEMES_BUF` did when it started taking a `GhosttyCodepointBuffer`.
-- `LibraryVersion.EnsureCompatible` runs before the first terminal is made, and refuses a `ghostty-vt.dll` from another major version or an older minor one.
-- A sized struct (one with a `size` field, made with `GHOSTTY_INIT_SIZED` in C) needs `.Size = sizeof(struct)` set before any get call. Frozen structs, such as `GhosttyStyle`, grid refs, selections, and callback payloads, have no `size` field.
-- `ghostty_terminal_set` takes callbacks and pointers as the value itself, not a pointer to them.
-- A feature does nothing until its callback is installed. Without `OPT_WRITE_PTY`, the terminal answers no queries, and ConPTY waits for a cursor position reply when it starts. Without `OPT_SIZE`, the size reports (XTWINOPS 14, 16, and 18, and the mode 2048 report) go missing, which breaks SGR-pixel mouse reporting in programs that ask for the cell size. When a feature "doesn't work", check the option list in `terminal.h` first.
-- `ghostty_render_state_get(..., ROW_ITERATOR, &iter)` and `row_get(CELLS, &cells)` fill in a handle created beforehand, so pass the address of your existing handle.
-- `ROW_CELLS_DATA_FG_COLOR` and `BG_COLOR` return a resolved RGB value, or `NO_VALUE` for "use the default".
-- A grid ref is only valid until the terminal's next change. So resolving a ref, running a selection gesture, and setting `OPT_SELECTION` all happen under one hold of the lock.
-- `ghostty_paste_encode` changes its input buffer in place.
-- The mouse encoder's `TRACK_LAST_CELL` option forgets the last cell whenever the encoder is synced from the terminal or given a size, which `EncodeMouse` does before every event. So `EncodeMouse` drops repeated motion reports itself, by comparing each one with the last one sent.
-- `ghostty_formatter_format_alloc` can come back with a null pointer and a length of 0, so check before decoding. Copying a selection reads it with `TERMINAL_DATA_SELECTION` and formats it with `FORMATTER_OPT_SELECTION`, under one hold of the lock. HTML output needs the palette extra (`FORMATTER_OPT_EXTRAS`), which writes the `<style>` block that the HTML's colors refer to. `formatter.h` says HTML ignores extras, but it uses this one.
-- Grapheme clustering (mode 2027) is off by default. Zinc turns it on only with the bundled ConPTY, which it creates with `PSEUDOCONSOLE_GLYPH_WIDTH_GRAPHEMES`, so both sides agree on how wide a character is.
+**Hold `TerminalSession.Lock` whenever you access a live libghostty terminal.** A read can race the next write, and some values stop being valid as soon as the terminal changes. For example, keep the lock from the moment you resolve a grid reference through the selection gesture and the call that sets `OPT_SELECTION`.
+
+[WriteWithMarks](../src/Zinc.Core/Terminal/TerminalSession.Commands.cs) splits output at shell integration marks. That lets Zinc record where a command starts or ends before later output moves the cursor. See [Shell integration](shell-integration.md) for what each shell sends.
+
+### Callbacks during a write
+
+libghostty can call Zinc in the middle of `vt_write` or a resize, on whichever thread holds the lock. **Don't call back into the terminal from a callback.** For a size query, use the dimensions the session already saved. For a change the UI needs to see, record it and wait for the write to finish.
+
+A program that sets its title on every line is a good example.
+
+1. The title callback sets `_titleDirty`.
+2. Once the write finishes, the session checks the flag under the lock. If a title notification is already pending, it doesn't queue another.
+3. After releasing the lock, the session raises `TitleChanged` if needed. `TerminalControl` queues work on the UI thread.
+4. `TakeTitle` reads the latest title. The next change can now trigger another notification.
+
+### Closing a session
+
+When the **program exits**, `ConPty.WaitForExit` gets the exit code and closes the pseudoconsole. Closing flushes the remaining output and breaks the pipe. The exit thread waits up to two seconds for the reader to finish before raising `Exited`.
+
+When **you close the tab**, `ConPty.Dispose` terminates the process if the console is still open and queues the close on the thread pool. Both paths can reach `Close`, but only the first caller closes the handles.
+
+Never close the pseudoconsole on the reader thread. Windows can wait for that same thread to drain the output pipe. Closing on the UI thread can freeze the window while it waits.
+
+A resize, wheel event, or final block of output can still arrive during teardown. `TerminalSession.Dispose` sets `_disposed` and frees the native terminal under the same lock. Check `_disposed` **inside** the lock before touching the terminal, then return early or give the caller an empty result if it's closed. Code outside the session checks `IsDisposed` under that lock too. Add new public methods that access the terminal to [ClosedSessionTests](../tests/Zinc.Tests/ClosedSessionTests.cs).
+
+## Keyboard input
+
+Windows can deliver a single keystroke as `KeyDown`, then `WM_CHAR`, then `KeyUp`. If Zinc handles a shortcut or encodes the key on `KeyDown`, forwarding the character as well would send it twice.
+
+[TerminalControl.Keyboard.cs](../src/Zinc/Terminal/TerminalControl.Keyboard.cs) sets `_charHandledByKeyDown` when it handles the key and clears it on release. A character can also arrive on its own, particularly from an on-screen keyboard or automation. Zinc forwards those characters, including control characters.
+
+Windows reports AltGr as Ctrl+Alt. With the Kitty keyboard protocol off, `KeyDecision.Route` lets Windows deliver printable Ctrl+Alt combinations as text. Otherwise, typing a character like `@` on some layouts could send a shortcut to the shell.
+
+### When focus changes mid-keystroke
+
+Press Enter to accept a rename and the text box closes on `KeyDown`. By the time Windows delivers the carriage return, the terminal has focus again. Sending it to the shell could run whatever was sitting at the prompt.
+
+When the terminal gets focus, it records any held Enter, Escape, Tab, or Backspace keys in `_foreignKeys`. It ignores their characters and releases. A fresh `KeyDown` in the terminal clears that key from the set. This also covers the command palette. Posted input leaves keyboard state unchanged, so it doesn't trigger this guard.
 
 ## ConPTY
 
-ConPTY mostly stays out of the way. These are the places where Zinc's code depends on how it behaves.
+### Which ConPTY is running?
 
-- The ConPTY package picks the `OpenConsole.exe` to copy from `$(Platform)` in its `.props`, which runs before a project sets its platform. So `src/Zinc.Native.targets` sets the `ConptyRequires*Host` properties itself. If `x64\OpenConsole.exe` is missing from the output, Zinc quietly falls back to the ConPTY built into Windows, which lacks grapheme widths and console handoff.
-- A handed-over console uses two pipes, like a pseudoconsole Zinc creates, instead of Windows Terminal's one duplex pipe. A synchronous duplex handle serializes its reads and writes, so a read waiting for output would block the reply to the console's first query, and both sides would wait forever.
-- ConPTY doesn't rewrite SGR or SGR-pixel mouse sequences, so they reach WSL byte for byte.
-- `TerminalSession.Resize` resizes libghostty at once, so text reflows live, but tells ConPTY only after 100 ms without another resize. A window drag makes dozens of sizes, and a prompt that redraws on every one (Powerlevel10k, for one) piles up copies of itself. The layout animations skip the wait (`atOnce`), so a program repaints while its pane moves. Tests that check the child's size wait for the settle.
-- Git Bash and MSYS2 programs write one console call per line, so `seq 1 200000` is about 200,000 tiny pipe writes and takes around 10 seconds, with Zinc mostly idle waiting. Programs that write in bulk are fast. Before optimizing the drawing, measure how long the reader waits compared to how long it works.
-- ConPTY passes Kitty graphics sequences through without understanding them. Placing an image moves the cursor past it, unless the program sends `C=1`. That move happens in Zinc's terminal but not in ConPTY's. A Windows console program that reads the cursor from the console, like PSReadLine, then draws at ConPTY's position, where the image started, until the screen clears. WSL programs aren't affected, because they track the cursor themselves.
+The ConPTY package chooses an `OpenConsole.exe` based on `$(Platform)` in its `.props` file, before the project sets its platform. [Zinc.Native.targets](../src/Zinc.Native.targets) sets the `ConptyRequires*Host` properties explicitly. If the matching host is missing from the output (for example, `x64\OpenConsole.exe`), Zinc quietly falls back to the Windows copy. Console handoff and grapheme widths depend on the bundled version.
+
+Both sides need to agree on how many cells a character occupies. Zinc creates the bundled ConPTY with `PSEUDOCONSOLE_GLYPH_WIDTH_GRAPHEMES` and enables grapheme clustering (mode 2027) in libghostty to match. With the Windows fallback, Zinc leaves that mode off by default.
 
 ### Win32 input mode
 
-ConPTY asks the terminal for win32 input mode (`CSI ? 9001 h`) when it starts. In that mode a terminal can send a key as a console input record, but Zinc sends ordinary VT input, and ConPTY misreads some of it. Until ConPTY has had one record from the terminal, a cursor position report (`CSI row ; col R`) reaches a console program as F3 with modifiers, because xterm encodes those keys the same way. So `ConPty` sends a key release with no key as soon as the mode turns on. After that record, though, ConPTY holds back input that ends partway through an escape sequence, so `ConPty.WriteInput` sends a lone Escape, and Alt with a key, as records. And ConPTY drops APC strings from the input of a program that doesn't read VT input, so `ConPty.WriteReply` sends a Kitty graphics reply as a press and a release per character. Everything else goes as it is, which keeps libghostty's key encoding, the Kitty keyboard protocol included. `Win32InputMode` has the details.
+At startup, ConPTY requests Win32 input mode (`CSI ? 9001 h`). This lets Zinc send console key records alongside ordinary VT input. Until ConPTY sees its first record, it can mistake a cursor position report (`CSI row ; col R`) for F3 with modifiers. Both use the same sequence. Zinc sends a key release with no key as soon as the mode turns on.
 
-Every other reply goes as it is because ConPTY sends queries of its own (the device attributes when it starts, and the cursor position when ConPTY loses track of the cursor) and takes the answers out of the input before the program sees them. Sent in any other form, like a press and a release per character, the answer to one of ConPTY's own queries would reach the program instead, and ConPTY would go on waiting for it.
+After that first record, ConPTY can hold back input that looks like the start of an escape sequence. [Win32InputMode](../src/Zinc.Core/Pty/Win32InputMode.cs) handles the exceptions in two places.
+
+| Path | What Zinc sends in Win32 input mode |
+| --- | --- |
+| `ConPty.WriteInput` | A lone Escape and supported Alt combinations go as key records so the program gets them immediately. Alt+Escape goes as two Escape presses because the console drops an Escape record with Alt held. Other input keeps its original encoding, including the Kitty keyboard protocol. |
+| `ConPty.WriteReply` | Kitty graphics replies use an APC string, which ConPTY can drop for programs that don't read VT input. Zinc sends a press and release for each character. Other replies go through unchanged. |
+
+ConPTY asks its own questions too, including device attributes at startup and cursor position when it loses track of the cursor. It recognizes the replies in the input stream and consumes them. If Zinc converted those replies to key records, they'd reach the program instead and ConPTY would keep waiting.
+
+### Resizing the terminal
+
+Drag the edge of a window and the text reflows as you go. `TerminalSession.Resize` updates libghostty immediately but waits for 100 ms without another resize before telling ConPTY. Otherwise, a prompt like Powerlevel10k can redraw at every intermediate width and leave old copies behind.
+
+Layout animations can request `atOnce` to skip the delay so the program repaints during the move. Tests that check the child's size need to account for the timer. `PtyResizeSettle` controls the delay.
+
+ConPTY keeps its own screen without scrollback. Zinc disables `ResizePullScrollback` when it creates the terminal so libghostty won't pull old lines back onto the screen when the pane grows taller. That keeps the two screens aligned.
+
+### When output looks slow
+
+Check how much time the reader spends waiting for data before optimizing the renderer. Git Bash and MSYS2 programs can issue a console call per line. Running `seq 1 200000` that way can mean 200,000 tiny writes, with Zinc idle between them. At the other extreme, ConPTY can take in a large write before emitting any of it. That shows up as a pause between batches.
+
+### Mouse reports and inline images
+
+ConPTY passes SGR and SGR-pixel mouse sequences through to WSL unchanged. It also passes Kitty graphics sequences through, but it doesn't account for how placing an image moves the cursor.
+
+Unless the program sends `C=1`, Zinc moves the cursor past the image. ConPTY still thinks it's at the start. A program like PSReadLine that asks the Windows console for the cursor position can then draw over the image until the screen clears. WSL programs that track their own cursor avoid this problem.
+
+## libghostty-vt
+
+### Checking the bindings
+
+[LibraryVersion.EnsureCompatible](../src/Zinc.Core/Ghostty/LibraryVersion.cs) checks `ghostty-vt.dll` before Zinc creates its first terminal. It rejects a different major version or an older minor version than the bindings require. Within 1.x, the C ABI allows new functions, enum values, and fields at the end of sized structs.
+
+A compatible DLL can still corrupt memory if a binding has the wrong layout. Match the C fields and offsets in [Native.cs](../src/Zinc.Core/Ghostty/Native.cs). Map C `bool` to `byte` so the structs stay blittable. For a field that flattens a union, give [AbiTests](../tests/Zinc.Tests/AbiTests.cs) the full path, for example `[AbiField("value.coordinate.x")]`.
+
+The tests compare structs and enums against `ghostty_type_json()` and check that every imported function exists. The manifest can't verify parameter types or order. Read the header comments too, especially when [updating Ghostty](development.md#bumping-ghostty). For example, `GRAPHEMES_BUF` kept its name when its output changed to `GhosttyCodepointBuffer`.
+
+### Setting options and reading values
+
+- Initialize `Size` to the struct's size before passing a sized struct to a getter. Look for `GHOSTTY_INIT_SIZED` in C. Frozen structs like `GhosttyStyle`, grid references, selections, and callback payloads have no size field.
+- Pass callbacks and pointers directly to `ghostty_terminal_set`. An extra level of indirection changes the value the library receives.
+- Passing `NULL` restores an option's default. For the scrollback byte limit, that restores a cap of 10,000 bytes. Zinc uses `SIZE_MAX` to remove the byte cap so the configured line limit controls history.
+- Create the row iterator and cell handles before calling `ghostty_render_state_get(..., ROW_ITERATOR, &iter)` and `row_get(CELLS, &cells)`. Pass the address of each existing handle.
+- `ROW_CELLS_DATA_FG_COLOR` and `BG_COLOR` return resolved RGB colors. `NO_VALUE` means to use the default color.
+
+### When a terminal feature doesn't respond
+
+Start with the options in `terminal.h`. A missing callback can look like a bug in the program running inside Zinc.
+
+- Without `OPT_WRITE_PTY`, libghostty can't send query replies. ConPTY can stall waiting for a cursor position report during startup.
+- Without `OPT_SIZE`, the terminal loses XTWINOPS reports 14, 16, and 18 and the mode 2048 size report. Programs that ask for cell dimensions then lack the information they need for SGR-pixel mouse input.
+
+### Mouse, paste, and selection
+
+`EncodeMouse` syncs the encoder with the terminal and sets its size before each event. Both operations clear the cell remembered by `TRACK_LAST_CELL`, so Zinc filters duplicate motion reports by comparing them with the last report it sent.
+
+`ghostty_paste_encode` modifies the input buffer in place. Copy the input first if you still need the original bytes.
+
+When copying a selection, hold the terminal lock from reading `TERMINAL_DATA_SELECTION` through formatting with `FORMATTER_OPT_SELECTION`. Check for a null pointer and zero length from `ghostty_formatter_format_alloc` before decoding. For HTML, include the palette in `FORMATTER_OPT_EXTRAS`. Despite the comment in `formatter.h`, the HTML formatter uses it to write the `<style>` block that defines the colors.
 
 ## The UI thread and the dispatcher
 
@@ -302,14 +383,6 @@ Flyouts and menus are separate popup windows, so a capture of the main window do
 Alt plus a character beeps, because handling `KeyDown` doesn't stop the window's default menu-mnemonic lookup, and with no menu bar that lookup beeps. `MenuKeySuppressor` swallows the `WM_SYSCOMMAND` with `SC_KEYMENU` that starts it. Alt+Space (the system menu) and a bare Alt tap still pass through.
 
 A new main window, the Settings window, and the welcome window start cloaked (`WindowCloak.cs`). DWM keeps a cloaked window off the screen while the window still renders, so the window shows up whole. Shown at once, the window would be black until its backdrop came up, and then show the bare backdrop while the first frame laid out its content. The main window uncloaks on the fourth XAML frame after its root's `Loaded`. The panes load during the first frame's layout and present their own pictures at that frame's end, but the backdrop can still show bare for a frame or two after that. The Settings and welcome windows are drawn by XAML alone, which builds them over a few frames that reach the screen a little later, so they uncloak at the first frame that comes at least 50 ms after the third (`WindowCloak.XamlSettle`). If a window hasn't drawn a second after it was shown, a timer uncloaks it anyway. Windows' open animation plays while the window is cloaked, so the window appears without the animation. Hiding the window and showing it again to replay the animation doesn't work, because the window then redraws its backdrop and flashes dark. The quick terminal isn't cloaked, because it fades in. Captures with PrintWindow see a cloaked window's content, so a script that waits for a window can't tell it's still hidden.
-
-## Keyboard input
-
-A key's `WM_CHAR` arrives after its `KeyDown` and before its `KeyUp`. The terminal skips the character only when `KeyDown` already dealt with that key (`_charHandledByKeyDown`), by encoding it or running a key binding, and clears the flag on `KeyUp`. Skipping every character after a `KeyDown` would eat input that comes only as characters, from on-screen keyboards and automation. Control characters that aren't skipped go to the program as they are.
-
-AltGr arrives as Ctrl+Alt, so while the kitty keyboard protocol is off, printable text typed with Ctrl+Alt is treated as text, not as a chord.
-
-A popup that commits on Enter's `KeyDown` hands focus back before that key's `WM_CHAR` arrives. The rename box and the palette both do, and without a guard the terminal gets the `\r` and runs the prompt's line. So the terminal notes Enter, Escape, Tab, and Backspace held down when it gets focus (`_foreignKeys`), and drops their character and release. A `KeyDown` in the terminal makes the key its own again. Posted input doesn't set the keyboard state, so automation is unaffected.
 
 ## Pointer shape
 
