@@ -243,109 +243,173 @@ Start with the options in `terminal.h`. A missing callback can look like a bug i
 
 When copying a selection, hold the terminal lock from reading `TERMINAL_DATA_SELECTION` through formatting with `FORMATTER_OPT_SELECTION`. Check for a null pointer and zero length from `ghostty_formatter_format_alloc` before decoding. For HTML, include the palette in `FORMATTER_OPT_EXTRAS`. Despite the comment in `formatter.h`, the HTML formatter uses it to write the `<style>` block that defines the colors.
 
-## The UI thread and the dispatcher
-
-An exception in a `DispatcherQueue` callback or a `DispatcherQueueTimer.Tick` ends the process on the spot. It never reaches `Application.UnhandledException`, so nothing gets logged either. That's why work is queued with `SafeEnqueue` and ticks are handled with `OnTick` (both in `Ui.cs`). They go through `Ui.Guard`, which records the exception, shows it, and carries on.
-
-The same goes for code after an `await` in an `async void` method, which resumes on the dispatcher without a guard, so guard it too. The native callbacks that can throw, such as the `MessageWindow` window procedure and ConPty's reader and exit threads, catch everything themselves. XAML event handlers are the exception to all this. They do reach `App.UnhandledException`, which marks them handled and shows the error notice.
-
-The exceptions that reach Zinc's handlers (from the UI thread, from background threads, and from unobserved tasks) go to `Log.Crash`, which writes `%APPDATA%\Zinc\crash.log` even with the debug log off.
-
-Two smaller rules come from the same place. Code that can run after a window closes checks `_windowClosed`, because the window's `AppWindow` is null by then. And every `DispatcherQueueTimer` lives in a field, because a timer that only a local variable references gets garbage-collected and silently stops firing. Short test runs often finish before the first collection, so `test:gc` forces one.
-
-### What keeps a closed window or pane alive?
-
-You'd expect a closed window to be collected once nothing refers to it, and for XAML's own elements that's what happens. A button whose `Click` handler refers to the window around it is a loop through native code, and XAML still frees both. But a few things sit outside what XAML tracks. A handler on one of them that refers back to its window or pane keeps both alive for good. Nothing fails and nothing is logged. The window is gone from the screen, but its memory stays until Zinc quits.
-
-These are the ones Zinc runs into, each with what the code does about it.
-
-- **A window's own events** (`Closed`, `Activated`, `SizeChanged`, and `VisibilityChanged`). A close handler is added with `OnClosed` (in `Ui.cs`), which takes the handler off the window when it runs. Any other handler on a window is a named method that the close handler removes, as `MainWindow` does with `OnActivated`. The events of a window's `AppWindow` and of its `XamlRoot` don't hold their handlers this way.
-- **A `DispatcherQueueTimer`'s `Tick`.** `OnTick` holds the tick weakly, and keeps the tick alive only while something holds the timer, which is the other reason a timer lives in a field. A XAML `DispatcherTimer` gets a named handler that's removed on close, like the pane's blink timer.
-- **Win2D's elements** (`CanvasSwapChainPanel` and `CanvasControl`). A handler on one is never freed, even for XAML's own `Loaded` and `SizeChanged`, so `SwapChainSurface.Close` and `TerminalControl.RetireCanvas` take off every handler they added. A Win2D element also keeps the panel it was last shown in, along with that panel's other children. In a pane, that panel holds the scrollbar, the input box, and the find box, whose handlers refer to the pane, so `TerminalControl.Close` empties the panel.
-- **`TabView.TabItems`.** A tab in the list lives as long as the `TabView` does. `MainWindow` holds its `TabView`, and the tabs' content refers to the window, so the window's close handler clears the list.
-
-`WindowHandlerTests` reads the app's source for the first two. It can't see the other two, so a new handler on a Win2D element, or a new place that holds a `TabView`, has to be checked in the running app. With the debug log on, close the window or pane, then replay `test:gc`, a pause, and `test:mem`. The memory line that `test:mem` writes counts the closed panes and windows that haven't been freed (`MemoryLog`). `test:gc` and `test:mem` each run a collection, so that's two collections with a turn of the UI thread between them. One collection isn't enough to tell, because WinUI lets go of some objects only at the second.
-
-Two cases are left as they are. The pane closed last in a window stays until another pane takes focus. That's how WinUI treats a focused control written in C#, and moving focus away first doesn't release it. A window can also close because its last tab closed, as the quick terminal does when its shell exits. Then the pane closed last keeps the closed window alive too, until the next window opens. Either way, it's at most one closed pane per window, or one closed window, and the pane's session and GPU memory are already freed. And with `low-latency-drawing = false`, a closed window that had a pane stays, because `CanvasLifetime` goes on holding its canvases ("Canvas lifetime" below).
-
-### What runs while the UI thread waits on a lock?
-
-More than you'd think. While the UI thread waits on a contended `lock`, `Monitor`, or `System.Threading.Lock`, it runs any High-priority dispatcher work that's queued. Normal-priority work doesn't run, and a `Monitor.TryEnter` spin runs nothing. The usual wait is on `TerminalSession.Lock` while the reader is parsing.
-
-A pane queues its first try at a frame at High priority, so a frame can start inside another frame's lock wait. Each `SwapChainSurface` notices a nested `Present` of its own and puts it off until the next refresh. Any other code that queues High-priority work has to expect to run inside a lock wait on the UI thread too.
-
-### Why can't a frame pump messages?
-
-XAML treats a message pumped inside its render tick as reentrancy and ends the process with a FailFast. There's no managed exception and nothing in `crash.log`, so the only trace is a crash dump.
-
-The usual way to hit this is a COM call that pumps, and one hides in font handling. A Win2D `CanvasTextFormat` that names a font *file* (the bundled Cascadia is one) resolves that file through `Windows.Storage` on its first layout, and that pumps. So the text formats a pane draws with are realized in `SetFont`, never during a frame. The glyph atlas's formats (`GlyphAtlas.PrepareFormat`) are shared and never disposed, and a pane's own formats are rebuilt only when its font, size, or scale changes.
-
-## Drawing
-
-Each pane draws into a `CanvasSwapChain` through `SwapChainSurface`, which presents a frame as soon as the output pauses, at most once per refresh. With `low-latency-drawing = false`, a pane draws into a `CanvasControl` instead, which waits for WinUI's own frame. The pane reaches its surface through the same `Surface` and `Redraw()` in both modes.
-
-- A swap chain pane that can't be seen does not ask for frames. That covers a pane in a hidden tab, one in a hidden or minimized window, and one whose swap chain was freed. When the pane shows again, the panel's `Loaded` event or `SetWindowHidden(false)` draws a frame at once. Anything new that asks for frames has to keep to this, because waiting for quiet output on a pane that never draws keeps the UI thread busy for as long as its program writes.
-- `SetFont` does work that pumps messages, so a frame can start partway through it. The sprite cache remembers the cell metrics it was drawn for and is dropped when they change, so a frame never draws sprites at a stale cell size.
-- The installed fonts are one font set that every pane shares (`SystemFonts`), because DirectWrite takes tens of milliseconds to build one. Ask `SystemFonts.Get()` for it instead of `CanvasFontSet.GetSystemFontSet()`. The set is dropped when Windows broadcasts `WM_FONTCHANGE` to the message window and when the config reloads, so a font installed since is found. At startup, `SystemFonts.WarmUp` builds the set and the bundled font's sets on background threads, while the UI thread builds the window.
-- A new `CanvasRenderTarget` can hold another target's old pixels, because GPU memory gets recycled. Clear it before drawing into it with normal blending. Otherwise, the glyph atlas can show the previous size's glyphs after a zoom.
-- When glyphs are drawn in one sprite batch, the padding's sub-pixel offset is rounded to 1/64 of a pixel before it becomes part of the atlas key. Without that, floating-point noise makes a new atlas for every window size.
-- A character the font lacks is drawn from a color font only when it's an emoji, meaning a pictograph in a wide cell, or a cluster with VS16 (U+FE0F), a zero-width joiner, or a keycap. Otherwise a text-style symbol like ✔ (U+2714) would turn into an emoji, and CJK would come out in an emoji font.
-- Nerd Font icons from an "NF" font overflow their cell on purpose, as they do in Windows Terminal, and the atlas keeps the overhang. The "NFM" variants don't overflow.
-- A character in a Private Use Area, where Nerd Fonts put their icons, comes from the bundled Cascadia Mono NF when neither the font nor a `[font] fallback` family has it, because no font that ships with Windows has the icons. Everything else the font lacks goes to Windows' font fallback, except the cell-filling shapes, which also come from the bundled font, stretched to the cell (`DrawBundled`).
-
-### Kitty images
-
-libghostty works out which Kitty images to draw during each render state update, including images that a program shows with Unicode placeholder cells, and `ImageList` reads that list. Each entry is one rectangle of one image, with its place in the viewport, its size, and its layer.
-
-- The list is read again only when the render state's placements generation changes, which it doesn't on most frames.
-- The render state doesn't copy pixels, so the renderer copies an image's pixels (`TerminalSession.CopyImagePixels`) under the terminal's lock, right after the update. It does that only for an image whose bitmap is missing or out of date. Each image has a generation number that changes when its pixels do, and a bitmap remembers the generation it was made from.
-- Images go in three layers: below the cell backgrounds, between the backgrounds and the text, and above the text. A Kitty image's z-index picks its layer, and orders it within the layer.
-- While a program holds the screen (synchronized output), the render state isn't updated, so the images drawn are the ones from when the hold began. No pixels are copied during a hold either, because the program may already have replaced an image. An image that has no bitmap yet shows once the hold ends.
-- A placeholder cell's character, U+10EEEE, isn't drawn as text, because the image list already has an entry for the image that the cell shows.
-- libghostty has no timer for animations. Before each frame's update, the renderer calls `TerminalSession.TickAnimations`, which moves every playing animation to its due frame and says when the next one is due. The pane then sets a one-shot timer for that time, at least 8 ms away, which asks for one more frame. A new animation frame is a new image generation, so the bitmap cache picks it up, and a frame of the same size is written into the existing bitmap.
-- The animation timer keeps to the rule above about panes that can't be seen. Hiding a window stops it, and in a hidden tab it fires once, asks for a frame that never comes, and isn't set again until the pane draws. Animations aren't ticked while a program holds the screen, so they wait for the hold to end.
-
-## Canvas lifetime
-
-This applies to the fallback drawing path (`low-latency-drawing = false`), where each pane draws into a Win2D `CanvasControl`. The default swap chain path has no `CanvasControl`.
-
-### Why would a pane stop drawing?
-
-Win2D's `CanvasControl` counts its own `Loaded` and `Unloaded` events, and it draws only while it has seen more loads than unloads. That works until XAML reports one removal twice, which it does when an element is taken out of a subtree that was itself just detached. The count ends up one behind, so a canvas that's back on screen still counts as unloaded and never draws again. Nothing fails and nothing is logged. The pane keeps its last picture, even through a resize.
-
-Zinc guards against it in two ways.
-
-- Code that rearranges panes changes what each one shows before it takes the old layout apart. `RebuildLayout` calls `UpdateFocusBorders` first, which swaps each pane's shown terminal while its host is still in the tree, and only then calls `Dismantle`. `DetachWorkspace` releases each host (`ReleaseHost`) before `Dismantle` for the same reason. The other order is what produces the double removal.
-- `TerminalControl` checks the count anyway, because XAML has other ways to unbalance it, such as the shown tab of a restored pane closing. If a `Loaded` leaves the count at zero or below, or a canvas that's still in the window sits at zero after an `Unloaded`, the pane swaps in a fresh canvas. The session, the scrollback, and everything else stay, and only the drawing surface changes.
-
-### Why can't the old canvas just be dropped?
-
-You'd expect a replaced canvas to be collected like anything else, but Win2D may still have it registered with the window. It registers every canvas for its window's `XamlRoot.Changed` event on each `Loaded`, and it unregisters the canvas only when an `Unloaded` brings the count to exactly zero. Nothing unregisters it when the canvas is destroyed. So a canvas freed while its count is off leaves a handler pointing at freed memory, and the window's next minimize, restore, or DPI change can hang Zinc.
-
-`CanvasLifetime` keeps that from happening. Every canvas is created through it, and it mirrors Win2D's count and registration by Win2D's own rules. A retired canvas is held until an `Unloaded` unregisters it, or for good if that never happens. That's a small leak, because the pane's handlers come off the canvas first, and a replaced canvas also releases its device resources. While a window stays open, it's also a rare one. But when a window closes, its panes' canvases are retired while they're still loaded, and no `Unloaded` follows. So the closed window and its panes stay alive along with the held canvases.
-
-So, for any code that touches a pane's canvas:
-
-- Create every `CanvasControl` with `CanvasLifetime.Create`, and hand it to `CanvasLifetime.Retire` once your own handlers are off it. Never let one go to the garbage collector any other way.
-- Change what a pane shows before you detach the layout around it.
-
-With the debug log on, a count outside 0 and 1 is logged as "left its load count at", which tells you which path unbalanced it. Pairs that only arrive out of order, like a moved pane's `Unloaded` coming after its new `Loaded`, are harmless.
-
 ## Layout and panes
 
-A workspace's panes are a tree (`PaneTree` in Core), and `MainWindow` builds nested `Grid`s from it. Splitting, closing, or moving a pane rebuilds that workspace's layout, reusing each pane's host element. Dragging a divider and maximizing a pane change the layout in place instead.
+Move the build tab into another window and the build keeps running. Close the tab and Zinc ends the session. In both cases XAML can raise `Unloaded`, so **never use `Unloaded` to decide when to close a terminal**.
 
-Before building the new layout, `Dismantle` takes the old one apart, clearing every old `Grid`. Hosts are reused, and a XAML element can't have two parents, so adding one that still has a parent fails fast deep inside XAML with `0x800F1000`. You can't detach a host by asking for its parent, either, because `FrameworkElement.Parent` is null for children added to a `Panel` in code.
+A terminal has several lifetimes to keep track of. A restored tab can have a control and renderer before its shell ever starts. A hidden tab can keep its shell running long after Zinc has freed the buffers it drew into.
 
-A tab's content is set once, and the layout is rebuilt inside it. A `ContentControl` doesn't detach its old content until its next layout pass, so swapping content and reusing the old element right away runs into the same two-parents failure.
+### Rebuilding a workspace
 
-A pane's lifetime is explicit. TabView unloads a hidden tab's content and loads it again when the tab is shown, and rebuilds move panes between parents, so `Unloaded` never ends a session. Panes are closed by their window (`CloseWorkspace`, `Closed`), and `Loaded` handlers have to cope with running more than once.
+[MainWindow](../src/Zinc/MainWindow.xaml.cs) builds nested grids from the workspace's `PaneTree`. Dragging a divider or maximizing a pane changes the existing layout in place. Splitting, moving, or closing a pane can change the shape of the tree, so Zinc rebuilds the grids and reuses the pane hosts.
 
-Focus is the window's job. `FocusActive` moves focus at low priority, after layout. A pane never takes focus on `Loaded`, because every rebuild loads every pane again.
+The order in `RebuildLayout` matters.
+
+1. `UpdateFocusBorders` switches each pane to the terminal it should show while the host is still attached. Removing a terminal after detaching its parent can trigger two `Unloaded` events and [stop a canvas from drawing](#canvas-lifetime).
+2. `Dismantle` clears the old grids from the inside out. If a host still has a parent when Zinc adds it to a new grid, XAML can terminate the app with `0x800F1000`. Asking the host for its parent is unreliable here. `FrameworkElement.Parent` can be null for children added to a panel in code.
+3. `Build` walks the updated tree and puts the hosts into new grids inside the same workspace container. The workspace tab keeps that container as its content throughout. Replacing the content directly would leave the old elements attached until the next `ContentControl` layout pass.
+4. Zinc updates the focus borders and title, then `FocusActive` queues focus at low priority so layout can finish. Every pane can receive `Loaded` again during a rebuild. Letting each one take focus would make the result depend on load order.
+
+### Moving a tab, pane, or workspace
+
+In the window code, `WorkspaceTab` represents an entire workspace, even when it appears in the sidebar. `TerminalTab` represents one terminal inside a pane. That distinction matters when moving things between windows.
+
+| What's moving | What goes with it |
+| --- | --- |
+| One terminal | `TakeTab` releases the terminal from its view if it's showing, disconnects the old window's handlers, and removes it from the workspace model. The destination reuses the control and session. |
+| A pane | The whole `TabGroup` moves, including its inactive tabs. Moving the only pane to a new window moves the workspace with it. |
+| A workspace | `DetachWorkspace` calls `ReleaseHost` for each group before dismantling the layout. It disconnects the window's handlers and passes the workspace, ID, title, color, folder, and icon to the new window in a `WorkspaceTransfer`. |
+
+One method name can be misleading here. `Workspace.Close` removes a terminal from the model. `TerminalControl.Close` tears down the terminal itself. A move can call the first one without calling the second.
+
+When changing a move, check both windows. The source needs to let go of the control and its event handlers. The destination needs to attach the control and wire its events to the new owner. Try moving the last tab out of a pane too. An empty pane can disappear before it gets another chance to release its content.
 
 ### Swap chains during animations
 
-XAML doesn't reliably order swap chains against each other. When one pane is drawn over others (the maximize animation raises it with `Canvas.ZIndex` and grows it with negative margins), some of the covered panes' terminals can still be composited on top of it, whatever the z-index and the tree order say. Opacity tricks don't help. So the animations that draw one pane over others, maximize and restore and moving a pane, show the covered terminals as still pictures while they run (`TerminalControl.ShowStill`), drawn through their shaders. This affects swap chain panes only, so a `CanvasControl` pane stays live.
+Maximizing a pane raises it with `Canvas.ZIndex` and expands it over its neighbors using negative margins. XAML can still composite a covered terminal's swap chain on top of the moving pane. Changing opacity or rearranging the tree doesn't reliably fix the order.
+
+During a maximize, restore, or move, [the layout animation](../src/Zinc/MainWindow.LayoutAnimation.cs) calls `TerminalControl.ShowStill` on the covered terminals. Each shows a still image with its shaders applied until the animation finishes. Terminals using `CanvasControl` stay live.
+
+## Drawing
+
+[TerminalControl](../src/Zinc/Terminal/TerminalControl.cs) uses `Surface` and `Redraw()` for both drawing paths. By default, [SwapChainSurface](../src/Zinc/Terminal/SwapChainSurface.cs) presents frames through a `CanvasSwapChain`. With `low-latency-drawing = false`, a `CanvasControl` waits for WinUI's next frame.
+
+### When to draw
+
+Drawing as soon as the first byte arrives can actually make typing feel slower. PowerShell can answer a single keystroke in several reads. If Zinc presents the first one before the letter arrives, the letter has to wait another refresh.
+
+`Invalidate` queues the first attempt at high priority. `DrawWhenQuiet` gives the rest of the output a chance to arrive by queuing another attempt at normal priority. It stops waiting after half a millisecond of quiet or three milliseconds since the request, whichever comes first. If the surface already presented this refresh, it marks the frame dirty for the next one.
+
+### What happens to a hidden terminal?
+
+A swap chain needs a loaded panel, a visible window, and an allocated chain to draw. Switching tabs can unload the panel. Minimizing a window or hiding the quick terminal can leave it loaded, so `SetWindowHidden` tracks that separately.
+
+- While hidden, skip frame requests. Otherwise a busy shell can keep the UI thread checking for a pause in output for a frame nobody will see.
+- If freeing hidden memory is enabled, the surface starts a timer. When it expires, `FreeHidden` checks visibility again before releasing both swap chain buffers and the shader's intermediate images.
+- When the panel loads again or `SetWindowHidden(false)` runs, the surface draws immediately. Even if the buffers survived, they can still show the screen from before the tab was hidden.
+
+### Drawing a snapshot
+
+The reader needs to keep processing output while Win2D draws. [TerminalRenderer.Draw](../src/Zinc/Terminal/TerminalRenderer.cs) only holds `TerminalSession.Lock` for the part of the frame that needs the live terminal.
+
+1. Check that the session is still open. Advance any due Kitty animations and update libghostty's render state unless the program is holding the screen.
+2. Refresh the image placements and copy any missing or changed pixels while the terminal lock still protects them. The render state contains placements, but the image pixels belong to the terminal.
+3. Release the terminal lock, update the bitmap cache, and draw the snapshot. A separate `_stateLock` protects the snapshot because the reader can capture a frame when synchronized output begins.
+
+### Kitty images
+
+An `ImageList` entry describes a rectangle of an image, its position in the viewport, and its layer. libghostty also supplies entries for images placed with Unicode placeholders, so Zinc skips U+10EEEE when drawing text.
+
+Two different changes can invalidate the cached data.
+
+- **An image moved.** Read the placement list again when its generation changes. An image can appear in several places without needing another copy of its pixels.
+- **The pixels changed.** Compare each image's generation with the one stored on its bitmap. `TerminalSession.CopyImagePixels` supplies the new pixels. If the dimensions match, reuse the bitmap.
+
+The z-index determines whether the image goes below the cell backgrounds, between backgrounds and text, or above the text. It also orders images within each layer.
+
+libghostty doesn't run an animation timer. `TerminalSession.TickAnimations` advances playing images to the frame due now and returns the next deadline. The control sets a one-shot timer for that deadline, at least 8 ms away. Its only job is to request another frame.
+
+Hiding the window stops the timer. In an inactive tab it can fire once, but the next draw has to schedule it again. That happens when the terminal comes back into view.
+
+### Synchronized output
+
+A program can ask Zinc to keep showing the current frame while it redraws the screen. `CaptureHeldFrame` preserves the text and image placements together. During the hold, Zinc skips animation ticks, render state updates, and pixel copies. The program may already have replaced an image, so fetching its pixels now could put the new image over the old text.
+
+An image without a cached bitmap waits until the hold ends. If the program never ends the hold, the renderer releases it after a second.
+
+### Fonts and the glyph atlas
+
+Building a DirectWrite font set can take tens of milliseconds. Use `SystemFonts.Get()` to share the installed fonts across terminals. `SystemFonts.WarmUp` loads the system and bundled font sets in the background while the window opens. Zinc drops the system cache on `WM_FONTCHANGE` and config reload so newly installed fonts become available.
+
+When a glyph looks wrong, check how Zinc chose the font and how it cached the result.
+
+- **Missing characters.** After the selected font and the fallback families in `[font]`, Zinc uses the bundled Cascadia Mono NF for Private Use Area icons. Other missing characters go through Windows font fallback, except for cell-filling shapes that `DrawBundled` stretches to fit.
+- **Emoji.** For fallback glyphs, Zinc uses a color font for a pictograph in a wide cell or a cluster with VS16 (U+FE0F), a zero-width joiner, or a keycap. That keeps a text check mark (U+2714) from turning into an emoji and avoids choosing an emoji font for CJK text.
+- **Nerd Font icons.** The NF variants intentionally let icons extend past the cell. [GlyphAtlas](../src/Zinc/Terminal/GlyphAtlas.cs) keeps that overhang. The NFM variants fit the cell.
+- **Zooming and resizing.** Clear a new `CanvasRenderTarget` before drawing with normal blending. Recycled GPU memory can still contain glyphs from the previous size. For batched text, round the fractional padding offset to 1/64 of a pixel in the atlas key. Otherwise floating-point noise can allocate a new atlas for every window size.
+
+## The UI thread and the dispatcher
+
+### Handling exceptions
+
+An exception that escapes a `DispatcherQueue` callback or a `DispatcherQueueTimer.Tick` can end the process without reaching `Application.UnhandledException`. Use `SafeEnqueue` for queued work and `OnTick` for timer callbacks. Both go through [Ui.Guard](../src/Zinc/Ui.cs), which logs the exception, shows an error notice, and lets Zinc continue.
+
+Guard the code after an `await` in an `async void` method too. It resumes on the dispatcher after the original call has returned. Native callbacks like the `MessageWindow` window procedure and background entry points like the ConPTY reader and exit threads catch exceptions themselves.
+
+Exceptions in XAML event handlers do reach `App.UnhandledException`, which marks them handled and shows the notice. Zinc sends errors from its handlers, including unobserved task exceptions, to `Log.Crash`. It writes `%APPDATA%\Zinc\crash.log` even with debug logging off.
+
+### A frame can start while another frame waits
+
+Suppose the UI thread is waiting for `TerminalSession.Lock` while the reader parses output. During a contended `lock`, `Monitor`, or `System.Threading.Lock` wait, the dispatcher can run high-priority work. That includes the first attempt to draw a frame. Normal-priority work waits, and a `Monitor.TryEnter` spin doesn't dispatch work.
+
+If `Present` runs again on the same surface, opening a second drawing session would fail. `SwapChainSurface` checks `_presenting` and defers the nested request to the next refresh. Assume any new high-priority callback can run partway through another operation.
+
+### Why can't a frame pump messages?
+
+XAML can terminate the process with a FailFast if code pumps messages during a render tick. There's no managed exception to catch or entry in `crash.log`. Look for a crash dump.
+
+One way to trigger this is to draw with a new `CanvasTextFormat` that names a font file, like the bundled Cascadia. The first layout resolves the file through `Windows.Storage`. That COM call can process window messages while it waits.
+
+- Realize the formats in `SetFont` before drawing. Rebuild a terminal's own formats only when the font, size, or scale changes. Leave the shared formats from `GlyphAtlas.PrepareFormat` alive.
+- A frame can start partway through `SetFont` for the same reason. The sprite cache records the cell metrics it used so Zinc can discard sprites that no longer fit.
+
+### What keeps a closed window or pane alive?
+
+A button's `Click` handler can refer back to its window and XAML will usually collect both. Other event sources can keep the window alive long after it disappears. Check what still holds the handler or control.
+
+| Owner | What to do on close |
+| --- | --- |
+| Window | Register close handlers with `OnClosed` so they remove themselves. Use named handlers for `Activated`, `SizeChanged`, and `VisibilityChanged` and remove them on close. See `MainWindow.OnActivated`. Events on `AppWindow` and `XamlRoot` don't have the same retention behavior. |
+| Dispatcher timer | Keep a `DispatcherQueueTimer` in a field while you need it. `OnTick` holds the delegate weakly and keeps it alive through the timer. A timer held only in a local variable can stop after garbage collection. For XAML's `DispatcherTimer`, stop the timer and remove the named handler as Zinc does for `OnBlink`. |
+| Win2D surface | Remove every handler, even `Loaded` and `SizeChanged`. See `SwapChainSurface.Close` and `TerminalControl.RetireCanvas`. A Win2D element can retain its last parent panel. Clear the panel's children so the scrollbar, input box, and Find handlers don't keep the terminal alive. |
+| Workspace tab strip | Clear `TabView.TabItems`. The window holds the tab strip, which holds the tabs, whose content can refer back to the window. |
+
+Queued callbacks can outlive the window too. Check `_windowClosed` before using the window's `AppWindow`, which is null after close.
+
+In `TerminalControl.Close`, cancel pending work and stop timers before disposing resources. Release the selection gesture before the session because it holds references into the terminal. **Always release the renderer and surface**, even for a restored tab that never started a session.
+
+### Checking for retained controls
+
+[WindowHandlerTests](../tests/Zinc.Tests/WindowHandlerTests.cs) scans the source for window and timer subscriptions. It can miss a window accessed through a property, and it can't check Win2D handlers or tab contents. Test those changes in the running app.
+
+With the debug log enabled, close a pane or window and [replay](development.md#replaying-input) `test:gc,ctrl+f24,test:mem` from a surviving window. Both `test:gc` and `test:mem` force a collection. The pause lets the UI thread run between them. WinUI can take both collections to release a control. Check the `memory:` line from [MemoryLog](../src/Zinc/MemoryLog.cs) for closed panes and windows that are still alive.
+
+WinUI can retain the last focused control until another pane gets focus. If closing the last tab also closed its window, that control can keep the window alive until another window opens. The session and GPU resources have already been released. If the count keeps growing across repeated opens and closes, check the subscriptions above and which drawing path is in use.
+
+## Canvas lifetime
+
+This section only applies to `low-latency-drawing = false`. The default swap chain path doesn't use a `CanvasControl`.
+
+### Why would a pane stop drawing?
+
+Win2D counts `Loaded` and `Unloaded` events. A canvas draws only while its load count is positive. If XAML reports one removal twice, the count can go from 1 to −1. Loading the canvas again brings it back to zero. The terminal is visible, but the last frame stays on screen even when you resize it.
+
+That's why [layout rebuilds](#rebuilding-a-workspace) change what each pane shows before detaching the surrounding grids. Other changes can still unbalance the count, like closing the active tab in a restored pane.
+
+`TerminalControl` checks for both ways the canvas can get stuck.
+
+- After `Loaded`, a count of zero or less means Win2D still considers the canvas unloaded.
+- After `Unloaded`, Zinc waits for layout to settle. If the canvas is still in the window but its count hasn't recovered, there may never be another `Loaded` to fix it.
+
+In either case `ReplaceCanvas` swaps in a fresh drawing surface and releases the old canvas's device resources. The session and scrollback stay intact. Search the debug log for `left its load count at`. A temporary imbalance can be harmless if the events arrive out of order and the count recovers.
+
+### Why keep a retired canvas alive?
+
+On every `Loaded`, Win2D registers the canvas for `XamlRoot.Changed`. It unregisters only when `Unloaded` brings the count to exactly zero. Destroying the canvas doesn't remove the registration. If the window still has a handler pointing into freed memory, the next minimize, restore, or DPI change can hang Zinc.
+
+[CanvasLifetime](../src/Zinc/Terminal/CanvasLifetime.cs) tracks the load count and the registration separately. Create every fallback canvas with `CanvasLifetime.Create`. Once you've removed your own handlers, call `CanvasLifetime.Retire`. It keeps the canvas alive until Win2D unregisters it.
+
+If that last `Unloaded` never arrives, the reference stays for the rest of the process. This can happen when a window closes with its canvases still loaded. On this drawing path, the retained canvases can keep the closed window and its panes alive too.
 
 ## WinUI quirks
 
