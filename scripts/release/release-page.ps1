@@ -35,8 +35,8 @@ $names = @($assets.name)
 
 # ---- the download section ----
 $rows = @(
-    @{ Machine = 'x64 PCs (most PCs)'; Setup = "$PackId-win-Setup.exe"; Portable = "$PackId-win-Portable.zip" }
-    @{ Machine = 'ARM64 PCs (Windows on Arm)'; Setup = "$PackId-win-arm64-Setup.exe"; Portable = "$PackId-win-arm64-Portable.zip" }
+    @{ Machine = 'x64 (most PCs)'; Setup = "$PackId-win-Setup.exe"; Portable = "$PackId-win-Portable.zip" }
+    @{ Machine = 'ARM64 (Windows on Arm)'; Setup = "$PackId-win-arm64-Setup.exe"; Portable = "$PackId-win-arm64-Portable.zip" }
 )
 $missing = $rows | ForEach-Object { $_.Setup, $_.Portable } | Where-Object { $names -notcontains $_ }
 if ($missing) { throw "$Tag has no $($missing -join ' or '), which the download section links to." }
@@ -46,11 +46,9 @@ function Link([string]$Name) { "[$Name](https://github.com/$Repo/releases/downlo
 $page = @(
     '## Download'
     ''
-    '| | Installer | Portable |'
+    '| Your PC | Installer (automatic updates) | Portable zip (manual updates) |'
     '|:--|:--|:--|'
     $rows | ForEach-Object { "| $($_.Machine) | $(Link $_.Setup) | $(Link $_.Portable) |" }
-    ''
-    'The installer sets Zinc up for your user and keeps it updated. The portable zip runs from any folder, without updates. The other files are for Zinc''s updater, the website, and editors, so you don''t need them.'
     ''
     '## What''s new'
     ''
@@ -65,14 +63,14 @@ gh release edit $Tag -R $Repo --notes-file $pageFile | Out-Null
 function LabelFor([string]$Name) {
     $arch = if ($Name -like '*win-arm64*') { 'ARM64' } else { 'x64' }
     switch -Wildcard ($Name) {
-        "$PackId-win*-Setup.exe" { return "Installer for $arch PCs" }
-        "$PackId-win*-Portable.zip" { return "Portable zip for $arch PCs" }
-        '*-full.nupkg' { return "For the updater ($arch full package)" }
-        '*-delta.nupkg' { return "For the updater ($arch package of changes)" }
-        'releases.*.json' { return "For the updater ($arch release list)" }
-        'RELEASES' { return 'For older updaters (x64 release list)' }
-        'zinc-reference.json' { return 'For the website (settings, actions, and keys)' }
-        'config.schema.json' { return 'For editors (the config.toml schema)' }
+        "$PackId-win*-Setup.exe" { return "Installer ($arch)" }
+        "$PackId-win*-Portable.zip" { return "Portable zip ($arch)" }
+        '*-full.nupkg' { return "Full update package ($arch)" }
+        '*-delta.nupkg' { return "Delta update package ($arch)" }
+        'releases.*.json' { return "Update feed ($arch)" }
+        'RELEASES' { return 'Legacy update feed (x64)' }
+        'zinc-reference.json' { return 'Website reference (settings, actions, and keys)' }
+        'config.schema.json' { return 'Editor schema for config.toml' }
     }
     $null
 }
