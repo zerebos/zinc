@@ -94,18 +94,45 @@ public static partial class ClipboardText
         }
 
         content.Children.Add(Preview(shown));
+        var couldRunCommands = why == PasteConcern.CouldRunCommands;
+        var pasteLabel = why == PasteConcern.Large ? "Paste" : title.TrimEnd('?');
         var dialog = new Microsoft.UI.Xaml.Controls.ContentDialog
         {
             XamlRoot = root,
             Title = title,
             Content = content,
-            PrimaryButtonText = why == PasteConcern.Large ? "Paste" : title.TrimEnd('?'),
+            PrimaryButtonText = couldRunCommands ? $"{pasteLabel} (Ctrl+Enter)" : pasteLabel,
             CloseButtonText = "Cancel",
-            DefaultButton = why == PasteConcern.CouldRunCommands
+            DefaultButton = couldRunCommands
                 ? Microsoft.UI.Xaml.Controls.ContentDialogButton.Close
                 : Microsoft.UI.Xaml.Controls.ContentDialogButton.Primary,
         };
-        return await dialog.ShowAsync() == Microsoft.UI.Xaml.Controls.ContentDialogResult.Primary;
+
+        var confirmedByShortcut = false;
+        if (couldRunCommands)
+        {
+            dialog.PreviewKeyDown += OnPasteKey;
+            dialog.Closing += (_, _) => dialog.PreviewKeyDown -= OnPasteKey;
+        }
+
+        var result = await dialog.ShowAsync();
+        return result == Microsoft.UI.Xaml.Controls.ContentDialogResult.Primary || confirmedByShortcut;
+
+        void OnPasteKey(object sender, Microsoft.UI.Xaml.Input.KeyRoutedEventArgs e)
+        {
+            if (e.Key != Windows.System.VirtualKey.Enter ||
+                Zinc.Input.Keyboard.State.Capture() is not { Ctrl: true, Alt: false, Shift: false, Super: false })
+            {
+                return;
+            }
+
+            e.Handled = true;
+            if (!e.KeyStatus.WasKeyDown)
+            {
+                confirmedByShortcut = true;
+                dialog.Hide();
+            }
+        }
     }
 
     /// <summary>

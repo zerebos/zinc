@@ -6,6 +6,7 @@ Versions like `0.1.0-dev.198` are test builds from before Zinc's first stable re
 
 ### Changed
 
+- Press `Ctrl+Enter` to confirm a paste when Zinc warns that commands may run immediately.
 - Zinc used about 7 MB less memory and 65 fewer threads on the NVIDIA system we tested with low-latency drawing enabled.
 - The command palette remembers recent commands even if you rename a profile. This update clears the old list once.
 - Taplo (schema autocomplete) now shows what each option does when completing values in `config.toml`.
