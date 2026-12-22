@@ -45,7 +45,7 @@ public static partial class SettingsCatalog
         new(SettingsCardId.SettingsBackup, "general", "Configuration", "Settings backup",
             "Save your settings, color schemes, shaders, and window layouts to a zip file.") { SearchTerms = "export import" },
         new(SettingsCardId.WelcomePage, "general", "Configuration", "Welcome page",
-            "Revisit the layout, colors, font, and default shell you chose during setup."),
+            "Revisit your layout, colors, font, default profile, and command notifications."),
         new(SettingsCardId.DebugLogFile, "advanced", "Troubleshooting", "Debug log file", "Copy the log for a bug report, clear it, or open its folder."),
         new(SettingsCardId.CrashLog, "advanced", "Troubleshooting", "Crash log", "Find crash reports in File Explorer."),
         new(SettingsCardId.Memory, "advanced", "Troubleshooting", "Memory usage", "Measure memory use by Zinc and its child processes."),
