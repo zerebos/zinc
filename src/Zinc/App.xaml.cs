@@ -197,7 +197,7 @@ public partial class App : Application
                 if (_windows.Count == 0 && _quick?.IsQuickShown != true)
                 {
                     Log.Write("default terminal: no console arrived; quitting");
-                    Quit();
+                    AskQuit();
                 }
             });
             _handoffStartTimer.Start();
@@ -465,7 +465,7 @@ public partial class App : Application
         Log.Write($"last window closed: {(stay ? "staying in the tray" : "quitting")}");
         if (!stay)
         {
-            Quit();
+            AskQuit();
         }
     }
 
@@ -479,12 +479,33 @@ public partial class App : Application
     /// </summary>
     internal async void AskQuit(bool fresh, bool restartForUpdate = false)
     {
-        if (_windows.LastOrDefault() is { } front && _windows.Any(w => w.RunningCommands().Any()))
+        if (_config.Global.ConfirmQuit)
         {
-            front.Activate();
-            if (!await front.ConfirmQuit(_windows.ToList(), restartForUpdate))
+            // The quick terminal owns a separate window, even when hidden in the tray.
+            var quick = _quick;
+            var prompt = ClosePrompt.ForQuit(_windows.SelectMany(w => w.RunningCommands()).Select(c => c.Text),
+                quick?.RunningCommands().Select(c => c.Text) ?? [], fresh, restartForUpdate);
+            if (prompt != null)
             {
-                return;
+                var front = quick is { IsQuickShown: true } ? quick : _windows.LastOrDefault() ?? quick;
+                if (front == null)
+                {
+                    return;
+                }
+
+                if (!front.IsQuickShown && front == quick)
+                {
+                    front.ShowQuick();
+                }
+                else
+                {
+                    front.Activate();
+                }
+
+                if (!await front.ShowClosePrompt(prompt))
+                {
+                    return;
+                }
             }
         }
 

@@ -92,8 +92,13 @@
                     </StackPanel>
                 </InfoBar.Content>
             </InfoBar>
-            <!-- Something failed and was survived (App.UnhandledException); details in crash.log. -->
-            <InfoBar x:Name="ErrorNotice" IsOpen="False" Severity="Error" Title="Zinc hit an error and kept running">
+            <InfoBar x:Name="SaveTextNotice" IsOpen="False" Severity="Error" Title="Couldn't save tab text">
+                <InfoBar.ActionButton>
+                    <Button x:Name="RetrySaveTextButton" Content="Try again" />
+                </InfoBar.ActionButton>
+            </InfoBar>
+            <!-- Unexpected errors caught by App.UnhandledException. -->
+            <InfoBar x:Name="ErrorNotice" IsOpen="False" Severity="Error" Title="Zinc encountered an unexpected error">
                 <InfoBar.ActionButton>
                     <Button x:Name="OpenCrashLogButton" Content="Open crash log" />
                 </InfoBar.ActionButton>

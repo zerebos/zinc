@@ -139,11 +139,11 @@ public sealed partial class MainWindow
 
         if (!applied)
         {
-            lines.Insert(0, "Zinc is still using your previous settings. Fix the error and save the file to try again.");
+            lines.Insert(0, "Your previous settings are still in effect. Save the file to try again.");
         }
         else if (config.HasErrors)
         {
-            lines.Insert(0, "Fix the error and save the file to try again.");
+            lines.Insert(0, "Save the file to try again.");
         }
 
         ConfigNotice.Message = string.Join("\n", lines);

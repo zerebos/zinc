@@ -256,7 +256,7 @@ public sealed partial class MainWindow
     /// </summary>
     public void HideQuick(bool restoreFocus = true)
     {
-        if (!_quickShown)
+        if (!_quickShown || _confirmingClose)
         {
             return;
         }

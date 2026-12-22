@@ -15,6 +15,10 @@ made from.
 - Moved startup, Windows integration, and settings backups to General. Command line, rendering, and troubleshooting are now under Advanced.
 - Open a shader directly from its compilation error or change an unavailable quick terminal shortcut from the notice.
 
+### Fixed
+
+- Zinc now checks for running commands in the quick terminal before quitting (even when it’s hidden).
+
 ## 0.1.1 (2026-12-14)
 
 ### Changed

@@ -7,6 +7,32 @@ namespace Zinc.Settings;
 public sealed record BackupContents(IReadOnlyList<string> Files, bool HasSession, string? Version, DateTimeOffset? Made)
 {
     public int Count(string folder) => Files.Count(f => f.StartsWith(folder + "/", StringComparison.OrdinalIgnoreCase));
+
+    public IEnumerable<string> ImportItems(bool keepsSessions)
+    {
+        var themes = Count("themes");
+        var shaders = Count("shaders");
+        var settings = Files.Count - themes - shaders;
+        if (settings > 0)
+        {
+            yield return settings == 1 ? "1 settings file" : $"{settings} settings files";
+        }
+
+        if (themes > 0)
+        {
+            yield return themes == 1 ? "1 color scheme file" : $"{themes} color scheme files";
+        }
+
+        if (shaders > 0)
+        {
+            yield return shaders == 1 ? "1 shader file" : $"{shaders} shader files";
+        }
+
+        if (HasSession && keepsSessions)
+        {
+            yield return "Saved windows";
+        }
+    }
 }
 
 /// <summary>

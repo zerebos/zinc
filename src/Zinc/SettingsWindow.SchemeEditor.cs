@@ -352,7 +352,7 @@ internal sealed partial class SettingsWindow
         try
         {
             if (!await ConfirmSchemeChange($"Delete scheme \"{name}\"?",
-                "This deletes the file and removes the scheme from all profiles. In a light and dark pair, only the deleted scheme is replaced.",
+                "This deletes the scheme file. Profiles using this scheme on its own go back to the default colors. In a light and dark pair, Zinc replaces only the deleted scheme.",
                 "Delete scheme"))
             {
                 return;

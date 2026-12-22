@@ -51,7 +51,7 @@ public sealed partial class MainWindow
             };
         }
 
-        ErrorNotice.Message = $"{exception.Message.TrimEnd('.')}. Details are in crash.log.";
+        ErrorNotice.Message = exception.Message;
         ErrorNotice.IsOpen = true;
     }
 }

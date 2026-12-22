@@ -108,12 +108,14 @@ internal sealed partial class SettingsWindow
                 return;
             }
 
+            var keepsSessions = App.Instance.SessionPath != null;
+            var items = contents.ImportItems(keepsSessions).ToList();
             var confirm = new ContentDialog
             {
-                Title = "Import settings?",
-                Content = new TextBlock { Text = ImportSummary(contents, App.Instance.SessionPath != null), TextWrapping = TextWrapping.Wrap },
-                PrimaryButtonText = "Import settings",
-                CloseButtonText = "Cancel",
+                Title = items.Count > 0 ? "Import settings?" : "Nothing to import",
+                Content = ImportSummary(contents, items, keepsSessions),
+                PrimaryButtonText = items.Count > 0 ? "Import settings" : "",
+                CloseButtonText = items.Count > 0 ? "Cancel" : "Close",
                 DefaultButton = ContentDialogButton.Close,
                 XamlRoot = _page.XamlRoot,
             };
@@ -146,32 +148,45 @@ internal sealed partial class SettingsWindow
     private static string ImportDone(ImportResult result)
     {
         var done = result.Files > 0 ? $"Imported {Files(result.Files)}." : result.Session ? "Imported the window layout." : "No settings were imported.";
-        var windows = result.Session ? " The saved windows will open the next time Zinc starts." : "";
+        var windows = result.Session ? " Zinc will use these windows the next time it restores a session." : "";
         var skipped = result.Skipped > 0 ? $" Zinc skipped {Files(result.Skipped)} with unsupported names or paths." : "";
         return $"{done}{windows}{skipped} Your previous settings are in {Path.GetFileName(result.SafetyCopy)}.";
     }
 
     /// <summary>What an import will do, for the question before it.</summary>
-    private static string ImportSummary(BackupContents contents, bool keepsSessions)
+    private static FrameworkElement ImportSummary(BackupContents contents, List<string> items, bool keepsSessions)
     {
-        var from = contents.Made is { } made
-            ? $"This backup was made on {made.LocalDateTime:d}{(contents.Version != null ? $" by Zinc {contents.Version}" : "")}. "
-            : "";
-        var parts = new List<string>();
-        if (contents.Count("themes") is > 0 and var schemes)
+        static TextBlock Line(string text) => new() { Text = text, TextWrapping = TextWrapping.Wrap };
+
+        if (items.Count == 0)
         {
-            parts.Add(schemes == 1 ? "1 color scheme" : $"{schemes} color schemes");
+            return Line(contents.HasSession
+                ? "This backup only contains saved windows. This instance of Zinc can't restore them."
+                : "This backup has no settings Zinc can import.");
         }
 
-        if (contents.Count("shaders") is > 0 and var shaders)
+        var body = new StackPanel { Spacing = 12 };
+        if (contents.Made != null || contents.Version != null)
         {
-            parts.Add(shaders == 1 ? "1 shader" : $"{shaders} shaders");
+            var date = contents.Made?.LocalDateTime.ToString("D");
+            var version = contents.Version is { } v ? $"Zinc {v}" : null;
+            var heading = Line(date != null && version != null ? $"{date} ({version})" : date ?? version!);
+            heading.FontWeight = Microsoft.UI.Text.FontWeights.SemiBold;
+            body.Children.Add(heading);
         }
 
-        var includes = parts.Count > 0 ? $"The backup includes {JoinAnd(parts)}. " : "";
-        var windows = contents.HasSession && keepsSessions ? " The windows in the backup open the next time Zinc starts." : "";
-        return $"{from}{includes}Zinc will save your current settings in the backups folder next to config.toml before importing. " +
-            $"Only files with matching names will be replaced.{windows}";
+        body.Children.Add(Line(string.Join("\n", items.Select(item => $"• {item}"))));
+        if (contents.Files.Count > 0)
+        {
+            body.Children.Add(Line("Zinc backs up your current settings before replacing files with matching names. The backup goes in the backups folder next to config.toml."));
+        }
+
+        if (contents.HasSession && keepsSessions)
+        {
+            body.Children.Add(Line("Zinc will use these windows the next time it restores a session."));
+        }
+
+        return body;
     }
 
     /// <summary>A list in words, with a serial comma: "a", "a and b", "a, b, and c".</summary>

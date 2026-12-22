@@ -116,7 +116,7 @@ public sealed partial class MainWindow
     private async void CloseWorkspaces(IEnumerable<WorkspaceTab> tabs)
     {
         var list = tabs.ToList();
-        if (!await ConfirmClose(list.SelectMany(t => t.Workspace.Tabs).ToList(), list.Count == 1 ? "workspace" : "workspaces"))
+        if (!await ConfirmClose(list.SelectMany(t => t.Workspace.Tabs).ToList(), list.Count == 1 ? "workspace" : "workspaces", workspaces: list.Count))
         {
             return;
         }
@@ -282,26 +282,32 @@ public sealed partial class MainWindow
 
     // ---- export ----
 
-    private async Task ExportText(WorkspaceTab tab)
+    // Keep the original output for retries even if the active tab changes or closes.
+    private Task ExportText(WorkspaceTab tab) => SaveTabText(tab.Active.Control.ReadText());
+
+    private async Task SaveTabText(string text)
     {
-        var picker = new FileSavePicker { SuggestedFileName = "terminal", DefaultFileExtension = ".txt" };
-        picker.FileTypeChoices.Add("Text", [".txt"]);
-        // Unpackaged apps must tell the picker which window owns it.
-        WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(this));
+        SaveTextNotice.IsOpen = false;
+        RetrySaveTextButton.Command = null;
 
         try
         {
+            var picker = new FileSavePicker { SuggestedFileName = "terminal", DefaultFileExtension = ".txt" };
+            picker.FileTypeChoices.Add("Text", [".txt"]);
+            // Unpackaged apps must tell the picker which window owns it.
+            WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(this));
             var file = await picker.PickSaveFileAsync();
             if (file != null)
             {
-                await File.WriteAllTextAsync(file.Path, tab.Active.Control.ReadText());
+                await File.WriteAllTextAsync(file.Path, text);
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException)
         {
-            // A fire-and-forget task, so without this a failed save would vanish without a word.
-            Log.Crash("exporting text", ex);
-            ShowError(ex);
+            Log.Write($"couldn't save tab text: {ex.Message}");
+            SaveTextNotice.Message = ex.Message;
+            RetrySaveTextButton.Command = Run(() => _ = SaveTabText(text));
+            SaveTextNotice.IsOpen = true;
         }
     }
 }

@@ -263,6 +263,7 @@ public sealed partial class MainWindow : Window
 
         BuildNewTabMenu();
         SolidNoticeBacks();
+        SaveTextNotice.CloseButtonClick += (_, _) => RetrySaveTextButton.Command = null;
         SetUpConfigNotice();
         SetUpUpdateNotice();
         ApplyDividerColor();
