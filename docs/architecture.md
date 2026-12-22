@@ -1,6 +1,8 @@
 # How Zinc works
 
-If you're new to the codebase, start with how a workspace fits together, then follow a key press from the keyboard to the screen. If you're looking for a particular feature, skip to [Where things live](#where-things-live).
+If you're new to the codebase, start with how a workspace fits together, then follow a key press from the keyboard to the screen. If you're looking for a particular file, skip to [Where things live](#where-things-live).
+
+[Core](#what-goes-in-core) · [Terminal sessions](#terminal-sessions) · [Layout and panes](#layout-and-panes) · [Drawing](#drawing) · [UI thread](#the-ui-thread-and-the-dispatcher) · [WinUI quirks](#winui-quirks) · [Publishing](#the-published-app)
 
 For build instructions, see the [development guide](development.md). For installers and updates, see the [release guide](releasing.md).
 
@@ -108,7 +110,7 @@ Paths here are relative to [src/Zinc](../src/Zinc).
 
 ### The CLI, tests, and build
 
-[Zinc.Cli](../src/Zinc.Cli) builds `zn` with Native AOT. It compiles four files from [Zinc.Core/Cli](../src/Zinc.Core/Cli) as linked source (`CliProtocol`, `CliPipe`, `CliCommandLine`, and `CliText`). Keep those files independent of the rest of Core. The server runs in the app.
+[Zinc.Cli](../src/Zinc.Cli) builds `zn`, the command-line client. The server runs in the app. The client compiles four files from [Zinc.Core/Cli](../src/Zinc.Core/Cli) as linked source (`CliProtocol`, `CliPipe`, `CliCommandLine`, and `CliText`). Keep those files independent of the rest of Core.
 
 - [tests/Zinc.Tests](../tests/Zinc.Tests) includes unit tests, ABI checks against libghostty's type manifest, and session tests that run real shells on ConPTY.
 - [Zinc.Native.targets](../src/Zinc.Native.targets) copies the native DLLs and bundled ConPTY into the app and test projects.
@@ -155,7 +157,9 @@ When **you close the tab**, `ConPty.Dispose` terminates the process if the conso
 
 Never close the pseudoconsole on the reader thread. Windows can wait for that same thread to drain the output pipe. Closing on the UI thread can freeze the window while it waits.
 
-A resize, wheel event, or final block of output can still arrive during teardown. `TerminalSession.Dispose` sets `_disposed` and frees the native terminal under the same lock. Check `_disposed` **inside** the lock before touching the terminal, then return early or give the caller an empty result if it's closed. Code outside the session checks `IsDisposed` under that lock too. Add new public methods that access the terminal to [ClosedSessionTests](../tests/Zinc.Tests/ClosedSessionTests.cs).
+A resize, wheel event, or final block of output can still arrive during teardown. `TerminalSession.Dispose` sets `_disposed` and frees the native terminal under the same lock.
+
+Check `_disposed` **inside** the lock before touching the terminal. If it's closed, return early or give the caller an empty result. Code outside the session checks `IsDisposed` under that lock too. Add new public methods that access the terminal to [ClosedSessionTests](../tests/Zinc.Tests/ClosedSessionTests.cs).
 
 ## Keyboard input
 
@@ -346,6 +350,8 @@ An exception that escapes a `DispatcherQueue` callback or a `DispatcherQueueTime
 
 Guard the code after an `await` in an `async void` method too. It resumes on the dispatcher after the original call has returned. Native callbacks like the `MessageWindow` window procedure and background entry points like the ConPTY reader and exit threads catch exceptions themselves.
 
+Keep `await` outside unsafe contexts. [ClipboardText.cs](../src/Zinc/Terminal/ClipboardText.cs) and [TerminalControl.Drop.cs](../src/Zinc/Terminal/TerminalControl.Drop.cs) show how to separate asynchronous reads from unsafe code.
+
 Exceptions in XAML event handlers do reach `App.UnhandledException`, which marks them handled and shows the notice. Zinc sends errors from its handlers, including unobserved task exceptions, to `Log.Crash`. It writes `%APPDATA%\Zinc\crash.log` even with debug logging off.
 
 ### A frame can start while another frame waits
@@ -413,58 +419,90 @@ If that last `Unloaded` never arrives, the reference stays for the rest of the p
 
 ## WinUI quirks
 
-WinUI 3 has a lot of behavior you only find by running into it. These are the cases Zinc works around, grouped by where they bite.
-
 ### TabView
 
-- Its style defaults to `VerticalAlignment=Top`. Without `Stretch`, a TabView is only as tall as its tab strip, so the tab's content gets 0 pixels and its panes never start their sessions.
-- A TabViewItem applies `HorizontalContentAlignment` and `VerticalContentAlignment` to its header, not its content. `Stretch` there pushes the label above the icon.
-- Setting a TabViewItem's `Header` or `IconSource` replays the header's content transition, so the label slides in again, and decodes the icon again. So each tab has one `TabHeader` for good, with one `TextBlock` and a decoded icon per profile, shown and hidden through `Visibility`.
-- The inner list has entrance transitions, which make new tabs slide in after their terminal had already drawn. `DisableTabAnimations` clears them.
-- Lightweight styling set after the template has applied, like a tab's color, doesn't take until the item's `RequestedTheme` flips to the other theme and back, which makes it resolve its theme resources again.
+A workspace can open with a perfectly good tab strip and a blank terminal. Check the height of the `TabView` first. Its default `VerticalAlignment` is `Top`, which can leave the strip with all the available height. With no room for the content, the terminals never start. [MainWindow.xaml](../src/Zinc/MainWindow.xaml) uses `Stretch`.
+
+On a `TabViewItem`, `HorizontalContentAlignment` and `VerticalContentAlignment` affect the header. Setting them to `Stretch` can push the label above the icon without giving the terminal any more room.
+
+A few other symptoms come from the tab template.
+
+- **The icon blinks when focus moves between panes.** Replacing `Header` or `IconSource` replays the slide-in transition and decodes the icon again. [TabHeader](../src/Zinc/TabHeader.cs) updates one `TextBlock` in place and switches between cached profile icons using `Visibility`.
+- **A tab slides in after its terminal has already drawn.** `DisableTabAnimations` clears the transitions on the internal list.
+- **A new tab color only appears after switching themes.** If the template has already resolved its resources, changing the resource alone may have no visible effect. [MainWindow.TabMenu.cs](../src/Zinc/MainWindow.TabMenu.cs) briefly switches `RequestedTheme` to the other theme and back to force another lookup.
 
 ### The title bar
 
-Zinc keeps the standard caption buttons (`TitleBarHeightOption.Standard`, 32 pixels) with TabView's own strip of about 41 pixels, so the buttons are short and the tabs sit on the strip's bottom edge, as in File Explorer. Tall caption buttons would hang over the terminal.
+The main window keeps the standard 32-DIP caption buttons. The tabs sit along the bottom of the roughly 41-DIP strip, much like File Explorer. Tall caption buttons would extend over the terminal.
 
-The tab strip's `DragRegion` needs a `MinWidth` of at least the caption buttons' width (`AppWindow.TitleBar.RightInset` divided by the scale). Otherwise the tabs and the + and ▾ buttons slide under the caption buttons instead of shrinking and then scrolling.
+`UpdateCaptionInset` divides `AppWindow.TitleBar.RightInset` by the display scale and adds 48 DIPs for dragging. That minimum width on `DragRegion` keeps the tabs, add button, and profile menu clear of the caption buttons. As space runs out, the tabs shrink and then scroll.
 
-The empty part of the title bar refuses drops, because it's caption area to Windows, which shows the "not allowed" pointer over it. WinUI keeps putting the caption region back however you clear it, so tab drops are accepted over the tabs and the + and ▾ buttons only. The one way out is collapsing the title bar element, after which WinUI stops putting the region back. The auto-hidden title bar uses that to free the area with `ClearRegionRects`. After the title bar shows again, call `SetTitleBar` once it's in place, or the row isn't draggable.
+Windows treats the empty part of the strip as the window caption, so a dragged tab gets the unavailable pointer there. Drop targets include the tabs, add button, and profile menu. Clearing the caption region while the title bar is visible only works until WinUI restores it.
+
+That's why [the auto-hidden title bar](../src/Zinc/MainWindow.Chrome.cs) collapses the element before calling `ClearRegionRects`. When the bar slides back into place, call `SetTitleBar` again or the window won't drag from that row.
 
 ### Panels and controls
 
-- Panels like `Grid` have no `OnPointer*` overrides, so subscribe to `PointerPressed` and the rest instead.
-- Panels have no automation peer either, so an `AutomationProperties.Name` on a `Grid` reaches no screen reader. Items built from panels, like the sidebar's workspaces and the pane tabs, use `SelectableItemPeer`, which shows them as list items or tab items, where selecting one is a click.
-- A C# subclass of `SplitButton` gets no template and throws `0x800F1000`, even with `DefaultStyleKey` set. Change template parts from outside once they exist instead. An element that starts collapsed has no template at `Loaded`, but its first `SizeChanged` comes right after the template is built (`LikePlainButton` in `SettingsWindow.SchemesPage.cs`).
-- A standalone `ScrollBar` with `IndicatorMode.None` is hidden, not shown in full. Widen it with `VisualStateManager.GoToState(bar, "Expanded")`, as `ScrollViewer` does, which returns false until the template has applied. Zinc's bar (`Terminal/TerminalScrollBar.xaml`) is a copy of WinUI's default style with a few changes, because the default style's sizes are `StaticResource`s, which a bar's own resources can't override. The bar expands while the pointer is in a zone along the pane's right edge as wide as the expanded bar (16 DIPs, Windows Terminal's size), tracked by a `PointerMoved` handler that sees handled events too, because the bar handles its own pointer events. While the thumb is dragged or the bar is paging, it stays expanded until the button is released, even with the pointer off the pane.
-- `FontWeights` is `Microsoft.UI.Text.FontWeights`, and `Colors` is `Microsoft.UI.Colors`, not the UWP namespaces most examples online use.
-- C# doesn't allow `await` inside unsafe code, so async code that would sit next to it lives apart, like the clipboard helpers in `ClipboardText` and the drop reader in `TerminalControl.Drop.cs`.
+A `Grid` has no `OnPointer*` overrides. Subscribe to `PointerPressed` and the other events directly. A plain grid also lacks an automation peer, so a screen reader won't get its `AutomationProperties.Name`. [SelectableItemPeer](../src/Zinc/SelectableItemPeer.cs) exposes sidebar workspaces as list items and pane tabs as tab items. Selecting one through UI Automation performs the same action as clicking it.
+
+A C# subclass of `SplitButton` can fail with `0x800F1000` because it gets no template, even with `DefaultStyleKey` set. Zinc uses a regular split button and changes the template parts once they exist. If the button starts collapsed, `Loaded` can be too early. See how `LikePlainButton` in [SettingsWindow.SchemesPage.cs](../src/Zinc/SettingsWindow.SchemesPage.cs) also handles the first size change.
+
+When adapting older UWP examples, use the WinUI 3 namespaces for `Microsoft.UI.Text.FontWeights` and `Microsoft.UI.Colors`.
+
+### The terminal scrollbar
+
+On a standalone `ScrollBar`, `IndicatorMode.None` hides the bar. To show it at full width, [TerminalControl.Scrollbar.cs](../src/Zinc/Terminal/TerminalControl.Scrollbar.cs) asks `VisualStateManager.GoToState` for the `Expanded` state, just as `ScrollViewer` does. Wait for the call to succeed before recording the new state. It returns false until the template exists.
+
+[TerminalScrollBar.xaml](../src/Zinc/Terminal/TerminalScrollBar.xaml) adapts WinUI's default template because its sizes use static resources that local overrides can't change.
+
+The bar expands when the pointer comes within 16 DIPs of the terminal's right edge. Listen for handled `PointerMoved` events too, since the bar handles its own input. Once someone grabs the thumb or clicks to page through the output, keep the bar expanded until release or loss of pointer capture, even outside the pane.
 
 ### Windows and menus
 
-Flyouts and menus are separate popup windows, so a capture of the main window doesn't show them.
+If an Alt shortcut works but Windows still beeps, check [MenuKeySuppressor](../src/Zinc/MenuKeySuppressor.cs). Handling `KeyDown` leaves Windows free to look for a menu mnemonic. Zinc has no menu bar, so the lookup fails. The suppressor intercepts `WM_SYSCOMMAND` with `SC_KEYMENU` for those shortcuts while leaving Alt+Space and a bare Alt tap alone.
 
-Alt plus a character beeps, because handling `KeyDown` doesn't stop the window's default menu-mnemonic lookup, and with no menu bar that lookup beeps. `MenuKeySuppressor` swallows the `WM_SYSCOMMAND` with `SC_KEYMENU` that starts it. Alt+Space (the system menu) and a bare Alt tap still pass through.
+Flyouts and menus have their own popup windows. A capture of the main window won't include them.
 
-A new main window, the Settings window, and the welcome window start cloaked (`WindowCloak.cs`). DWM keeps a cloaked window off the screen while the window still renders, so the window shows up whole. Shown at once, the window would be black until its backdrop came up, and then show the bare backdrop while the first frame laid out its content. The main window uncloaks on the fourth XAML frame after its root's `Loaded`. The panes load during the first frame's layout and present their own pictures at that frame's end, but the backdrop can still show bare for a frame or two after that. The Settings and welcome windows are drawn by XAML alone, which builds them over a few frames that reach the screen a little later, so they uncloak at the first frame that comes at least 50 ms after the third (`WindowCloak.XamlSettle`). If a window hasn't drawn a second after it was shown, a timer uncloaks it anyway. Windows' open animation plays while the window is cloaked, so the window appears without the animation. Hiding the window and showing it again to replay the animation doesn't work, because the window then redraws its backdrop and flashes dark. The quick terminal isn't cloaked, because it fades in. Captures with PrintWindow see a cloaked window's content, so a script that waits for a window can't tell it's still hidden.
+### Showing the first frame
 
-## Pointer shape
+Show a window too early and you can see it turn from black to an empty backdrop before the controls appear. [WindowCloak](../src/Zinc/WindowCloak.cs) asks Desktop Window Manager to keep the window off screen while it renders. The timing depends on what draws the content.
 
-**A pointer that flickers back to the arrow is almost never Zinc's doing.** When any window changes anywhere, Windows asks windows for their pointer again, and every WinUI 3 window answers with the arrow until the pointer moves. Clearing WinUI's top-level class cursor doesn't stop the flicker, and it leaves stale pointers behind, so don't. With the debug log on, the palette's "Trace the pointer (15 s)" logs what set the shape in every window.
+| Window | When it appears |
+| --- | --- |
+| Main window | On the fourth XAML frame after the root loads. Terminals can present at the end of the first frame, but the bare backdrop can still show through for another frame or two. |
+| Settings and welcome | On the first frame at least 50 ms after the third frame (`WindowCloak.XamlSettle`). XAML draws all the content in these windows and needs a little longer. |
+| Quick terminal | Its own fade handles the transition, so it skips cloaking. |
 
-`InputNonClientPointerSource` border regions, which the quick terminal uses for its own resize edges, end the process on a window that isn't resizable (a FailFast with `0x8000FFFF`). The quick terminal turns `IsResizable` on before it sets them.
+A window that starts minimized might never draw. A one-second timer starts when the window becomes visible and removes the cloak even if the expected frames never arrive.
+
+The Windows opening animation plays behind the cloak. Hiding and showing the window again to replay it brings back the dark flash. A test script using the Windows PrintWindow API can capture a cloaked window, so a complete screenshot doesn't tell you when the user first saw it.
+
+### Pointer shape
+
+With debug logging on, run **Trace the pointer (15 s)** from the command palette and reproduce the flicker. [PointerTrace](../src/Zinc/PointerTrace.cs) records what set the pointer shape in each window.
+
+A change in another window can prompt Windows to ask for the pointer shape again. WinUI can answer with the arrow until the pointer moves. Clearing the top-level class cursor leaves stale pointers behind and doesn't fix the flicker.
+
+The [quick terminal](../src/Zinc/MainWindow.Quick.cs) sets `IsResizable` before [assigning border regions](../src/Zinc/MainWindow.QuickResize.cs) through `InputNonClientPointerSource`. Doing this in the other order can terminate the process with `0x8000FFFF`.
 
 ## The published app
 
-A release is a self-contained, trimmed publish. The first five of these settings in `src/Zinc/Zinc.csproj` matter only to a publish, so a `bin/` build never shows what goes wrong without them. Test a publish after changing them.
+A working `bin/` build can still produce an installer that fails at startup. After changing [Zinc.csproj](../src/Zinc/Zinc.csproj), [test a local package](releasing.md#testing-an-installer-locally) and check the publish log for `warning IL`.
 
-- **`EnableMsixTooling=true`.** Without it, `dotnet publish` of an unpackaged WinUI app leaves out `Zinc.pri` and the `.xbf` files, and the published exe dies at startup with `0xC000027B`.
-- **`TrimMode=partial`.** Only assemblies marked trimmable are trimmed (.NET and the Windows SDK projection), and everything else, Zinc's own assemblies included, stays whole. Reflection over framework types, such as `JsonSerializer` without source generation, can still break in a publish only, so check the publish log for `warning IL`.
-- **`PublishReadyToRun=true`.** Trimming rewrites the assemblies it trims and drops their precompiled ReadyToRun code. Without this setting, a publish JIT-compiles everything it runs at startup, the framework included, so it starts slower than a `bin/` build. With the setting, the publish compiles every assembly ahead of time again, which makes the download about a fifth bigger and shows the first window about a third sooner.
-- **`BuiltInComInteropSupport=true`.** Trimming turns built-in COM off, and the `[ComImport]` interfaces (such as the taskbar progress, the folder picker, console handoff, and the search for Visual Studio installs) then throw when they're used.
-- **The `DropUnusedFromPublish` target** leaves out the .NET debugger's files and WebView2, which Zinc doesn't use. Bring WebView2 back if a tab ever shows web content.
+### What changes during publish
 
-Two more choices affect every build.
+Zinc ships with its own .NET runtime and Windows App SDK. The app uses ReadyToRun. The `PublishZn` target publishes the command-line tool separately with Native AOT and puts `zn.exe` in the package's `bin` folder. That's why [publishing needs the C++ build tools](development.md#what-you-need) even though a regular build works without them.
 
-- The Windows App SDK comes as its component packages (WinUI, Foundation, InteractiveExperiences), not the `Microsoft.WindowsAppSDK` metapackage. The metapackage adds AI, ML, search, and widgets packages, which made the published app much bigger. Keep the component versions in step with the metapackage release they came from.
-- Solution builds can pass `Platform=AnyCPU` as a global property, which a project's own default can't override. A self-contained WinUI build then fails with "requires a supported Windows architecture", so the projects that run (the app, `zn`, and the tests) fall back to the `win-x64` runtime identifier. `Zinc.slnx` also maps every project to x64 explicitly, so that solution builds and project builds use the same output folder.
+| Setting or target | Why Zinc uses it |
+| --- | --- |
+| `EnableMsixTooling=true` | Even an unpackaged WinUI app needs `Zinc.pri` and the compiled XAML (`.xbf` files). Without them, startup fails with `0xC000027B`. |
+| `PublishTrimmed=true` and `TrimMode=partial` | Trim only assemblies marked as trimmable, including .NET and the Windows SDK projection. Zinc's assemblies stay intact, but reflection over framework types can still break. Check uses of `JsonSerializer` without source generation. |
+| `PublishReadyToRun=true` | Trimming removes precompiled code from the assemblies it rewrites. Compiling them again makes the download larger but saves work at startup. |
+| `BuiltInComInteropSupport=true` | Trimming disables built-in COM support by default. Zinc needs it for taskbar progress, the folder picker, console handoff, backdrop handling, and Visual Studio discovery. |
+| `DropUnusedFromPublish` | Removes debugger support files and WebView2. Revisit this target before adding a tab that displays web content. |
+
+### What affects every build
+
+Zinc references the WinUI, Foundation, and InteractiveExperiences components individually. The `Microsoft.WindowsAppSDK` metapackage also brings in AI, machine learning, search, and widgets packages. When upgrading, use the component versions from the same SDK release. Their version numbers can differ.
+
+A solution build can pass `Platform=AnyCPU` as a global property, which overrides a project's default. The Windows App SDK then needs a runtime identifier to pick the architecture for a self-contained app. Zinc, `zn`, and the tests fall back to `win-x64`. [Zinc.slnx](../Zinc.slnx) maps the projects to x64 so solution and project builds use the same output folders. For ARM64, [build the projects individually](development.md#building-for-arm64).
