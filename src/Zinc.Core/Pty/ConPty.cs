@@ -9,7 +9,7 @@ namespace Zinc.Pty;
 /// A child process attached to a Windows pseudoconsole (ConPTY).
 /// Output is delivered on a dedicated reader thread via <see cref="OutputReceived"/>.
 /// </summary>
-public sealed unsafe partial class ConPty : IDisposable
+public sealed unsafe partial class ConPty : IPty
 {
     private readonly nint _hpc;
     private readonly SafeFileHandle _inputWrite;
@@ -206,7 +206,7 @@ public sealed unsafe partial class ConPty : IDisposable
     public void Write(string text) => Write(Encoding.UTF8.GetBytes(text));
 
     /// <summary>Called under the terminal lock so mode 9001 and Kitty flags change together.</summary>
-    internal void UpdateInputMode(ReadOnlySpan<byte> output)
+    public void UpdateInputMode(ReadOnlySpan<byte> output)
     {
         if (Win32InputMode.FindChange(output) is { } enabled)
         {
@@ -218,10 +218,10 @@ public sealed unsafe partial class ConPty : IDisposable
         }
     }
 
-    internal bool Win32Input => _win32Input;
+    public bool Win32Input => _win32Input;
 
     /// <summary>Records for keys ConPTY would hold back, or null to send the bytes as they are.</summary>
-    internal byte[]? InputRecords(ReadOnlySpan<byte> data) => _win32Input ? Win32InputMode.EncodeKey(data) : null;
+    public byte[]? InputRecords(ReadOnlySpan<byte> data) => _win32Input ? Win32InputMode.EncodeKey(data) : null;
 
     public void WriteInput(ReadOnlySpan<byte> data) => Write(InputRecords(data) ?? data);
 
@@ -247,7 +247,7 @@ public sealed unsafe partial class ConPty : IDisposable
     /// Never hold that lock here, because conhost can be waiting for the reader to drain its output, and the
     /// reader needs the lock to do so.
     /// </summary>
-    internal bool ReadsConsoleRecords()
+    public bool ReadsConsoleRecords()
     {
         lock (ConsoleInputMode.Gate)
         {

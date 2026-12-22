@@ -40,6 +40,21 @@ dotnet build tests/Zinc.Tests/Zinc.Tests.csproj -p:Platform=ARM64
 
 The DLLs go in `native/arm64`. You'll need an ARM64 machine to run the app and tests. CI runs both architectures.
 
+### Off Windows
+
+Zinc only runs on Windows, but part of it builds on macOS and Linux, which is enough to work on `Zinc.Core` there. `src/Zinc.Platform.props` decides it. On Windows every project targets the Windows SDK, and anywhere else `Zinc.Core` and the tests build for plain .NET.
+
+```sh
+scripts/build/macos.sh         # libghostty-vt and the PTY helper, into native/macos-arm64
+dotnet test --project tests/Zinc.Tests
+```
+
+The tests that need Windows fail there (the registry, `cmd.exe`, and the sprite and shader DLLs, which aren't built for other platforms yet). Compare a run against one from before your change instead of expecting a clean pass.
+
+`scripts/dev/check-windows.sh` compile-checks the Windows build from the same machine: `Zinc.Core` and the tests for the Windows SDK, and the app's C#. It can't run any of it, and it can't see the XAML, so a change still needs a real build and `dotnet test` on Windows before it's done.
+
+[portability.md](portability.md) says what runs off Windows today and what's left.
+
 ## Running a dev build
 
 Zinc normally sends a second launch to the copy already using the same session file. Set `ZINC_CONFIG` in a fresh PowerShell session to run your build independently. The file doesn't need to exist yet.
@@ -287,6 +302,8 @@ The three native DLLs target `windows-gnu` so Zinc doesn't need to ship a C runt
 | `scripts/build/shader.ps1` | Builds the GLSL to HLSL translator (`zinc-shader.dll`) from `native-src/shader`, glslang, and SPIRV-Cross. |
 | `scripts/build/zig.ps1` | Shares Zig targets and retry logic across the native builds. |
 | `scripts/build/gen-keys.ps1` | Regenerates `GhosttyKey.g.cs`. |
+| `scripts/build/macos.sh` | Builds libghostty-vt and the PTY helper for macOS, into `native/macos-arm64`. |
+| `scripts/dev/check-windows.sh` | Compile-checks the Windows build on macOS or Linux. It runs nothing. |
 | `scripts/dev/vt-bench.cs` | Measures terminal parsing speed. |
 | `scripts/dev/export-reference.cs` | Exports the website reference and config schema. |
 | `scripts/dev/update-themes.ps1` | Refreshes `assets/themes` from iTerm2-Color-Schemes. Review the diff before committing. |

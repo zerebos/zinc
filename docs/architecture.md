@@ -70,7 +70,7 @@ Some existing handlers still make decisions themselves. If you're adding a secon
 
 [CoreReferencesTests](../tests/Zinc.Tests/CoreReferencesTests.cs) checks the compiled assembly for references to WinUI (`Microsoft.UI`), Windows UI types (`Windows.UI`), and Win2D (`Microsoft.Graphics.Canvas`). It can't tell whether a decision belongs in Core. That's a code review question.
 
-Core can call Windows APIs. Keep those calls in focused types like `ConPty`, `Keyboard`, and `UserPath`. Key bindings also use `VirtualKey`, and `KittyImages` uses the WinRT image decoder. In the app, keep Windows integrations in their own types too, like `TrayIcon`, `HotkeyListener`, `JumpListWriter`, and `TaskbarProgress`.
+Core can call Windows APIs. Keep those calls in focused types like `ConPty`, `Keyboard`, and `UserPath`. Core also builds for plain .NET off Windows ([portability.md](portability.md)), so it can't name WinRT types freely. Key bindings use Core's own `KeyCode`, which has the names and values of WinRT's `VirtualKey`, and the app casts to it. `KittyImages` uses the WinRT image decoder, which only the Windows build compiles. In the app, keep Windows integrations in their own types too, like `TrayIcon`, `HotkeyListener`, `JumpListWriter`, and `TaskbarProgress`.
 
 ## Where things live
 
@@ -81,12 +81,12 @@ Paths here are relative to [src/Zinc.Core](../src/Zinc.Core).
 | Area | Start here |
 | --- | --- |
 | Workspaces and panes | [Panes/](../src/Zinc.Core/Panes) for the tree, tab groups, initial layout, and workspace appearance. [Session/](../src/Zinc.Core/Session) for `session.json`, restoring layouts, recents, and reopening closed workspaces or windows. |
-| Terminal sessions | [Terminal/TerminalSession.cs](../src/Zinc.Core/Terminal/TerminalSession.cs) and its partials own the libghostty terminal, encoders, and `ConPty`. They handle callbacks, schemes, Find, prompt clicks, notifications, and command tracking. |
+| Terminal sessions | [Terminal/TerminalSession.cs](../src/Zinc.Core/Terminal/TerminalSession.cs) and its partials own the libghostty terminal, encoders, and the `IPty` that runs the program. They handle callbacks, schemes, Find, prompt clicks, notifications, and command tracking. |
 | Shell integration | `Terminal/ShellIntegration.cs` and `Terminal/ShellMarks.cs` work with the scripts in [assets/shell-integration](../assets/shell-integration). For starting directories, see `ShellDirectory`, `WorkspaceFolder`, and `NewTerminalStart`. |
-| Other terminal features | [Terminal/](../src/Zinc.Core/Terminal) also handles Kitty images, links, file drops, and benchmark workloads. |
+| Other terminal features | [Terminal/](../src/Zinc.Core/Terminal) also handles Kitty images, links, file drops, and benchmark workloads. `FrameReader.cs` reads a frame into cells with their final colors for a renderer that isn't Win2D. `TerminalRenderer.ReadRow` in the app still does the same work by the same rules, so change both until they're joined. |
 | Ghostty bindings | [Ghostty/](../src/Zinc.Core/Ghostty) contains `Native.cs`, the version check in `LibraryVersion.cs`, and `Sprites.cs`. Regenerate `GhosttyKey.g.cs` with `scripts/build/gen-keys.ps1`. |
-| Windows integration | [Pty/](../src/Zinc.Core/Pty) handles the pseudoconsole, child process, reader thread, environment, default terminal, user `PATH`, and install cleanup. [Shell/](../src/Zinc.Core/Shell) covers Explorer and jump list content. |
-| Input and commands | [Input/](../src/Zinc.Core/Input) for key bindings, sequences, and `Actions.cs`. [Commands/](../src/Zinc.Core/Commands) for palette filtering and history. |
+| Windows integration | [Pty/](../src/Zinc.Core/Pty) handles the pseudoconsole, child process, reader thread, environment, default terminal, user `PATH`, and install cleanup. `IPty.cs` is what a session needs from a pseudoterminal, and `PseudoTerminal.Start` makes this platform's: `ConPty` on Windows, and `PosixPty` in the builds off Windows. [Shell/](../src/Zinc.Core/Shell) covers Explorer and jump list content. |
+| Input and commands | [Input/](../src/Zinc.Core/Input) for key bindings, sequences, `Actions.cs`, and `KeyCode`, the type keys have in Core. [Commands/](../src/Zinc.Core/Commands) for palette filtering and history. |
 | Settings and profiles | `Config.cs` holds resolved settings. `ConfigFile.cs` reads profiles and renamed keys, `ConfigEditor.cs` edits the file in place, `ProfileDiscovery.cs` finds shells, and `ShellResolver.cs` picks one to start. |
 | Settings editors | [Settings/](../src/Zinc.Core/Settings) for the catalog, settings writer, shortcut editor, and scheme files. [Shaders/](../src/Zinc.Core/Shaders) for the shader library. |
 | App-wide services | Look in the project root for `Log.cs`, `AppFolders.cs`, `FirstRun.cs`, `UpdateFeed.cs`, `ReleaseNotes.cs`, and `ReferenceExport.cs`. |
@@ -120,7 +120,7 @@ Paths here are relative to [src/Zinc](../src/Zinc).
 
 ## Terminal sessions
 
-Each running terminal has a [TerminalSession](../src/Zinc.Core/Terminal/TerminalSession.cs). It owns the libghostty terminal that tracks what's on screen and the [ConPty](../src/Zinc.Core/Pty/ConPty.cs) that connects it to the program. The program can keep writing output while another tab has focus.
+Each running terminal has a [TerminalSession](../src/Zinc.Core/Terminal/TerminalSession.cs). It owns the libghostty terminal that tracks what's on screen and the [ConPty](../src/Zinc.Core/Pty/ConPty.cs) that connects it to the program. The session holds it as an [IPty](../src/Zinc.Core/Pty/IPty.cs), and this guide says `ConPty` because that's the one Windows gets. The program can keep writing output while another tab has focus.
 
 ### Starting a session
 

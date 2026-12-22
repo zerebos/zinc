@@ -106,7 +106,7 @@ public sealed partial class TerminalControl
         {
             // Typing in the find box, where only our own shortcut applies (Find again refocuses the box).
             var chord = Keyboard.State.Capture();
-            if (_keybindings.TryGet(new KeyChord(e.Key, chord.Ctrl, chord.Alt, chord.Shift), out var own) &&
+            if (_keybindings.TryGet(new KeyChord((KeyCode)e.Key, chord.Ctrl, chord.Alt, chord.Shift), out var own) &&
                 own.Action == TerminalAction.Find)
             {
                 OpenSearch();
@@ -137,10 +137,10 @@ public sealed partial class TerminalControl
         }
 
         var status = e.KeyStatus;
-        var key = KeyMap.FromScanCode(status.ScanCode, status.IsExtendedKey, e.Key);
+        var key = KeyMap.FromScanCode(status.ScanCode, status.IsExtendedKey, (KeyCode)e.Key);
         session.ForgetKeyPress(key); // a binding can take this press before the encoder sees it
         var state = Keyboard.State.Capture();
-        var pressed = new KeyChord(e.Key, state.Ctrl, state.Alt, state.Shift);
+        var pressed = new KeyChord((KeyCode)e.Key, state.Ctrl, state.Alt, state.Shift);
 
         // A key sequence's leader, or a key after it (see TerminalControl.Sequences.cs).
         if (HandleSequenceKey(pressed, status.WasKeyDown, session) is not (KeyStep.NotMine or KeyStep.PassThrough))
@@ -183,7 +183,7 @@ public sealed partial class TerminalControl
             state.WithoutCtrlAlt().Translate((uint)vk, status.ScanCode),
             state.WithoutCtrlAlt().WithoutShift().Translate((uint)vk, status.ScanCode));
 
-        var win32 = KeyMap.Win32Key(e.Key, status.ScanCode, status.IsExtendedKey, press.Text);
+        var win32 = KeyMap.Win32Key((KeyCode)e.Key, status.ScanCode, status.IsExtendedKey, press.Text);
         if (!session.SendKeyPress(press, win32))
         {
             _traceExpect = press.Text;
@@ -227,7 +227,7 @@ public sealed partial class TerminalControl
         }
 
         var status = e.KeyStatus;
-        var key = KeyMap.FromScanCode(status.ScanCode, status.IsExtendedKey, e.Key);
+        var key = KeyMap.FromScanCode(status.ScanCode, status.IsExtendedKey, (KeyCode)e.Key);
         if (session.SendKeyRelease(key, Keyboard.State.Capture().Mods))
         {
             e.Handled = true;

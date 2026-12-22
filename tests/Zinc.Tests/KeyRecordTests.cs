@@ -2,7 +2,6 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.RegularExpressions;
-using Windows.System;
 using Zinc.Ghostty;
 using Zinc.Input;
 using Zinc.Terminal;
@@ -54,7 +53,7 @@ public class KeyRecordTests
     /// Presses and releases a key the way TerminalControl does, given what a US layout types for it with every held
     /// modifier, with Ctrl and Alt released, and with Shift released too.
     /// </summary>
-    private static void PressAndRelease(TerminalSession session, VirtualKey vk, uint scanCode, GhosttyKey key,
+    private static void PressAndRelease(TerminalSession session, KeyCode vk, uint scanCode, GhosttyKey key,
         string text, string noCtrlAlt, string unshifted, bool shift = false, bool ctrl = false)
     {
         var mods = (shift ? GhosttyMods.Shift : 0) | (ctrl ? GhosttyMods.Ctrl : 0);
@@ -66,10 +65,10 @@ public class KeyRecordTests
     /// <summary>The keys that VT input can't carry to a program that reads console records, like PSReadLine.</summary>
     private static void PressKeysVtInputLoses(TerminalSession session)
     {
-        PressAndRelease(session, VirtualKey.Enter, 0x1C, GhosttyKey.Enter, "\r", "\r", "\r", shift: true);
-        PressAndRelease(session, VirtualKey.Enter, 0x1C, GhosttyKey.Enter, "\n", "\r", "\r", ctrl: true);
-        PressAndRelease(session, VirtualKey.Space, 0x39, GhosttyKey.Space, " ", " ", " ", ctrl: true);
-        PressAndRelease(session, VirtualKey.A, 0x1E, GhosttyKey.A, "\x01", "A", "a", shift: true, ctrl: true);
+        PressAndRelease(session, KeyCode.Enter, 0x1C, GhosttyKey.Enter, "\r", "\r", "\r", shift: true);
+        PressAndRelease(session, KeyCode.Enter, 0x1C, GhosttyKey.Enter, "\n", "\r", "\r", ctrl: true);
+        PressAndRelease(session, KeyCode.Space, 0x39, GhosttyKey.Space, " ", " ", " ", ctrl: true);
+        PressAndRelease(session, KeyCode.A, 0x1E, GhosttyKey.A, "\x01", "A", "a", shift: true, ctrl: true);
     }
 
     [Fact]
@@ -99,11 +98,11 @@ public class KeyRecordTests
         using var s = SessionTests.ConsoleProgram("[Console]::Write(\"ready`r`n\"); Start-Sleep 30");
         s.WaitForScreen("ready");
         var ctrlA = new KeyPress(GhosttyKey.A, false, false, true, false, GhosttyMods.Ctrl, "\x01", "a", "a");
-        Assert.NotEmpty(s.Session.EncodeKeyPress(ctrlA, KeyMap.Win32Key(VirtualKey.A, 0x1E, false, "\x01")));
+        Assert.NotEmpty(s.Session.EncodeKeyPress(ctrlA, KeyMap.Win32Key(KeyCode.A, 0x1E, false, "\x01")));
         Assert.StartsWith("\e[65;30;1;0;", Encoding.ASCII.GetString(s.Session.EncodeKeyRelease(GhosttyKey.A, GhosttyMods.Ctrl)));
 
         // The release of this press went to another window, and the key's next press took another path.
-        s.Session.EncodeKeyPress(ctrlA, KeyMap.Win32Key(VirtualKey.A, 0x1E, false, "\x01"));
+        s.Session.EncodeKeyPress(ctrlA, KeyMap.Win32Key(KeyCode.A, 0x1E, false, "\x01"));
         s.Session.ForgetKeyPress(GhosttyKey.A);
         Assert.Empty(s.Session.EncodeKeyRelease(GhosttyKey.A, GhosttyMods.None));
     }
@@ -114,7 +113,7 @@ public class KeyRecordTests
         using var s = SessionTests.ConsoleProgram("[Console]::WriteLine('ready'); Start-Sleep 30");
         s.WaitForScreen("ready");
         var press = new KeyPress(GhosttyKey.A, false, false, true, false, GhosttyMods.Ctrl, "\x01", "a", "a");
-        var win32 = KeyMap.Win32Key(VirtualKey.A, 0x1E, false, "\x01");
+        var win32 = KeyMap.Win32Key(KeyCode.A, 0x1E, false, "\x01");
         string Down() => Encoding.ASCII.GetString(s.Session.EncodeKeyPress(press, win32));
         string Up() => Encoding.ASCII.GetString(s.Session.EncodeKeyRelease(press.Key, press.Mods));
 
@@ -145,7 +144,7 @@ public class KeyRecordTests
         using var s = SessionTests.ConsoleProgram("[Console]::WriteLine('ready'); Start-Sleep 30");
         s.WaitForScreen("ready");
         var press = new KeyPress(GhosttyKey.A, false, false, true, false, GhosttyMods.Ctrl, "\x01", "a", "a");
-        var win32 = KeyMap.Win32Key(VirtualKey.A, 0x1E, false, "\x01");
+        var win32 = KeyMap.Win32Key(KeyCode.A, 0x1E, false, "\x01");
         var encoded = new TaskCompletionSource<byte[]>(TaskCreationOptions.RunContinuationsAsynchronously);
         var key = new Thread(() =>
         {
@@ -220,7 +219,7 @@ public class KeyRecordTests
             """);
         s.WaitForScreen("xxxx");
         var press = new KeyPress(GhosttyKey.ArrowUp, false, false, false, false, GhosttyMods.None, "", "", "");
-        var win32 = KeyMap.Win32Key(VirtualKey.Up, 0x48, true, "");
+        var win32 = KeyMap.Win32Key(KeyCode.Up, 0x48, true, "");
         for (var i = 0; i < 50; i++)
         {
             Assert.True(s.Session.SendKeyPress(press, win32), $"press {i}");
@@ -237,7 +236,7 @@ public class KeyRecordTests
             environment: new Dictionary<string, string?> { ["PROMPT"] = ShellIntegration.CmdPrompt(null) });
         s.WaitForScreen(">");
         s.Session.SendInput("echo hi");
-        PressAndRelease(s.Session, VirtualKey.Enter, 0x1C, GhosttyKey.Enter, "\r", "\r", "\r");
+        PressAndRelease(s.Session, KeyCode.Enter, 0x1C, GhosttyKey.Enter, "\r", "\r", "\r");
         s.WaitForScreen(new Regex(@"hi\r?\n.*>", RegexOptions.Singleline));
 
         var command = Assert.Single(s.Session.Commands(), c => c.Text == "echo hi");
