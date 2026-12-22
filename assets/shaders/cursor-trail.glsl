@@ -1,4 +1,4 @@
-// Zinc: cursor-trail. A short streak follows the cursor when it jumps.
+// Zinc: cursor-trail. The cursor leaves a fading trail when it jumps.
 // When the cursor jumps (a new line, a click, an editor's motion), a streak in its color follows it there and fades
 // in a quarter of a second. Typing (moving one cell) leaves none.
 // Animated: it uses time, so it redraws every refresh while the terminal may animate.

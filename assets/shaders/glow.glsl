@@ -1,4 +1,4 @@
-// Zinc: glow. Bright text bleeds a soft light into its surroundings, as on a phosphor screen.
+// Zinc: glow. Adds a soft glow around bright text.
 // Still: drawn only when the terminal changes.
 
 const float INTENSITY = 0.45;       // how strong the glow is

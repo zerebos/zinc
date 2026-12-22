@@ -1,4 +1,4 @@
-// Zinc: cursor-glow. A soft halo of the cursor's own color around it, easy to find on a busy screen.
+// Zinc: cursor-glow. A soft glow makes the cursor easier to spot.
 // Still: drawn only when the terminal changes (the cursor moving is a change).
 
 const float RADIUS = 18.0;          // how far the halo reaches, in pixels at 100% scale
