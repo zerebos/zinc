@@ -1,6 +1,6 @@
-## What this changes
+## What changed and why
 
-<!-- What it does and why. Link the issue or discussion for a feature or a big refactor. -->
+<!-- For a new feature or big refactor, link the issue or discussion. Include a screenshot for visible changes. -->
 
 ## Type of change
 
@@ -13,19 +13,25 @@
 - [ ] Docs
 - [ ] Other: <!-- what -->
 
-## How it was tested
+## Testing
 
-<!-- What you ran or tried, and with which settings if it touches the layout or the window's chrome. Say what you couldn't test, such as hover or the pointer's shape. For a visible change, add a screenshot. -->
+<!-- What did you try? For layout or window changes, include the settings you tested. Mention anything you couldn't check. -->
 
-- [ ] `dotnet build Zinc.slnx --no-incremental` has 0 warnings, and `dotnet test` passes
-- [ ] A line in `CHANGELOG.md` under Unreleased, if users would notice the change
+- [ ] `dotnet build Zinc.slnx --no-incremental` finished with no warnings
+- [ ] `dotnet test` passed
+
+## Documentation
+
+- [ ] I added an entry under Unreleased in `CHANGELOG.md` if users would notice the change
 - [ ] `docs/architecture.md` and `docs/development.md` still match the code
 
 ## AI disclosure
 
-<!-- AI_POLICY.md has the full expectation. Check the one that applies. -->
+<!-- Check one. If AI wrote or substantially shaped the work, name the tool and describe its contribution below. See https://github.com/zerebos/zinc/blob/main/AI_POLICY.md -->
 
-- [ ] I didn't use AI for this, beyond simple autocomplete or asking questions
-- [ ] AI wrote or shaped part of this, and I read and tested all of it myself. Tool and how much: <!-- e.g. "Claude Code wrote the first draft of the parser" -->
-- [ ] An agent generated part or all of this, and I didn't review all of it, so it may be closed unless someone takes it over. What it generated, and what I checked: <!-- describe -->
-- [ ] An agent opened this on its own, and no person reviewed it before it was sent
+- [ ] No AI disclosure needed (includes autocomplete, spellchecking, and asking questions)
+- [ ] AI wrote or substantially shaped part of this contribution. I reviewed and tested it myself.
+- [ ] I haven't reviewed all of the AI-generated work. I've listed what I checked and what I haven't reviewed.
+- [ ] An agent opened this pull request on its own without human review.
+
+<!-- Example: Claude Code wrote the first draft of the parser. I rewrote the error handling. -->

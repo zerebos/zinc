@@ -1,44 +1,65 @@
 # Contributing to Zinc
 
-Thanks for wanting to help. Zinc has one maintainer, so this page is mostly about making sure your time and mine go to things that will land.
+Thank you for helping out with Zinc!
 
 ## Before you start
 
-Bug fixes and small changes can go straight to a pull request. For a new feature or a big refactor, open an issue or start a discussion first and say what you have in mind. A feature can be a good idea and still not fit Zinc, and it's better to find that out before you've written it.
+**Bug fixes and small changes** can go straight to a pull request. If nobody's reported the bug yet, a short issue helps too. It gives other people who run into the same problem somewhere to follow the fix.
 
-If you're fixing a bug nobody has reported yet, a short issue alongside the pull request helps too, because it says what was wrong in a user's words.
+**For a new feature or a big refactor**, [open an issue](https://github.com/zerebos/zinc/issues/new/choose) or [start a discussion](https://github.com/zerebos/zinc/discussions) first. Tell me what you're trying to do and what's getting in the way. I maintain Zinc on my own, and I'd hate for you to spend a weekend building something I can't merge.
 
 ## Reporting a bug
 
-Use the bug report form. It asks for the version from Settings > About, your Windows build, and the shell you were using, because most of Zinc's bugs depend on at least one of those.
+If you've found a security problem, [report it privately](SECURITY.md#reporting-a-problem).
 
-A debug log helps more than anything else. Turn it on in Settings > Advanced > Troubleshooting, make the bug happen, then copy the log from the same place and paste it into the report. For a pointer that flickers or shows the wrong shape, also run "Trace the pointer (15 s)" from the command palette while it happens, because that's the only way to see those bugs in a log.
+For other bugs, use the [bug report form](https://github.com/zerebos/zinc/issues/new?template=bug_report.yml). Include the steps to reproduce the problem. If it only happens in one shell or with a particular command, that's especially helpful.
 
-Security problems don't go in public issues. [SECURITY.md](SECURITY.md) says where they go.
+You'll find your Zinc version under `Settings > About`. Run `winver` to get your Windows version and build number.
+
+### Including a debug log
+
+1. Turn on **Debug log** under `Settings > Advanced > Troubleshooting`.
+2. Reproduce the problem.
+3. Go back to Troubleshooting and click **Copy log**. You can turn logging off now.
+4. Check the log for anything you'd rather keep private (like folder names or window titles) before pasting it into the report.
+
+**If the pointer flickers or changes to the wrong shape**, turn on logging first. That adds **Trace the pointer (15 s)** to the command palette (`Ctrl+Shift+P`). Run it just before reproducing the problem so you can catch it in those 15 seconds.
 
 ## Working on the code
 
-[docs/development.md](docs/development.md) covers what to install, building, running a dev build next to an installed Zinc, and testing. [docs/architecture.md](docs/architecture.md) explains how Zinc works inside and the rules the code relies on. Read the section for the area you're changing first, because most of those rules exist to stop a bug that's already happened once.
+The [development guide](docs/development.md) covers building Zinc, [running it alongside an installed copy](docs/development.md#running-a-dev-build), testing, and [code style](docs/development.md#code-style).
 
-Before you open a pull request:
+Before changing an area, read the relevant section of the [architecture guide](docs/architecture.md). A lot of the rules in there came from bugs we've already fixed once.
 
-- `dotnet build Zinc.slnx --no-incremental` has 0 warnings, and `dotnet test` passes. CI checks both.
-- If your change makes a section of `docs/architecture.md` or `docs/development.md` wrong, fix the section in the same pull request.
-- A change users would notice gets a line in `CHANGELOG.md` under `## Unreleased`.
-- Text in the app (labels, settings descriptions, notices, errors, `zn`'s output) follows [docs/ux-writing.md](docs/ux-writing.md). The README, the docs, the changelog, code comments, and commit messages follow [docs/writing.md](docs/writing.md).
-- If the change touches the layout or the window's chrome, say which settings you tried it with. `docs/development.md` lists the ones that change the chrome.
-- Say what you couldn't test. Hover, the pointer's shape, and real mouse input can't be scripted, and that's fine, as long as the pull request says so.
+For text in the app or `zn`, follow the [interface writing guide](docs/ux-writing.md). For documentation, release notes, code comments, and commit messages, see [Writing for Zinc](docs/writing.md).
 
-The code style is in [docs/development.md](docs/development.md#code-style).
+## Opening a pull request
+
+Run both commands before opening a pull request. The tests don't build the app, so they can pass even if Zinc won't compile.
+
+```powershell
+dotnet build Zinc.slnx --no-incremental
+dotnet test
+```
+
+The build should finish with no warnings and all tests should pass. CI checks both.
+
+- Explain what changed and why. Link the issue or discussion for a new feature or big refactor.
+- Describe what you tested and anything you couldn't check, like how the pointer behaves on hover. Include a screenshot for visible changes.
+- For changes to the layout, tabs, sidebar, or window controls, mention [which settings you tried](docs/development.md#testing).
+- If users will notice the change, add a line under [Unreleased](CHANGELOG.md#unreleased).
+- Update the architecture and development guides in the same pull request if they're out of date after your change.
 
 ## AI use
 
-AI tools are welcome, as long as a person stands behind and understands every contribution. [AI_POLICY.md](AI_POLICY.md) says when to mention that you used AI, what to check before you send something, and why pull requests that ignore it are closed without review.
+AI tools are welcome for code and text. If AI wrote or substantially shaped an issue, comment, or pull request, name the tool and say what it did. Review and submit the work yourself. Test any changes before you send them.
+
+Read the [AI policy](AI_POLICY.md) before contributing with AI. Pull requests that ignore it are closed without review.
 
 ## Commit messages
 
-You don't have to match a style. For reference, the history uses short, lowercase subjects in the imperative, with no trailing period, like `add the config schema` or `fix powerline triangles`, and a body only when the reason isn't obvious. A squashed pull request may get its message reworded to fit when it's merged.
+You don't have to follow a particular format. I usually use a short, lowercase subject like `fix powerline triangles` and add a body if the reason isn't obvious from the diff. I may reword the message when squashing a pull request.
 
 ## License
 
-Zinc is licensed under [Apache-2.0](LICENSE), and contributions come in under the same license (its section 5). There's nothing extra to sign.
+Zinc is licensed under [Apache-2.0](LICENSE), and contributions come in under the same license (section 5). There's nothing extra to sign.

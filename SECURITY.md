@@ -2,14 +2,22 @@
 
 ## Reporting a problem
 
-Please don't report a security problem in a public issue. Use GitHub's private reporting instead, from the [Security tab](https://github.com/zerebos/zinc/security/advisories/new). Only the maintainer sees the report, and you can talk it through there.
+[Report a security problem privately on GitHub](https://github.com/zerebos/zinc/security/advisories/new). Please keep the details out of public issues and discussions.
 
-Say what's affected, how to reproduce it, and the version from Settings > About. A debug log helps, but check it first, because it can contain folder names and window titles from your machine.
-
-## Supported versions
-
-Fixes go into the latest release. Zinc updates itself, so that's the version almost everyone has. Older releases and the `0.1.0-dev` test builds don't get fixes.
+Tell me which part of Zinc is affected, how to reproduce the problem, and which version you're using (`Settings > About`). If you include a debug log, check it for private details like folder names and window titles first.
 
 ## What counts
 
-Anything that lets a program, a file, or a web page do more than it should through Zinc is worth reporting. One example is a terminal sequence that runs a command, reads the clipboard without asking, or writes a file. A link that opens something it shouldn't counts too, and so does `zn`'s pipe accepting commands from another user. Zinc's own update path and installer count too.
+If a program, file, or web page can do something through Zinc that you didn't give it permission to do, I'd like to hear about it. Here are a few examples.
+
+- Terminal output runs a command, reads the clipboard, or writes a file without permission.
+- Clicking a link opens something other than the intended destination.
+- Another user on the same PC can send commands to your Zinc session through `zn`.
+
+Security issues in the installer and update process count too.
+
+## Supported versions
+
+Security fixes go into the latest release. Older releases and test builds don't receive fixes.
+
+If you used the installer, you can check for updates under `Settings > About > Updates`. If you're using a portable copy, [download the latest zip](https://github.com/zerebos/zinc/releases/latest) and extract it to a new folder.
