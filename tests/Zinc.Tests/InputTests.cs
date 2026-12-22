@@ -6,6 +6,20 @@ namespace Zinc.Tests;
 
 public class KeyDecisionTests
 {
+    [Fact]
+    public void AWin32KeyCarriesWhatWindowsReported()
+    {
+        // Ctrl+Shift+A on a US layout types ^A, and the release repeats it.
+        var key = KeyMap.Win32Key(KeyCode.A, 0x1E, extended: false, "\x01");
+        Assert.Equal(((ushort)0x41, (ushort)0x1E, (byte)0, (byte)1, (ushort)1),
+            (key.VirtualKey, key.ScanCode, key.Extended, key.HasUnicodeChar, key.UnicodeChar));
+
+        // A dead key leaves the character to the encoder, and a key with no text says it typed none.
+        Assert.Equal(0, KeyMap.Win32Key(KeyCode.Number6, 0x07, false, null).HasUnicodeChar);
+        var up = KeyMap.Win32Key(KeyCode.Up, 0x48, extended: true, "");
+        Assert.Equal((1, 1, 0), (up.Extended, up.HasUnicodeChar, up.UnicodeChar));
+    }
+
     // Shorthand: what the layout produces with all mods / without Ctrl+Alt / unshifted.
     private static KeyPress Key(GhosttyKey key, string? text, string? noCtrlAlt, string? unshifted,
         bool shift = false, bool ctrl = false, bool alt = false, bool repeat = false)

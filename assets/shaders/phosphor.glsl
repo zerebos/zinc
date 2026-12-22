@@ -1,5 +1,5 @@
-// Zinc: phosphor. A one-color screen in Lit Cell's green, glowing a little.
-// Every color becomes a shade of it, bright text glows a little, and the background keeps a faint green cast.
+// Zinc: phosphor. Give the terminal the green glow of an old phosphor display.
+// Every color becomes a shade of Lit Cell's green, including a faint tint in the background.
 // Still: drawn only when the terminal changes.
 // For amber, set PHOSPHOR to vec3(1.0, 0.69, 0.25).
 

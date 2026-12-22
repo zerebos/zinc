@@ -135,7 +135,7 @@ public class SessionTests
     /// A Windows PowerShell child that runs <paramref name="script"/> after defining <c>Show</c>, which writes text with
     /// each control character as <c>&lt;n&gt;</c>, so ESC shows on the screen instead of starting a sequence.
     /// </summary>
-    private static TestSession ConsoleProgram(string script) => new(
+    internal static TestSession ConsoleProgram(string script) => new(
         "powershell.exe -NoLogo -NoProfile -EncodedCommand " + Convert.ToBase64String(Encoding.Unicode.GetBytes(
             "function Show($s) { ($s.ToCharArray() | ForEach-Object { if ([int]$_ -lt 32 -or [int]$_ -eq 127) { \"<$([int]$_)>\" } else { \"$_\" } }) -join '' }\n" + script)),
         cols: 200);
@@ -378,16 +378,17 @@ public class SessionTests
 
     private static string Joined(List<byte[]> replies) => string.Concat(replies.Select(Encoding.UTF8.GetString));
 
-    private sealed class TestSession : IDisposable
+    internal sealed class TestSession : IDisposable
     {
         private readonly TaskCompletionSource<uint> _exit = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        public TestSession(string commandLine, ushort cols = 80, ushort rows = 24)
+        public TestSession(string commandLine, ushort cols = 80, ushort rows = 24,
+            IReadOnlyDictionary<string, string?>? environment = null)
         {
             Session = new TerminalSession(cols, rows, TerminalTheme.Default);
             Session.Resize(cols, rows, 8, 16);
             Session.ProcessExited += code => _exit.TrySetResult(code);
-            Session.Start(commandLine, Environment.CurrentDirectory, cols, rows);
+            Session.Start(commandLine, Environment.CurrentDirectory, cols, rows, environment);
         }
 
         public TerminalSession Session { get; }

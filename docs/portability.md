@@ -7,7 +7,7 @@ The experiments behind it (an Uno window that draws a terminal with Skia, a head
 ## What works now
 
 - **`Zinc.Core` and the tests build for plain .NET** anywhere but Windows (`src/Zinc.Platform.props`). On Windows nothing about the build changes.
-- **The PTY is an interface.** `TerminalSession` holds an `IPty` and gets it from `PseudoTerminal.Start`, which makes `ConPty` on Windows and `PosixPty` elsewhere. `PosixPty` uses a 40-line C helper (`native-src/pty/zinc_pty.c`) for the fork and exec, because a .NET process can't fork safely from managed code.
+- **The PTY is an interface.** `TerminalSession` holds an `IPty` and gets it from `PseudoTerminal.Start`, which makes `ConPty` on Windows and `PosixPty` elsewhere. The interface also carries what the session asks about ConPTY's Win32 input mode, which `PosixPty` answers as always off. `PosixPty` uses a 40-line C helper (`native-src/pty/zinc_pty.c`) for the fork and exec, because a .NET process can't fork safely from managed code.
 - **Key bindings use Core's own `KeyCode`**, an enum with the names and values of WinRT's `VirtualKey`. The app casts to it where a WinRT key comes in. Decoding PNGs for Kitty images is the one WinRT use left in Core.
 - **`FrameReader` reads a frame for any renderer.** It turns libghostty's render state into cells with their final colors, with no UI types. A Skia renderer draws from it in the spike this work came from.
 
@@ -15,7 +15,7 @@ libghostty needed no changes. The pinned release builds as a macOS library with 
 
 ## How it was checked
 
-- **`dotnet test` on macOS.** 1,789 of 1,923 tests pass. The 123 that fail failed before this work too, or are tests added since that need Windows, and all of them need Windows: the registry (`InstallTests`, `UserPathTests`, `DefaultTerminalTests`), `cmd.exe` and Windows paths (`SessionTests`, `ShellInjectionTests`, `LaunchRequestTests`), and the sprite and shader DLLs, which aren't built for macOS (`SpriteTests`, `ShaderTests`). Every commit was held to that same list of failures.
+- **`dotnet test` on macOS.** 1,795 of 1,937 tests pass. The 131 that fail failed before this work too, or are tests added since that need Windows, and all of them need Windows: the registry (`InstallTests`, `UserPathTests`, `DefaultTerminalTests`), `cmd.exe` and Windows paths (`SessionTests`, `ShellInjectionTests`, `LaunchRequestTests`), and the sprite and shader DLLs, which aren't built for macOS (`SpriteTests`, `ShaderTests`). Every commit was held to that same list of failures.
 - **`scripts/dev/check-windows.sh`.** It compiles the Windows build of Core, the tests, and the app's C# on the Mac. It caught one real break along the way, a macOS-only file that had leaked into the Windows build.
 - **The spike app.** It runs a real shell in an Uno window with one terminal drawn in Skia, and held 60 frames a second on every benchmark workload before and after it moved to `FrameReader`.
 

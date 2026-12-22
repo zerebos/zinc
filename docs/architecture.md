@@ -35,9 +35,10 @@ sequenceDiagram
     participant Session as TerminalSession
     participant PTY as ConPTY
     participant Shell as PowerShell
-    UI->>Session: TerminalControl asks to encode Up Arrow
-    Session-->>UI: Encoded bytes
-    UI->>Session: Send input
+    UI->>Session: TerminalControl sends Up Arrow
+    Session->>PTY: Check console input mode
+    PTY-->>Session: Console records or VT input
+    Note over Session: Encode the key
     Session->>PTY: Write input
     PTY->>Shell: Deliver key
     Shell->>PTY: Redraw the command line
@@ -169,6 +170,18 @@ Windows can deliver a single keystroke as `KeyDown`, then `WM_CHAR`, then `KeyUp
 
 Windows reports AltGr as Ctrl+Alt. With the Kitty keyboard protocol off, `KeyDecision.Route` lets Windows deliver printable Ctrl+Alt combinations as text. Otherwise, typing a character like `@` on some layouts could send a shortcut to the shell.
 
+### Choosing how to send a key
+
+Press `Shift+Enter` in PowerShell and PSReadLine can start a new line. A carriage return alone loses the Shift key. A Win32 input record (`CSI Vk ; Sc ; Uc ; Kd ; Cs ; Rc _`) carries the virtual key, scan code, character, press or release, modifier state, and repeat count.
+
+Two different modes matter here. ConPTY requests mode 9001 so it can accept records from Zinc. The program inside the console separately decides whether to read records or VT input. WSL and SSH usually read VT input. Sending records for those programs would leave ConPTY to encode the keys again, and its encoder doesn't support modifyOtherKeys or the Kitty keyboard protocol.
+
+[TerminalSession.SendKeyPress](../src/Zinc.Core/Terminal/TerminalSession.cs) handles this in three steps.
+
+1. If the key might need a record, ask conhost how the program reads input **before taking the terminal lock**. A program flooding the output pipe can leave conhost waiting for the reader to drain it. The reader needs that lock to make progress.
+2. Under the lock, read the current state of mode 9001 and the Kitty keyboard flags. The reader updates both under this same lock. When mode 9001 is on, the program reads records, and Kitty is off, Zinc passes the Windows key data to libghostty with `GHOSTTY_KEY_ENCODER_OPT_WIN32_INPUT`. Ordinary text can still arrive through `WM_CHAR`.
+3. Remember what the release needs, then let go of the lock before writing the bytes to the pipe. A release goes as a record only if the press did and mode 9001 is still on with Kitty off. Kitty releases need the unshifted code point from the press because Windows doesn't supply it on key-up.
+
 ### When focus changes mid-keystroke
 
 Press Enter to accept a rename and the text box closes on `KeyDown`. By the time Windows delivers the carriage return, the terminal has focus again. Sending it to the shell could run whatever was sitting at the prompt.
@@ -187,11 +200,15 @@ Both sides need to agree on how many cells a character occupies. Zinc creates th
 
 At startup, ConPTY requests Win32 input mode (`CSI ? 9001 h`). This lets Zinc send console key records alongside ordinary VT input. Until ConPTY sees its first record, it can mistake a cursor position report (`CSI row ; col R`) for F3 with modifiers. Both use the same sequence. Zinc sends a key release with no key as soon as the mode turns on.
 
+Conhost doesn't tell Zinc when a program changes how it reads input. [ConsoleInputMode](../src/Zinc.Core/Pty/ConsoleInputMode.cs) briefly attaches Zinc to the console, reads the mode from `CONIN$`, then detaches. A process can attach to only one console at a time, so `ConsoleInputMode.Gate` serializes those reads across panes.
+
+Attaching resets the process's control handlers. Zinc registers its handler for `Ctrl+C` and `Ctrl+Break` immediately after attaching. Closing the console while Zinc is attached could terminate Zinc too. `ConPty` blocks new reads and waits for any read in progress to leave the gate before closing the console.
+
 After that first record, ConPTY can hold back input that looks like the start of an escape sequence. [Win32InputMode](../src/Zinc.Core/Pty/Win32InputMode.cs) handles the exceptions in two places.
 
 | Path | What Zinc sends in Win32 input mode |
 | --- | --- |
-| `ConPty.WriteInput` | A lone Escape and supported Alt combinations go as key records so the program gets them immediately. Alt+Escape goes as two Escape presses because the console drops an Escape record with Alt held. Other input keeps its original encoding, including the Kitty keyboard protocol. |
+| `ConPty.InputRecords` | For VT input, a lone Escape and supported Alt combinations go as records so ConPTY forwards them immediately. In this path Alt+Escape becomes two Escape presses because conhost drops an Escape record with Alt held. Other bytes pass through unchanged. |
 | `ConPty.WriteReply` | Kitty graphics replies use an APC string, which ConPTY can drop for programs that don't read VT input. Zinc sends a press and release for each character. Other replies go through unchanged. |
 
 ConPTY asks its own questions too, including device attributes at startup and cursor position when it loses track of the cursor. It recognizes the replies in the input stream and consumes them. If Zinc converted those replies to key records, they'd reach the program instead and ConPTY would keep waiting.

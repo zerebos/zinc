@@ -23,6 +23,18 @@ public class PromptRedrawTests
     }
 
     [Fact]
+    public void BashsWrappedCommandLineGoesWhole()
+    {
+        // bash draws its prompt's last line again from the row where the command line began, which bash works out at
+        // the old width, so every row of a wrapped command line has to be cleared. Otherwise a copy of the command
+        // line's start stays above the redrawn line.
+        using var session = new TerminalSession(10, 5, TerminalTheme.Default);
+        session.WriteToScreen("out\r\n\e]133;A;redraw=last\a$ \e]133;B\aecho 1234567");
+        session.Resize(8, 5, 8, 16);
+        Assert.Equal("out", session.ReadText().TrimEnd());
+    }
+
+    [Fact]
     public void AShellThatDoesNotDrawItAgainKeepsItsPrompt()
     {
         using var session = new TerminalSession(10, 5, TerminalTheme.Default);

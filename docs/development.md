@@ -104,7 +104,7 @@ dotnet test
 The suite uses xUnit v3 with Microsoft.Testing.Platform, selected in `global.json`. Run it whenever you change the bindings, `TerminalSession`, `ConPty`, or Ghostty.
 
 - `AbiTests` checks the binding structs and enums against Ghostty's `ghostty_type_json()` manifest and checks that each imported function exists.
-- The session tests run real shells like `cmd.exe` on ConPTY without opening a window.
+- The session tests run real shells like `cmd.exe` on ConPTY without opening a window. The output flood test in `KeyRecordTests` runs in a separate copy of `Zinc.Tests.exe` so the runner can stop it if a deadlock blocks both the key press and session cleanup.
 - Tests tagged `LocalPrograms` skip programs you don't have installed, like Git Bash, Clink, or a WSL distribution. To skip the whole group, run `dotnet test -- --filter-not-trait "Category=LocalPrograms"`.
 
 [CI](../.github/workflows/ci.yml) runs on pull requests and pushes to `main`. The [shared build workflow](../.github/workflows/build.yml) treats warnings as errors and runs the tests on x64 and ARM64. The x64 runner also builds the file-based scripts and cross-compiles the native DLLs for the ARM64 runner.

@@ -23,7 +23,7 @@ public sealed unsafe partial class ConPty : IPty
     private readonly object _writeLock = new();
     private int _closed;
 
-    /// <summary>Whether ConPTY has win32 input mode on (<see cref="Win32InputMode"/>). Set by the reader thread.</summary>
+    /// <summary>Set while parsing output under the terminal lock. Pasted text can also read it outside the lock.</summary>
     private volatile bool _win32Input;
 
     /// <summary>
@@ -205,18 +205,25 @@ public sealed unsafe partial class ConPty : IPty
 
     public void Write(string text) => Write(Encoding.UTF8.GetBytes(text));
 
-    /// <summary>Sends what the user typed, pasted, or clicked, with the keys ConPTY would hold back sent as win32 input records.</summary>
-    public void WriteInput(ReadOnlySpan<byte> data)
+    /// <summary>Called under the terminal lock so mode 9001 and Kitty flags change together.</summary>
+    public void UpdateInputMode(ReadOnlySpan<byte> output)
     {
-        if (_win32Input && Win32InputMode.EncodeKey(data) is { } records)
+        if (Win32InputMode.FindChange(output) is { } enabled)
         {
-            Write(records);
-        }
-        else
-        {
-            Write(data);
+            _win32Input = enabled;
+            if (enabled)
+            {
+                Write(Win32InputMode.Prime);
+            }
         }
     }
+
+    public bool Win32Input => _win32Input;
+
+    /// <summary>Records for keys ConPTY would hold back, or null to send the bytes as they are.</summary>
+    public byte[]? InputRecords(ReadOnlySpan<byte> data) => _win32Input ? Win32InputMode.EncodeKey(data) : null;
+
+    public void WriteInput(ReadOnlySpan<byte> data) => Write(InputRecords(data) ?? data);
 
     /// <summary>
     /// Sends the terminal's reply to a query, in a form ConPTY hands to the program as text. The replies to ConPTY's own
@@ -232,6 +239,19 @@ public sealed unsafe partial class ConPty : IPty
         else
         {
             Write(data);
+        }
+    }
+
+    /// <summary>
+    /// Whether the program reads console records. Check mode 9001 separately under the terminal lock.
+    /// Never hold that lock here, because conhost can be waiting for the reader to drain its output, and the
+    /// reader needs the lock to do so.
+    /// </summary>
+    public bool ReadsConsoleRecords()
+    {
+        lock (ConsoleInputMode.Gate)
+        {
+            return Volatile.Read(ref _closed) == 0 && ConsoleInputMode.ReadsVtInput(ProcessId) == false;
         }
     }
 
@@ -273,15 +293,6 @@ public sealed unsafe partial class ConPty : IPty
             if (n <= 0)
             {
                 break;
-            }
-
-            if (Win32InputMode.FindChange(buffer.AsSpan(0, n)) is { } win32Input)
-            {
-                _win32Input = win32Input;
-                if (win32Input)
-                {
-                    Write(Win32InputMode.Prime);
-                }
             }
 
             try
@@ -331,6 +342,12 @@ public sealed unsafe partial class ConPty : IPty
         lock (_writeLock)
         {
             _input.Dispose();
+        }
+
+        // Zinc ends if a console closes while Zinc is attached to it to read its input mode, so wait for a read that's
+        // under way. No read starts after this, because ReadsConsoleRecords checks _closed under the same lock.
+        lock (ConsoleInputMode.Gate)
+        {
         }
 
         // ClosePseudoConsole may block until the output pipe is drained, and

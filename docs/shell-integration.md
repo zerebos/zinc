@@ -1,114 +1,131 @@
-# Shell integration: Zinc and Ghostty
+# How Zinc tracks shell commands
 
-This compares Zinc's automatic shell integration (`assets/shell-integration/`, `src/Zinc.Core/Terminal/ShellIntegration.cs`) with Ghostty's (`external/ghostty/src/shell-integration/`, `src/termio/shell_integration.zig`). It's for finding ideas worth taking, not a to-do list.
+Run `git status` outside a repository and you'll see Git's error in the terminal. How does Zinc know to draw a red line alongside it? The shell tells Zinc where the command started and what exit code Git returned. Git could print the same message in another language and Zinc would draw the same line.
 
-## Shells covered
+For setup and supported shells, see [Shell integration in the user guide](https://zincterminal.dev/docs#shell-integration).
 
-| Shell | Zinc | Ghostty |
-|---|---|---|
-| bash | Git Bash and MSYS2 start as `bash --posix` with `ENV` set to Zinc's startup script. Any other bash gets a `PROMPT_COMMAND` bootstrap. | `bash --posix` with `ENV` pointing at its script, which leaves POSIX mode and fixes up `HISTFILE` |
-| zsh | `ZDOTDIR` points at Zinc's `.zshenv`, which restores the user's | The same |
-| OSH (Oils) | The bash script, from `PROMPT_COMMAND` (in WSL). YSH gets nothing. | Nothing |
-| cmd | A `PROMPT` variable around the user's, or a Lua script under Clink | Nothing, because Ghostty doesn't run on Windows |
-| PowerShell (pwsh and Windows PowerShell) | `-NoExit -Command` with Zinc's script as text | Nothing, because Ghostty doesn't run on Windows |
-| fish | Nothing to load, because fish 4 sends its own marks | A `vendor_conf.d` script, found through an `XDG_DATA_DIRS` prepend |
-| nushell | Nothing to load, because nushell sends its own marks | A `vendor/autoload` module through `XDG_DATA_DIRS` and `--execute 'use ghostty *'`, for ssh and sudo only, with no marks |
-| elvish | Windows' elvish.exe starts with `-rc` and Zinc's script | `lib/ghostty-integration.elv`, found through `XDG_DATA_DIRS`, which the user turns on by adding `use ghostty-integration` to rc.elv. It sends A, C, D, and OSC 7, and no B, because elvish draws prompts on a background thread. |
+## Following one command
 
-### bash and OSH
+The shell mixes a few escape sequences into its output. These are the OSC 133 marks you might see for `git status` in PowerShell, with the escape characters left out.
 
-When Zinc starts bash.exe directly (Git Bash, MSYS2), it uses the same idea as Ghostty, with its own code. It starts `bash --posix` with `ENV` set to `bash/startup.bash`, which leaves POSIX mode and reads the startup files as bash would. A login shell reads /etc/profile and the first of ~/.bash_profile, ~/.bash_login, and ~/.profile. Any other shell reads /etc/bash.bashrc and ~/.bashrc, or the `--rcfile`. The script then fixes up `HISTFILE` and loads `zinc.bash` last, so a startup file that assigns `PROMPT_COMMAND` can't drop it.
+| Mark | What just happened |
+| --- | --- |
+| `133;A;aid=<pid>;redraw=0` | PowerShell is about to draw the prompt. |
+| `133;B` | The prompt is on screen. Input starts here. |
+| `133;C;cmdline_url=git%20status` | You pressed Enter. PowerShell is about to run `git status`. |
+| `133;D;128` | Git exited with code 128. PowerShell is ready to draw the next prompt. |
 
-Any other bash (in WSL, or started by a launcher script) loads `zinc.bash` through a `PROMPT_COMMAND` bootstrap. A startup file that assigns `PROMPT_COMMAND` still drops that one.
+A single read from ConPTY can contain the prompt, the input, and part of the output. `WriteWithMarks` in [TerminalSession.Commands.cs](../src/Zinc.Core/Terminal/TerminalSession.Commands.cs) feeds that buffer to libghostty in pieces so Zinc can read the cursor position at each mark. If it wrote the whole buffer first, every mark would point at the end of the output.
 
-OSH runs the bash script too. OSH never shows PS0, so its A carries `zinc_c=enter`, and Zinc marks C itself, as it does for cmd. In OSH, `declare -f` needs names, so the script silences it when it looks for marks the prompt already sends.
+Zinc needs two details beyond the positions.
 
-### cmd
+- **What ran?** When C includes `cmdline_url`, Zinc decodes it for the command list, palette, and notifications. With a plain C, Zinc reads the input cells between B and C. It reads one row at a time so the blank space at the end of a short line doesn't cut off a multi-line command.
+- **Did it work?** libghostty ignores the status on D, so [ShellMarks.cs](../src/Zinc.Core/Terminal/ShellMarks.cs) parses it for failure bars and notifications. A D without a status means the command finished and the result is unknown. Zinc checks `TerminalControl.RunningCommand` when deciding whether to warn you about closing a pane between C and D.
 
-Zinc wraps the user's `PROMPT` in its own (`ShellIntegration.CmdPrompt`), which sends D with no status, A with `zinc_c=enter`, the folder as OSC 9;9, and B. cmd has no hook that runs before a command, so after a prompt whose A carries `zinc_c=enter`, the session marks C itself at the first line break of output that follows an Enter (`TerminalSession.COnEnter`). It reads the command's text back from the input cells. Plain cmd reports no exit codes.
+The shell reports its working folder separately. OSC 7 takes a URI like `file://host/home/me/my%20project`. Zinc's scripts percent-encode spaces, `#`, and non-ASCII characters. Windows shells can send a path directly with OSC 9;9. [ShellDirectory.cs](../src/Zinc.Core/Terminal/ShellDirectory.cs) also handles MSYS paths like `/c/src` and paths inside WSL distributions.
 
-Under Clink, `clink/zinc.lua` is on `CLINK_PATH`, and it does anything only when Zinc set `ZINC_CMD_PROMPT`. It sends these:
+## How each shell gets its marks
 
-- D with `os.geterrorlevel()`. The errorlevel is sticky, because built-ins like `echo` and `title` keep the last one, while `cd` and `set` reset it. So a line that's only `echo`, `title`, `rem`, or `cls`, or an empty one, with no `&` or `|`, sends D without a code (`keepsErrorlevel`).
-- A and OSC 9;9 from `clink.onbeginedit`.
-- B through `CLINK_PROMPT_SUFFIX`, which Clink adds after every prompt filter, so a theme that replaces the prompt and stops filtering keeps it.
-- C with `cmdline_url` from `clink.onendedit`, written after the Enter's line break.
+[ShellIntegration.Prepare](../src/Zinc.Core/Terminal/ShellIntegration.cs) sets up the command line and environment before Zinc starts the shell. If you're tracking down a missing command, first check whether the shell supplies the text or Zinc has to read it off the screen.
 
-A prompt filter that runs before all others strips the marks from Zinc's `PROMPT`, so they aren't sent twice.
+| Shell | Where the marks come from | Command text |
+| --- | --- | --- |
+| PowerShell | [zinc.ps1](../assets/shell-integration/pwsh/zinc.ps1) after the profile | PSReadLine |
+| Bash | [zinc.bash](../assets/shell-integration/bash/zinc.bash) | Input cells at `PS0` |
+| OSH | The Bash script in WSL | Input cells after Enter |
+| zsh | [zinc.zsh](../assets/shell-integration/zsh/zinc.zsh) or the prompt theme | `preexec` with Zinc's script |
+| cmd | `PROMPT` | Input cells after Enter |
+| cmd with Clink | [zinc.lua](../assets/shell-integration/clink/zinc.lua) | `clink.onendedit` |
+| Elvish on Windows | [zinc.elv](../assets/shell-integration/elvish/zinc.elv) | The line returned by the editor |
+| fish 4.3 | Built in | `cmdline_url` |
+| Nushell 0.116 | Built in | Input cells at C |
 
-### elvish
+### PowerShell
 
-Windows' elvish.exe starts with `-rc` and Zinc's `elvish/zinc.elv`. That script evaluates the user's rc (`$runtime:rc-path`, or their own `-rc`, which arrives through `ZINC_ELVISH_RC`) and adds its names with `edit:add-vars`. It then marks A before readline, C with `cmdline_url` after readline, and D with the exit status after each command, which is an external program's status, or else 1. It reports the folder with OSC 9;9 on Windows and OSC 7 elsewhere, and it sends no B. Zinc can't reach elvish in WSL, because wsl.exe's command can't take Zinc's `-rc`.
+Zinc passes the script as text through `-NoExit -Command` to both `pwsh.exe` and `powershell.exe`. If a profile already uses `-NoExit -Command` to set up a developer shell, Zinc appends its script after that setup. It leaves one-off commands and script files alone.
 
-### What fish and nushell send
+The prompt wrapper checks for existing OSC 133 marks and preserves `$?`. A successful command gets status 0. On failure the wrapper uses a nonzero `$LASTEXITCODE` if available, otherwise 1.
 
-This is what each one sends, traced in Zinc with `ZINC_TRACE`.
+It matters where B goes. Putting it in the prompt string breaks PSReadLine's redraw after a failed command. Instead, Zinc wraps `PSConsoleHostReadLine`, writes B before reading the line, then sends the line with C. Without PSReadLine the prompt supplies B, but there's no wrapper to send C.
 
-- **fish 4.3** (Homebrew, on Fedora in WSL) sends `133;A;click_events=1`, `133;B`, `133;C;cmdline_url=<encoded>`, `133;D;<status>`, and `7;file://host/path`. That's everything Zinc's command list needs, including the command's text.
-- **nushell 0.116** (`$env.config.shell_integration`) sends `133;A;k=i;click_events=1`, `133;P;k=r` (the right prompt), `133;B`, `133;C` with no command text, `133;D;<status>`, and a title (OSC 2). It reports the folder with OSC 7 on Linux and OSC 9;9 on Windows (its `osc7` and `osc9_9` defaults), and it draws the prompt again (A, P, and B) on every key. Zinc reads the command's text back from the input cells, so the command list works without `cmdline_url`, and the text is exact, `;` and double spaces included. nushell's OSC 633 (VS Code's protocol, whose `633;E` carries the command line) goes out only inside VS Code (`TERM_PROGRAM=vscode`), so Zinc never sees it.
+### Bash and OSH
 
-### Gaps
+When Zinc launches Git Bash or MSYS2's `bash.exe` directly, it starts `bash --posix` with `ENV` pointing at [startup.bash](../assets/shell-integration/bash/startup.bash). That gives Zinc control over which script runs last. The script leaves POSIX mode and reads the usual startup files.
 
-- An older fish without its own marks gets none, because Zinc loads nothing into it. Ghostty turns on `click_events` from fish 4.1, and Zinc was traced with 4.3. The fix would be Ghostty's, a `vendor_conf.d` script found through `XDG_DATA_DIRS`. In WSL, `XDG_DATA_DIRS` would have to go through `WSLENV`, and Zinc's bash and zsh scripts would have to export it to their children, because fish usually starts from them. The script would also have to keep the defaults (`/usr/local/share:/usr/share`) when the variable was unset.
-- Zinc's bash and zsh scripts remove Zinc's variables (`PROMPT_COMMAND`, `ZDOTDIR`, `ZINC_SHELL_INTEGRATION_DIR`) once they run, which fish and nu never do. So `Prepare` leaves them out when the command line shows the shell is fish or nu (`fish.exe`, `nu.exe`, `wsl.exe -- fish`, `-e`, or `--exec`). It can't see a distro whose login shell is fish (plain `wsl.exe`), which still inherits them. A zsh started from there still works, because Zinc's `.zshenv` restores the user's.
+- Login shells read `/etc/profile` and the first available file from `~/.bash_profile`, `~/.bash_login`, and `~/.profile`.
+- Other interactive shells read `/etc/bash.bashrc` and `~/.bashrc` (or the file named by `--rcfile`).
 
-## The marks themselves
+The script fixes up `HISTFILE` and loads `zinc.bash` last. In WSL or behind a launcher, Zinc has to use `PROMPT_COMMAND` to load the script. A startup file that replaces `PROMPT_COMMAND` can drop the integration there.
 
-| | Zinc | Ghostty |
-|---|---|---|
-| Prompt start | `133;A;aid=<pid>` (zsh, elvish), `133;A;aid=<pid>;redraw=last` (bash), and `redraw=0` (pwsh, cmd, Clink) | `133;A;cl=line` (zsh) and `133;A;redraw=last;cl=line;aid=<pid>` (bash). fish and elvish add `click_events=1` and `aid`. |
-| Continuation prompts (PS2) | `133;P;k=s` and B around bash's PS2. zsh doesn't need them, because its C carries the text. | `133;P;k=s`, and bash marks each line of a multi-line PS1 with `P;k=s` |
-| Input start | `133;B` | `133;B` in bash and zsh, but not in fish or elvish |
-| Command start | `133;C;cmdline_url=<percent-encoded>` (zsh, pwsh), and a plain `133;C` in bash, which sends it from PS0, where the line can't be seen | `133;C`, with no command text |
-| Command end | `133;D;<status>`, only after a prompt was shown | `133;D;<status>`, plus `aid` in bash |
-| Folder | `7;file://host/<percent-encoded path>`, and `9;9;"<path>"` in pwsh | `7;kitty-shell-cwd://host<path>`, with the path raw |
-| String terminator | BEL for marks, and ESC\ for zsh's OSC 7 | BEL everywhere |
-| Title | Zinc sets it from the marks (`shell-titles`), with the folder at the prompt and the command while it runs, so every shell that marks gets it with no script. A title the running program sets wins. | The `title` feature in each script, with the folder at the prompt and the command while it runs |
+Bash prints `PS0` just before running a command. It can send C there, but the command text isn't available. Zinc marks continuation prompts with `133;P;k=s` and B around `PS2` so the prompt itself stays out of the captured text.
 
-Zinc's marks differ from Ghostty's for these reasons.
+OSH never prints `PS0`, so it uses the same Enter handling as cmd. The check for existing marks also silences errors from `declare -f`, which needs function names in OSH. Zinc doesn't set up YSH.
 
-- **`cmdline_url`**: Zinc's command center, palette, and attention dots show what ran. Ghostty keeps no command history, so it doesn't need the text.
-- **Exit codes**: libghostty ignores D's status, so Zinc parses it itself (`ShellMarks.cs`) for failure bars and notifications.
-- **Percent-encoded `file://`**: paths with spaces, `#`, or non-ASCII characters survive the URI. Ghostty's `kitty-shell-cwd://` exists so the path can be sent raw.
+### cmd and Clink
 
-### Ideas from Ghostty
+Plain cmd has no hook before a command runs. Zinc wraps `PROMPT` to send D without a status, A with `zinc_c=enter`, the folder, and B. The session recognizes that flag (`TerminalSession.COnEnter`) and supplies C at the first line break in the output after you press Enter. That's enough to record `git status`, but plain cmd can't tell Zinc to draw the red line.
 
-- **Clicking at the prompt** (`cl=line` and `click_events`) moves the cursor. Zinc ports it from Ghostty's app code, because libghostty-vt has no API for it, with three differences:
-  - A prompt that marks its input (B) but announces nothing gets arrow keys anyway, because Zinc's scripts and powerlevel10k's own integration announce nothing. Ghostty's scripts send `cl=line`.
-  - A click past the text stops at its last character, so blank input cells and decoration across a wide gap don't count. zsh clears autosuggestions with input-marked spaces, and powerlevel10k's corner is input. Ghostty counts every input cell.
-  - Click events go out as a press and a release, aimed at the text when the click missed it. Ghostty sends only the press, and nushell then ignores every later click.
-- **`redraw`** tells the terminal whether the shell draws its prompt again after a resize, so the terminal can clear the rewrapped old prompt first. libghostty's C API assumes the shell doesn't (the Ghostty app assumes it does), and only this option on a prompt mark changes that. So Zinc adds `redraw=1` to marks that don't say, which are powerlevel10k's own, fish's, nushell's, and Zinc's zsh and elvish scripts. Zinc's scripts for shells that don't draw it again say so, with `last` for bash (readline draws only the last line again, as Ghostty's bash script says) and `0` for pwsh, cmd, and Clink. Without it, powerlevel10k's full-width frame leaves a stale copy above the prompt on every resize that narrows the pane, because zsh goes up only the rows it drew, and the terminal has already wrapped the frame onto more. The clear also needs a libghostty fix in `patches/ghostty`, because rewrapping marks every wrapped part of a prompt line as a prompt start, so the clear misses the upper parts. Zinc also tells the shell the new size only once a resize settles (see "ConPTY" in [architecture.md](architecture.md)), so a fast drag draws the prompt once.
-- **`aid=<pid>`** separates nested shells' marks. Zinc does this differently, by telling shells apart by their prompt mark's options as a whole, because the shells that nest most (fish, nushell, powerlevel10k) send no `aid` but differ anyway. Zinc's scripts send `aid=<pid>` on A, so they always differ. Ghostty doesn't track nesting.
-- **Secondary prompts** (`P;k=s`) are marked in bash. A command of several lines is read back from the screen row by row, so the blank rest of each row doesn't look like a decoration gap.
-- **A dedicated TTY descriptor** in zsh (`sysopen -o cloexec /dev/tty`) carries the marks, so they still reach the terminal when the user redirects stdout in a hook. Zinc falls back to stdout when /dev/tty can't be opened.
-- **No D from a precmd that zle runs**, for zsh plugins that run precmd again to refresh the prompt. Zinc's precmd sends nothing while zle is active (`zle` succeeds only then), but it puts B back on a prompt the theme rebuilt.
-- **Marking each line of a multi-line bash PS1** (`P;k=s`) is left out, because ConPTY repaints multi-line prompts on a resize, and everything Zinc builds on marks starts from the prompt's first row.
+Clink can report the result. Zinc puts its Lua script on `CLINK_PATH` and enables it with `ZINC_CMD_PROMPT`. An early filter strips the marks from `PROMPT` to avoid duplicates. `onbeginedit` sends A and the folder. `CLINK_PROMPT_SUFFIX` adds B after all the filters, even if a theme replaced the prompt. `onendedit` sends C with the command text after the line break.
 
-### No fresh line for a prompt mark
+Try running a failing command followed by `echo hello`. The echo succeeds, but `os.geterrorlevel()` still returns the previous error. To avoid marking both commands as failures, `keepsErrorlevel` omits the status on D for empty lines and simple `echo`, `title`, `rem`, and `cls` commands. Lines containing `&` or `|` can run other commands, so they keep the status.
 
-The spec (FinalTerm's, which kitty and Ghostty follow) says a prompt-start mark (`133;A`, and `133;N`) first does a *fresh line*, which moves to a new line if the cursor isn't at the start of one. libghostty does exactly that, but Zinc doesn't. When an A or N arrives with the cursor mid-line, Zinc gives libghostty `133;P` instead, which marks a prompt start without moving the cursor.
+### zsh
 
-Zinc always runs behind ConPTY, which keeps its own copy of the screen and repaints from it. A cursor move that ConPTY didn't make, and never hears of, leaves the two screens a line apart from then on. A PowerShell prompt that draws its text with `Write-Host` shows the problem, because Zinc's marks go in the prompt's return value, so they come after the text. A fresh line there would put the cursor, and everything PSReadLine draws after it, a line below the prompt. To see it, give PowerShell a `prompt` function that draws its text with `Write-Host` and returns an empty string. Windows Terminal does no fresh line either, so a prompt that works there works here.
+Zinc points `ZDOTDIR` at its own [.zshenv](../assets/shell-integration/zsh/.zshenv), which restores the user's setting and loads their startup file. The integration checks for marks and folder reports the prompt already supplies (Powerlevel10k can provide its own).
 
-The tradeoff is that a prompt whose text comes before its mark (a `Write-Host` prompt, or any shell whose previous output didn't end its line) is recorded as starting where the mark landed, at the end of the prompt line rather than its start. Nothing visible changes, because Zinc keeps a prompt's *row* (jumping to a prompt, failure bars, scrollbar ticks, and clearing all go by rows), and it reads the command's text from where typing starts (B). Putting such a prompt on a line of its own, as a terminal that follows the spec would, can't be done safely under ConPTY.
+The script opens `/dev/tty` with `sysopen -o cloexec` so the marks still reach the terminal when a hook redirects stdout. If that fails, it falls back to stdout.
 
-## Features beyond marks
+Plugins can also call `precmd` while the line editor is active. That's a redraw. Sending D would finish a command early, so the hook checks `zle` and only puts B back if the theme rebuilt the prompt.
 
-This table lists Ghostty's `shell-integration-features`, with their defaults in brackets, and what Zinc does instead.
+### Elvish
 
-| Feature | What it does | Zinc |
-|---|---|---|
-| `cursor` [on] | A bar cursor at the prompt (DECSCUSR 5 and 6), reset before a command runs | Zinc does it from the marks with `cursor-style-at-prompt` (default "same"), so it works in every shell that marks, with no script. A program's DECSCUSR still wins. |
-| `title` [on] | The folder at the prompt, and the command while it runs | Zinc does it from the marks and folder reports with `shell-titles` (on by default, `ShellTitle.cs`). A title the running program sets still wins. |
-| `sudo` [off] | A `sudo` wrapper that keeps `TERMINFO`, so Ghostty's terminfo works as root | Not needed, because Zinc has no terminfo of its own |
-| `ssh-env` [off] | An `ssh` wrapper with a `TERM` fallback, which forwards `COLORTERM` and `TERM_PROGRAM` | Zinc has no wrapper. Its `TERM` needs no fallback, and its `COLORTERM` and `TERM_PROGRAM` don't reach a remote host. |
-| `ssh-terminfo` [off] | Installs Ghostty's terminfo on the remote host with `tic` | Not needed, because Zinc has no terminfo of its own |
-| `path` [on] | Puts the `ghostty` binary on `PATH` | `zn`'s folder goes at the end of every terminal's `PATH`, and `ZINC_ZN` names it for WSL, where the bash and zsh scripts define `zn` |
+Zinc starts an interactive `elvish.exe` with `-rc` pointing at its script. The script evaluates the user's `$runtime:rc-path` (or a custom rc passed through `ZINC_ELVISH_RC`) and exposes its names with `edit:add-vars`. It sends A before reading input, C with the line afterward, and D after execution. Failures use the external program's exit code when available, otherwise 1. There's no B.
 
-Both terminals use the marks to confirm closing, so closing at a prompt doesn't ask. Zinc asks only when a pane has a running command, meaning a C with no D yet (`TerminalControl.RunningCommand`).
+This works when Zinc starts Elvish directly. It can't supply `-rc` to a shell started inside WSL.
 
-A few things only Zinc does.
+### fish and Nushell
 
-- **Standing down**: each script checks whether the prompt already sends marks or folder reports (powerlevel10k's own integration, or `133;` or `]7;` in PS1, hooks, or functions) and leaves those to it. Ghostty's scripts don't check, and powerlevel10k under Ghostty is configured through Ghostty's variables instead.
-- **A PSReadLine wrapper**: pwsh's B and C come from a `PSConsoleHostReadLine` wrapper, because a B inside the prompt string breaks PSReadLine's redraw after a failed command.
-- **Windows paths**: PowerShell reports its folder with OSC 9;9, `ShellDirectory` resolves MSYS `/c/...` paths and WSL distro paths, and `WSLENV` carries Zinc's variables into WSL, where `/p` translates the folder.
+Neither needs a Zinc script in the versions we've traced. Here's what to expect when comparing a new trace with those runs.
+
+- **fish 4.3** (Homebrew on Fedora in WSL) sent `A;click_events=1`, B, C with `cmdline_url`, D with a status, and OSC 7 for the folder.
+- **Nushell 0.116** redrew `A;k=i;click_events=1`, the right prompt (`P;k=r`), and B on every keystroke. It sent a plain C and a status on D. Reading the cells preserved semicolons and double spaces. Nushell also sent OSC 2 for the title and used OSC 7 on Linux and OSC 9;9 on Windows for the folder. Check `$env.config.shell_integration` for those settings. Its `633;E` command text is specific to VS Code (`TERM_PROGRAM=vscode`).
+
+Zinc skips the Bash and zsh startup variables when it recognizes fish or Nushell. That includes WSL commands like `wsl.exe -- fish` and the equivalent forms with `-e` or `--exec`. Plain `wsl.exe` doesn't reveal the distro's login shell. If that's fish or Nushell, the variables stay in its environment because neither runs the scripts that clean them up.
+
+## When the prompt moves
+
+**Nested shells.** Start zsh inside Bash and the next A belongs to zsh while Bash is still waiting for it to exit. The session compares the options on A, including `aid` when present, to recognize a new shell or a return to an outer one. It tracks up to eight nested levels. Shells with identical marks can be hard to tell apart.
+
+**Clicking in the input.** With `click_events=1`, Zinc sends a press and a release. Nushell ignores later clicks if it only gets the press. With `cl=line` or just a B, Zinc can move the cursor with arrow keys. A click past the text lands at the end of the input. That keeps spaces left by zsh autosuggestions and a distant Powerlevel10k frame out of the way.
+
+**A prompt halfway across a line.** Try a PowerShell `prompt` function that prints with `Write-Host` and returns an empty string. A arrives *after* the visible prompt. By default libghostty starts a fresh line for A or N at that column. ConPTY never sees that cursor move, so everything PSReadLine draws ends up a row too low.
+
+Zinc passes a mid-line A or N to libghostty as P instead. The recorded column is where the mark landed, but prompt jumps, failure bars, and scrollbar ticks only need the row. B still tells Zinc where typing starts.
+
+**Resizing a pane.** Narrow a pane with a full-width Powerlevel10k frame. The old frame wraps onto extra rows. When zsh redraws, it only moves up as many rows as it originally drew. Unless the terminal clears the rewrapped prompt, a copy stays behind.
+
+The libghostty C API assumes the shell won't redraw. Zinc supplies `redraw=1` when the prompt doesn't say. Bash specifies `redraw=last` because Readline redraws only the last line. PowerShell, cmd, and Clink specify `redraw=0`. When checking a libghostty update, make sure wrapped rows still count as continuations. If each row looks like a prompt start, clearing misses the upper rows. See [Resizing the terminal](architecture.md#resizing-the-terminal) for why Zinc waits for a resize to settle.
+
+## Checking a change
+
+Set `ZINC_TRACE` to a file path before starting a [dev build](development.md#running-a-dev-build). Run a successful command and a failing one, then check the raw output for A through D. If C has no text, check where B landed. If the command appears twice, check the theme's hooks for a second set of marks. Traces can include private commands and output, so check the file before sharing it.
+
+[ShellInjectionTests.cs](../tests/Zinc.Tests/ShellInjectionTests.cs) covers startup arguments and environment variables. [ShellIntegrationTests.cs](../tests/Zinc.Tests/ShellIntegrationTests.cs) covers the marks. For prompt behavior, start with [NestedShellTests.cs](../tests/Zinc.Tests/NestedShellTests.cs), [PromptFreshLineTests.cs](../tests/Zinc.Tests/PromptFreshLineTests.cs), and [PromptRedrawTests.cs](../tests/Zinc.Tests/PromptRedrawTests.cs).
+
+## Comparing Zinc with Ghostty
+
+For the version Zinc builds against, see `external/ghostty/src/termio/shell_integration.zig` and `external/ghostty/src/shell-integration/`. The Ghostty app handles some of this work outside libghostty, including clicks at the prompt.
+
+Both use the `--posix` startup trick for Bash and `ZDOTDIR` for zsh. Ghostty's scripts send plain C and use `kitty-shell-cwd://` for raw paths. Its Bash script marks each line of a multi-line `PS1`. Zinc keeps the first row as the prompt start when ConPTY repaints it. Ghostty has no corresponding scripts for PowerShell, cmd, or OSH.
+
+Ghostty loads fish through `vendor_conf.d` and enables click events from fish 4.1. Older fish versions without built-in marks get none in Zinc. Adopting that approach would mean passing `XDG_DATA_DIRS` through `WSLENV` and exporting it from Bash and zsh for child shells, keeping `/usr/local/share:/usr/share` when unset.
+
+Ghostty's Nushell module (`vendor/autoload` plus `--execute 'use ghostty *'`) handles SSH and sudo. Its Elvish integration requires `use ghostty-integration` in `rc.elv`.
+
+| Ghostty feature | Ghostty default | How Zinc handles it |
+| --- | --- | --- |
+| `cursor` | On | `cursor-style-at-prompt` follows prompt marks and defaults to `same`. A program can override the shape with DECSCUSR. |
+| `title` | On | [ShellTitle.cs](../src/Zinc.Core/Terminal/ShellTitle.cs) uses the folder at the prompt and the command while it runs. `shell-titles` defaults to on. A program's own title takes precedence. |
+| `path` | On | Zinc appends the folder containing `zn` to `PATH`. In WSL the Bash and zsh scripts use `ZINC_ZN` to define `zn`. |
+| `sudo` and `ssh-terminfo` | Off | Zinc has no custom terminfo entry to preserve under sudo or install remotely. |
+| `ssh-env` | Off | Zinc leaves `ssh` alone. It doesn't forward `COLORTERM` or `TERM_PROGRAM` to the remote host. |

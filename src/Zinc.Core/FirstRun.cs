@@ -42,8 +42,10 @@ public static class FirstRun
     /// </summary>
     public const string Template =
         "#:schema " + ConfigSchema.Url + "\n" +
-        "# Zinc's settings. Changes apply when you save, and zincterminal.dev/docs/config lists every setting.\n" +
-        "# To reopen the welcome page, run Welcome from the command palette (Ctrl+Shift+P).\n";
+        "# Zinc reloads this file whenever you save it.\n" +
+        "# Config reference: https://zincterminal.dev/docs/config\n" +
+        "#\n" +
+        "# To reopen the welcome page, press Ctrl+Shift+P and choose \"Welcome\".\n";
 
     /// <summary>
     /// <paramref name="text"/> (the current config, or null for a new one) with the choices set,

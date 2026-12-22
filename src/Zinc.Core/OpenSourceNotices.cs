@@ -34,7 +34,7 @@ public static class OpenSourceNotices
             "OFL-1.1", "https://github.com/microsoft/cascadia-code", @"Fonts\LICENSE-CascadiaCode.txt", []),
         new("ConPTY and OpenConsole", "1.24.260710001", "Runs console programs",
             "MIT", "https://github.com/microsoft/terminal", @"Licenses\ConPTY.txt", ["Microsoft.Windows.Console.ConPTY"]),
-        new("Ghostty (libghostty-vt)", "108cacb", "Terminal emulation, the built-in glyphs, Kitty image placeholders",
+        new("Ghostty (libghostty-vt)", "58deb5f", "Terminal emulation, the built-in glyphs, Kitty image placeholders",
             "MIT", "https://github.com/ghostty-org/ghostty", @"Licenses\Ghostty.txt", []),
         new("glslang", "14.2.0", "Compiles custom shaders",
             "BSD-3-Clause and others", "https://github.com/KhronosGroup/glslang", @"Licenses\glslang.txt", []),

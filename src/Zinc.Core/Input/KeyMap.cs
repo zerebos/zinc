@@ -121,6 +121,21 @@ public static class KeyMap
         }
     }
 
+    /// <summary>
+    /// A key press as Windows reported it, for a win32 input record: its virtual key, its scan code, and the first
+    /// UTF-16 unit of <paramref name="text"/>, the character the layout types for it with the modifiers held. A null
+    /// <paramref name="text"/> (a dead key) leaves the character for the encoder to work out, and an empty one means the
+    /// key typed nothing.
+    /// </summary>
+    public static GhosttyKeyEventWin32 Win32Key(KeyCode vk, uint scanCode, bool extended, string? text) => new()
+    {
+        VirtualKey = (ushort)((uint)vk & 0xFF),
+        ScanCode = (ushort)(scanCode & 0xFF),
+        Extended = (byte)(extended ? 1 : 0),
+        HasUnicodeChar = (byte)(text != null ? 1 : 0),
+        UnicodeChar = text is { Length: > 0 } ? text[0] : '\0',
+    };
+
     public static GhosttyKey FromScanCode(uint scanCode, bool extended, KeyCode vk)
     {
         if (scanCode is > 0 and < 0x80)

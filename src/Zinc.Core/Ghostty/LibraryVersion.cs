@@ -9,7 +9,7 @@ namespace Zinc.Ghostty;
 public static unsafe class LibraryVersion
 {
     /// <summary>The release the bindings are written for.</summary>
-    public const int Major = 1, Minor = 0;
+    public const int Major = 1, Minor = 1;
 
     private static readonly Lazy<(string? Version, string? Problem)> Loaded = new(Read);
 

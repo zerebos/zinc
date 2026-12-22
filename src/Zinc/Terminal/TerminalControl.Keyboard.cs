@@ -137,6 +137,8 @@ public sealed partial class TerminalControl
         }
 
         var status = e.KeyStatus;
+        var key = KeyMap.FromScanCode(status.ScanCode, status.IsExtendedKey, (KeyCode)e.Key);
+        session.ForgetKeyPress(key); // a binding can take this press before the encoder sees it
         var state = Keyboard.State.Capture();
         var pressed = new KeyChord((KeyCode)e.Key, state.Ctrl, state.Alt, state.Shift);
 
@@ -174,29 +176,24 @@ public sealed partial class TerminalControl
         }
 
         var press = new KeyPress(
-            KeyMap.FromScanCode(status.ScanCode, status.IsExtendedKey, (KeyCode)e.Key),
+            key,
             status.WasKeyDown,
             state.Shift, state.Ctrl, state.Alt, state.Mods,
             state.Translate((uint)vk, status.ScanCode),
             state.WithoutCtrlAlt().Translate((uint)vk, status.ScanCode),
             state.WithoutCtrlAlt().WithoutShift().Translate((uint)vk, status.ScanCode));
 
-        if (KeyDecision.Route(press, session.KittyKeyboardFlags != 0, out var request) == KeyRoute.Character)
+        var win32 = KeyMap.Win32Key((KeyCode)e.Key, status.ScanCode, status.IsExtendedKey, press.Text);
+        if (!session.SendKeyPress(press, win32))
         {
             _traceExpect = press.Text;
             return;
         }
 
-        var bytes = session.EncodeKey(request.Action, request.Key, request.Mods, request.ConsumedMods, request.Text,
-            request.UnshiftedCodepoint);
-        if (bytes.Length > 0)
-        {
-            session.SendInput(bytes);
-            _inputLatency?.Sent(TraceNow);
-            ResetBlink();
-            e.Handled = true;
-            _charHandledByKeyDown = true;
-        }
+        _inputLatency?.Sent(TraceNow);
+        ResetBlink();
+        e.Handled = true;
+        _charHandledByKeyDown = true;
     }
 
     protected override void OnKeyUp(KeyRoutedEventArgs e)
@@ -229,20 +226,10 @@ public sealed partial class TerminalControl
             return;
         }
 
-        // Key releases are only reported under kitty's "report event types" flag.
-        const byte reportEvents = 1 << 1;
-        if ((session.KittyKeyboardFlags & reportEvents) == 0)
-        {
-            return;
-        }
-
         var status = e.KeyStatus;
-        var state = Keyboard.State.Capture();
         var key = KeyMap.FromScanCode(status.ScanCode, status.IsExtendedKey, (KeyCode)e.Key);
-        var bytes = session.EncodeKey(KeyAction.Release, key, state.Mods, GhosttyMods.None, null, 0);
-        if (bytes.Length > 0)
+        if (session.SendKeyRelease(key, Keyboard.State.Capture().Mods))
         {
-            session.SendInput(bytes);
             e.Handled = true;
         }
     }

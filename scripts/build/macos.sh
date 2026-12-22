@@ -5,8 +5,8 @@
 set -euo pipefail
 root=${0:A:h:h:h}
 src=$root/external/ghostty
-tag=vt-1.0.1
-commit=108cacb17ed8990840cd14abfce43d8ed8503ca1
+tag=vt-1.1.0
+commit=58deb5fb92503433c9da25047f9e7932b0ef1a2c
 
 [[ -d $src/.git ]] || { git init -q $src; git -C $src remote add origin https://github.com/ghostty-org/ghostty.git; }
 if [[ "$(git -C $src rev-parse HEAD 2>/dev/null)" != $commit ]]; then

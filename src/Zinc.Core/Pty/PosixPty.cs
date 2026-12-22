@@ -140,6 +140,17 @@ public sealed unsafe partial class PosixPty : IPty
 
     public void WriteReply(ReadOnlySpan<byte> data) => Write(data);
 
+    // Win32 input mode is ConPTY's. A POSIX pseudoterminal passes every byte through as it is.
+    public void UpdateInputMode(ReadOnlySpan<byte> output)
+    {
+    }
+
+    public bool Win32Input => false;
+
+    public byte[]? InputRecords(ReadOnlySpan<byte> data) => null;
+
+    public bool ReadsConsoleRecords() => false;
+
     public void Resize(short cols, short rows)
     {
         if (Volatile.Read(ref _closed) == 0)
