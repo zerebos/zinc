@@ -17,6 +17,7 @@ made from.
 
 ### Fixed
 
+- Fixed a clipboard permission issue where copying something while the prompt was open could send the new text to the requesting program.
 - Zinc now checks for running commands in the quick terminal before quitting (even when it’s hidden).
 
 ## 0.1.1 (2026-12-14)
