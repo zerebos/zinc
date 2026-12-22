@@ -135,8 +135,8 @@ public unsafe partial class AbiTests
     [Fact]
     public void LoadedLibraryIsTheReleaseTheBindingsMatch()
     {
-        LibraryVersion.EnsureCompatible();
-        Assert.StartsWith($"{LibraryVersion.Major}.{LibraryVersion.Minor}.", LibraryVersion.Version);
+        LibraryVersion.EnsureCompatible(); // the same major release, and at least the minor one the bindings need
+        Assert.StartsWith($"{LibraryVersion.Major}.", LibraryVersion.Version);
         Assert.DoesNotContain("-", LibraryVersion.Version); // a release, not a "-dev+commit" build of one
     }
 

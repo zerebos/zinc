@@ -11,11 +11,19 @@ Versions like `0.1.0-dev.198` are test builds from before Zinc's first stable re
 - Settings search now finds options like "Reopen windows" and "Start fresh" regardless of which one is selected.
 - Moved startup, Windows integration, and settings backups to General. Command line, rendering, and troubleshooting are now under Advanced.
 - Open a shader directly from its compilation error or change an unavailable quick terminal shortcut from the notice.
+- Updated libghostty-vt to 1.1.0.
+- Commands that only clear the screen (like `clear` on Fedora) no longer move its contents into scrollback. `Ctrl+L` at the prompt still does.
 
 ### Fixed
 
 - Fixed a clipboard permission issue where copying something while the prompt was open could send the new text to the requesting program.
 - Zinc now checks for running commands in the quick terminal before quitting (even when it’s hidden).
+- Fixed shortcuts like `Shift+Enter` and `Ctrl+Space` in PowerShell, cmd, and other Windows console programs. `Alt+Escape` now does nothing in those programs.
+- Programs that request key releases through the Kitty keyboard protocol now get them for keys like `A` and `Ctrl+A`.
+- Triple-clicking a line now includes its indentation in the selection.
+- Narrowing a pane in Bash no longer duplicates the start of a command that wraps onto a second line.
+- Emoji with skin tone modifiers now take up two cells, keeping the text that follows aligned with the Windows console.
+- Copy with formatting now preserves non-ASCII characters in links. Only web, email, and file links stay clickable.
 
 ## 0.1.1 (2026-12-14)
 

@@ -20,8 +20,8 @@ param(
     # A libghostty-vt release tag and its commit, which are bumped together. Within 1.x the C ABI only gains additions,
     # but bump them deliberately and rerun the tests (AbiTests checks the bindings in src/Zinc.Core/Ghostty/Native.cs
     # against ghostty_type_json()).
-    [string]$Tag = 'vt-1.0.1',
-    [string]$Commit = '108cacb17ed8990840cd14abfce43d8ed8503ca1'
+    [string]$Tag = 'vt-1.1.0',
+    [string]$Commit = '58deb5fb92503433c9da25047f9e7932b0ef1a2c'
 )
 
 $ErrorActionPreference = 'Stop'

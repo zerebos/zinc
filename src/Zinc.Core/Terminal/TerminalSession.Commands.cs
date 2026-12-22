@@ -84,11 +84,11 @@ public sealed unsafe partial class TerminalSession
     /// <summary>
     /// Rows were erased, so finished commands whose prompt went with them are gone, failure bars and all. This is checked
     /// now, before the next prompt (often on the same row, because <c>clear</c> puts it at the top) flags that row again.
-    /// A 2J at a prompt moves the screen into the scrollback instead of erasing it, so the prompt rows of the commands on
-    /// that screen survive, and those commands stay. A wiped scrollback forgets every finished command, because the
-    /// positions of their rows aren't reliable after the wipe. A command that's still running, such as a nested shell's
-    /// host, stays for as long as its prompt row does, and its D mark or the next prompt closes it. A running command
-    /// whose row went with the scrollback, like a <c>clear</c> that moved itself there first, is dropped at the next
+    /// A 2J at a prompt with no command running (Ctrl+L) moves the screen into the scrollback instead of erasing it, so
+    /// the prompt rows of the commands on that screen survive, and those commands stay. A wiped scrollback forgets every
+    /// finished command, because the positions of their rows aren't reliable after the wipe. A command that's still
+    /// running, such as a nested shell's host, stays for as long as its prompt row does, and its D mark or the next
+    /// prompt closes it. A running command whose row went with the scrollback is dropped at the next
     /// <see cref="Prune"/>.
     /// </summary>
     private void NoteErased(Erased erased)
@@ -381,7 +381,19 @@ public sealed unsafe partial class TerminalSession
     /// </summary>
     private void NoteEnter(ReadOnlySpan<byte> input)
     {
-        if (!_cOnEnter || input.IndexOf((byte)'\r') < 0)
+        if (input.IndexOf((byte)'\r') >= 0)
+        {
+            NoteEnter();
+        }
+    }
+
+    /// <summary>
+    /// Notes Enter on its way to the shell. Enter comes as a CR in the input, or as a win32 input record for a key that
+    /// types a CR, which cmd reads as Enter.
+    /// </summary>
+    private void NoteEnter()
+    {
+        if (!_cOnEnter)
         {
             return;
         }
