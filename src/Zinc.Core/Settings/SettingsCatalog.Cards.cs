@@ -43,7 +43,7 @@ public static partial class SettingsCatalog
             "Zinc sets these for every program it starts. %NAME% uses a variable's value, as in PATH = %PATH%;C:\\tools. An empty value removes a variable."),
         new(SettingsCardId.ConfigFile, "general", "Configuration", "Config file", "Open config.toml in an editor or show it in File Explorer."),
         new(SettingsCardId.SettingsBackup, "general", "Configuration", "Settings backup",
-            "Save your settings, color schemes, shaders, and window layouts to a zip file.") { SearchTerms = "export import" },
+            "Save your settings, color schemes, shaders, and any saved window layout to a zip file.") { SearchTerms = "export import" },
         new(SettingsCardId.WelcomePage, "general", "Configuration", "Welcome page",
             "Revisit your layout, colors, font, default profile, and command notifications."),
         new(SettingsCardId.DebugLogFile, "advanced", "Troubleshooting", "Debug log file", "Copy the log for a bug report, clear it, or open its folder."),

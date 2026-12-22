@@ -52,12 +52,25 @@ public sealed partial class MainWindow
         }
 
         var single = lines.Count == 1 ? lines[0] : null;
-        ShaderNotice.Title = single?.SourceFile is { } source
+        ShaderNotice.Title = single == ShaderProblem.DrawingDisabled || single == ShaderProblem.NeedsNewTerminal
+            ? "Custom shaders aren't running"
+            : single?.SourceFile is { } source
             ? $"Couldn't compile {Path.GetFileName(source)}"
             : single != null ? "Couldn't load a shader" : "Couldn't load these shaders";
         ShaderNotice.Message = single?.Detail ?? string.Join("\n", lines.Select(p => p.Message));
         ShaderActionButton.Flyout = null;
-        if (single?.SourceFile is { } file)
+        ShaderActionButton.Visibility = Microsoft.UI.Xaml.Visibility.Visible;
+        if (single == ShaderProblem.NeedsNewTerminal)
+        {
+            ShaderActionButton.Command = null;
+            ShaderActionButton.Visibility = Microsoft.UI.Xaml.Visibility.Collapsed;
+        }
+        else if (single == ShaderProblem.DrawingDisabled)
+        {
+            ShaderActionButton.Content = "Open Advanced settings";
+            ShaderActionButton.Command = Run(() => App.Instance.ShowSettings("advanced"));
+        }
+        else if (single?.SourceFile is { } file)
         {
             ShaderActionButton.Content = "Open shader";
             ShaderActionButton.Command = Run(() => SettingsWindow.OpenShader(file));

@@ -44,7 +44,10 @@ public static class CliCommandLine
         {
             Examples = ["zn action \"zoom-in\""],
         },
-        new("", "version", "Show the versions of zn and Zinc", "zn version", "json"),
+        new("", "version", "Show the versions of zn and Zinc", "zn version", "json")
+        {
+            Detail = "If zn can't connect, it prints its own version as plain text and exits\nwith code 3, even with --json.",
+        },
         new("window", "list", "List windows and workspace counts", "zn window list", "json"),
         new("window", "new", "Open a window", "zn window new", "profile cwd command"),
         new("window", "focus", "Bring a window to the front", "zn window focus", Targets),
@@ -80,7 +83,10 @@ public static class CliCommandLine
         new("pane", "focus", "Focus a pane", "zn pane focus", Targets),
         new("pane", "close", "Close a pane and all its terminals", "zn pane close", Targets + " force"),
         new("terminal", "list", "List terminal IDs, titles, folders, and profiles", "zn terminal list", "json window workspace pane"),
-        new("terminal", "new", "Open a terminal in a new tab", "zn terminal new", Targets + " profile cwd command"),
+        new("terminal", "new", "Open a terminal in a new tab", "zn terminal new", Targets + " profile cwd command")
+        {
+            Detail = "If \"Tabs inside panes\" is off, Zinc opens a new workspace instead.",
+        },
         new("terminal", "send", "Send text to a terminal", "zn terminal send TEXT|-", Targets + " paste", "text")
         {
             Detail = "Use \\r for Enter and \\e for Esc. Also accepts \\t, \\n, \\xHH, \\uHHHH and \\\\.\n" +
@@ -462,8 +468,9 @@ public static class CliCommandLine
         sb.AppendLine("  By default, zn uses the terminal you run it from. Outside Zinc, it uses");
         sb.AppendLine("  the focused terminal in the last active window.");
         sb.AppendLine();
-        sb.AppendLine("  Use --window, --workspace, --pane, or --terminal to choose a target.");
-        sb.AppendLine("  Run zn list to find IDs.");
+        sb.AppendLine("  Run zn list to find IDs. Choose one target. From highest to lowest");
+        sb.AppendLine("  priority, the options are --terminal, --pane, --workspace, --window.");
+        sb.AppendLine("  Only the highest-priority option applies. List commands combine filters.");
         sb.AppendLine();
         sb.AppendLine("Run zn <group> --help to see its commands.");
         sb.AppendLine("Run zn <group> <command> --help for details and options.");
@@ -488,6 +495,11 @@ public static class CliCommandLine
         var sb = new StringBuilder();
         var options = verb.Options.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         sb.AppendLine($"{verb.Summary}.");
+        if (verb.Name is "new" or "split")
+        {
+            sb.AppendLine("Prints the new terminal's ID.");
+        }
+
         sb.AppendLine();
         sb.AppendLine($"Usage: {verb.Usage} [options]{(options.Contains("command") ? " [-- program]" : "")}");
         if (verb.Detail != null)
@@ -502,7 +514,8 @@ public static class CliCommandLine
             sb.AppendLine("With \"Ask before closing\" on, Zinc asks if it detects a running command.");
         }
 
-        Table(sb, "Options", options.Where(o => !Things.Contains(o)).Select(o => OptionHelp[o]));
+        Table(sb, "Options", options.Where(o => !Things.Contains(o)).Select(o =>
+            verb.Name == "version" && o == "json" ? ("--json", "Print only the Zinc app version as JSON") : OptionHelp[o]));
         var filters = verb.Name == "list";
         Table(sb, filters ? "Filters" : "Targets", options.Where(Things.Contains)
             .OrderByDescending(o => o == verb.Thing)

@@ -1,8 +1,16 @@
 namespace Zinc.Shaders;
 
-/// <summary>Only a source error has a file to edit. Missing files and renderer errors lead back to the config.</summary>
+/// <summary>Only a source error has a shader file to edit.</summary>
 public sealed record ShaderProblem(string Message, string? SourceFile = null)
 {
+    public static ShaderProblem DrawingDisabled { get; } = new(
+        "Turn on \"Low-latency drawing\" in Settings > Advanced > Rendering, then open a new terminal.");
+    public static ShaderProblem NeedsNewTerminal { get; } = new(
+        "Low-latency drawing is on for new terminals. Open a new terminal to use shaders.");
+
+    public static IReadOnlyList<ShaderProblem> WithoutSwapChain(bool hasShaders, bool drawingEnabled) =>
+        hasShaders ? [drawingEnabled ? NeedsNewTerminal : DrawingDisabled] : [];
+
     public static ShaderProblem Missing(string file) => ShaderPaths.IsBundled(file)
         ? new($"Couldn't find shader \"{Path.GetFileNameWithoutExtension(file)}\". Check the name in config.toml. Custom shaders go in the shaders folder next to config.toml.")
         : new($"Couldn't find the shader file at {file}.");

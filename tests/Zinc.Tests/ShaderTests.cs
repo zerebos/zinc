@@ -10,6 +10,16 @@ public class ShaderTests : IDisposable
 
     public void Dispose() => Directory.Delete(_dir, recursive: true);
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void RendererNoticeReflectsCurrentSettingsAndClearsWithoutShaders(bool enabled)
+    {
+        var issue = Assert.Single(ShaderProblem.WithoutSwapChain(true, enabled));
+        Assert.Equal(enabled ? ShaderProblem.NeedsNewTerminal : ShaderProblem.DrawingDisabled, issue);
+        Assert.Empty(ShaderProblem.WithoutSwapChain(false, enabled));
+    }
+
     [Fact]
     public void SourceProblemsKeepTheFileAndCompilerDetails()
     {

@@ -99,6 +99,10 @@ Put common settings first and technical ones further down. Group related control
 
 Use a command for action descriptions in the palette and key bindings, like "Copy the selection." A button should make sense when a screen reader announces it on its own. Use "Delete profile" or "Open folder" in place of "Yes" or "OK".
 
+Check the same action with its related settings on and off. A profile shortcut can open a tab in the current pane while clicking the profile opens a workspace. Only show the shortcut beside the menu item when they do the same thing.
+
+Keep a command's ID separate from its label. Renaming a command shouldn't clear its history. If people still search for the old name, keep it as a search term.
+
 Settings apply immediately. "Undo N changes" counts what Undo will put back, which can include edits made outside Zinc. There's no Save or Discard step. Say what a reset arrow restores in its tooltip. For a profile override, use the current inherited value, as in "Reset to 11 pt".
 
 ## Notices and dialogs
@@ -116,6 +120,20 @@ Say what failed, what's still working if it matters, and what the person can do 
 - If Zinc can't register a shortcut, "Another app may be using this shortcut." is as specific as the evidence allows. Name another app only when you know it's involved and that changes what to do.
 - Match the action to the failure. "Open shader" helps with a compile error. If the shader file is missing, "Open config" lets someone fix the path.
 - If a reload fails, tell someone whether their previous settings are still in effect. Check the startup case separately. There may be no previous settings to keep.
+
+## Command-line help and errors
+
+Use familiar terms like "command", "option" and "argument". Start descriptions with a verb and keep the columns readable in an 80-character terminal.
+
+- `zn --help` gives an overview. Include a few examples someone can run.
+- `zn workspace --help` helps someone find the right command. "Set the workspace color" is enough here.
+- `zn workspace color --help` shows how to use it. List the colors, show how to clear one, and quote the hex color in the example so the shell passes it through.
+
+For commands used in scripts, explain what they print. Someone using `zn workspace new` needs to know the number they get back is a terminal ID.
+
+When an argument is invalid, explain the restriction it failed. If someone typed `--size 95%`, give the accepted range. They already know how to write a percentage.
+
+Only suggest retrying when it's safe to repeat the command. If the connection closed before Zinc replied, the command may already have run.
 
 ## Attention and notifications
 

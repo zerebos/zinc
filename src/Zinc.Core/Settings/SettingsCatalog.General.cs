@@ -25,7 +25,7 @@ public static partial class SettingsCatalog
             {
                 Choices =
                 [
-                    new("Automatic", null, "Zinc stays in the tray if you've set a quick terminal shortcut. Otherwise it quits."),
+                    new("Automatic", null, "Zinc stays in the tray if the quick terminal is visible or its shortcut is available. Otherwise it quits."),
                     new("Quit", true),
                     new("Stay in the tray", false, "Click the tray icon to open a window."),
                 ],

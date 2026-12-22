@@ -23,7 +23,7 @@ public static partial class SettingsCatalog
                 Binding = Bind.Enum<QuickTerminalScreen>((c, v) => Quick(c, q => q with { Screen = v })),
             },
         new("quick", "Placement", "quick-terminal.size", "Size",
-            "Enter the height first for \"Top\" or \"Bottom\" and the width first for other positions. You can specify one or both dimensions (like `70%` or `70%, 600px`).", SettingKind.Text)
+            "Enter one or two dimensions (like `70%` or `70%, 600px`). For \"Top\" and \"Bottom\", height comes first. For other positions, width comes first.", SettingKind.Text)
             {
                 Placeholder = "Automatic",
                 DefaultText = "Half the screen along an edge, or 70% wide and 60% tall when centered",

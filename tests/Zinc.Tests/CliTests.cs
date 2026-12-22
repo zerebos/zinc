@@ -17,6 +17,33 @@ public class CliTests
     }
 
     [Theory]
+    [InlineData("window", "new")]
+    [InlineData("workspace", "new")]
+    [InlineData("pane", "split")]
+    [InlineData("terminal", "new")]
+    public void CreationHelpIdentifiesTheReturnedId(string group, string command)
+    {
+        var help = CliCommandLine.Parse([group, command, "--help"]).Help;
+        Assert.Contains("Prints the new terminal's ID.", help);
+        if (group == "terminal")
+        {
+            Assert.Contains("new workspace instead", help);
+        }
+    }
+
+    [Fact]
+    public void HelpDistinguishesTargetSelectionFromFilteringAndDocumentsVersionFallback()
+    {
+        var main = CliCommandLine.MainHelp();
+        Assert.Contains("--terminal, --pane, --workspace, --window", main);
+        Assert.Contains("combine filters", main);
+        var version = CliCommandLine.Parse(["version", "--help"]).Help;
+        Assert.Contains("plain text", version);
+        Assert.Contains("code 3", version);
+        Assert.Contains("Zinc app version as JSON", version);
+    }
+
+    [Theory]
     [InlineData("pane", "list", "Filters:", "Only show results in window N")]
     [InlineData("pane", "split", "Targets:", "Split the pane containing terminal N")]
     [InlineData("terminal", "new", "Targets:", "Open in the focused pane in workspace N")]

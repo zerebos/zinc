@@ -10,7 +10,7 @@ public static partial class SettingsCatalog
             SettingKind.Toggle)
             { Binding = Bind.Bool(c => c.RemoteControl, (c, v) => c with { RemoteControl = v }) },
         new("advanced", "Command line", "cli.path", "Use zn in other terminals",
-            "Adds `zn` to your PATH for new shells. You can always use `zn` in Zinc.",
+            "Adds `zn` to your PATH for new shells. Shells opened in Zinc already have it.",
             SettingKind.Toggle)
             { Binding = Bind.Bool(c => c.ZnOnPath, (c, v) => c with { ZnOnPath = v }) },
         new("advanced", "Rendering", "window.low-latency-drawing", "Low-latency drawing",

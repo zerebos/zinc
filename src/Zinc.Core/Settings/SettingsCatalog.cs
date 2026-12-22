@@ -158,8 +158,8 @@ public static partial class SettingsCatalog
     /// <summary>Settings the window leaves to config.toml, with what to tell people about them.</summary>
     public static IReadOnlyDictionary<string, string> FileOnly { get; } = new Dictionary<string, string>
     {
-        ["colors.palette"] = "Palette colors by number (palette.1 = \"#AC4242\") are set in config.toml.",
-        ["shaders.folders"] = "Zinc offers the shaders in these folders to choose from. Add and remove folders on the shaders page, in the library's … menu.",
+        ["colors.palette"] = "Set palette colors by number, as in palette.1 = \"#AC4242\".",
+        ["shaders.folders"] = "Add folders to the shader library. You can also manage them from the Folders and files menu.",
     };
 
     /// <summary>The setting with config.toml path <paramref name="key"/> ("font.size"), if <see cref="All"/> has one.</summary>

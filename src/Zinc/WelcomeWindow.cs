@@ -738,7 +738,7 @@ internal sealed partial class WelcomeWindow : Window
         }
         right.Children.Add(Note(seconds == 0
             ? "Alerts also mark the tab with a dot."
-            : $"Alerts apply to commands that run for at least {seconds} {(seconds == 1 ? "second" : "seconds")}. Zinc also marks the tab with a dot."));
+            : $"Alerts apply to commands that run for at least {seconds} {(seconds == 1 ? "second" : "seconds")}. Each alert also marks the tab with a dot."));
         var columns = new Grid { ColumnSpacing = 32 };
         columns.ColumnDefinitions.Add(new ColumnDefinition());
         columns.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(300) });

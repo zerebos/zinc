@@ -65,11 +65,7 @@ public sealed partial class TerminalControl
         {
             if (_swap == null)
             {
-                if (config.ShaderFiles.Count > 0)
-                {
-                    ShaderProblems?.Invoke([new("Custom shaders need low-latency drawing (Settings > Advanced > Rendering, or [window] low-latency-drawing = true).")]);
-                }
-
+                ShaderProblems?.Invoke(ShaderProblem.WithoutSwapChain(config.ShaderFiles.Count > 0, SwapChainSurface.Enabled));
                 return;
             }
 

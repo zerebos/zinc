@@ -61,7 +61,7 @@ internal sealed partial class SettingsWindow
                 return;
             }
 
-            App.Instance.SaveSessionNow(); // the windows as they are now
+            App.Instance.SaveSessionNow(); // update the saved layout if Zinc is saving windows
             int count;
             using (var stream = new FileStream(file.Path, FileMode.Create, FileAccess.Write))
             {
@@ -148,7 +148,7 @@ internal sealed partial class SettingsWindow
     private static string ImportDone(ImportResult result)
     {
         var done = result.Files > 0 ? $"Imported {Files(result.Files)}." : result.Session ? "Imported the window layout." : "No settings were imported.";
-        var windows = result.Session ? " Zinc will use these windows the next time it restores a session." : "";
+        var windows = result.Session ? " The imported layout will replace your saved layout the next time Zinc starts." : "";
         var skipped = result.Skipped > 0 ? $" Zinc skipped {Files(result.Skipped)} with unsupported names or paths." : "";
         return $"{done}{windows}{skipped} Your previous settings are in {Path.GetFileName(result.SafetyCopy)}.";
     }
@@ -183,7 +183,7 @@ internal sealed partial class SettingsWindow
 
         if (contents.HasSession && keepsSessions)
         {
-            body.Children.Add(Line("Zinc will use these windows the next time it restores a session."));
+            body.Children.Add(Line("The imported layout will replace your saved layout the next time Zinc starts."));
         }
 
         return body;
