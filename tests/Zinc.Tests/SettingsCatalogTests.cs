@@ -503,6 +503,19 @@ public class ProfileSettingsTests
         Assert.Equal(["pwsh", "mine", "wsl:Fedora", "cmd"], ConfigFile.Parse(text, discover: Three).Profiles.Select(p => p.Id));
     }
 
+    [Theory]
+    [InlineData(SettingsCardId.SettingsBackup, "export settings")]
+    [InlineData(SettingsCardId.SettingsBackup, "General IMPORT settings")]
+    [InlineData(SettingsCardId.Benchmark, "run benchmark")]
+    [InlineData(SettingsCardId.Benchmark, "advanced compare software rendering")]
+    public void SearchFindsCardsByTheirActions(SettingsCardId id, string query)
+    {
+        var words = query.Split(' ');
+        var match = Assert.Single(SettingsCatalog.Cards, card => SettingsCatalog.MatchesSearch(card, words));
+        Assert.Equal(id, match.Id);
+        Assert.False(SettingsCatalog.MatchesSearch(match, [.. words, "unrelated"]));
+    }
+
     [Fact]
     public void EveryCardIsListedOnceUnderItsOwnKey()
     {

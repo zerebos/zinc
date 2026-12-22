@@ -2,6 +2,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
+using Zinc.Settings;
 using Zinc.Terminal;
 
 namespace Zinc;
@@ -12,13 +13,13 @@ namespace Zinc;
 /// </summary>
 internal sealed partial class SettingsWindow
 {
-    /// <summary>The last run's results, for the app's life (shown again whenever Advanced is).</summary>
+    /// <summary>The last run's results stay with the card in Advanced and search.</summary>
     private static BenchmarkReport? _lastBenchmark;
 
     private static bool _benchmarkSoftware;
     private static bool _benchmarkRunning;
 
-    private void BenchmarkRows()
+    private Border BenchmarkCard()
     {
         var software = new CheckBox { Content = "Compare with software rendering", IsChecked = _benchmarkSoftware, MinWidth = 0 };
         software.Checked += (_, _) => _benchmarkSoftware = true;
@@ -29,15 +30,10 @@ internal sealed partial class SettingsWindow
         run.Click += (_, _) => RunBenchmark();
 
         var controls = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, Children = { software, run } };
-        _page.Children.Add(Row("Drawing benchmark",
+        var card = SettingsCatalog.Card(SettingsCardId.Benchmark);
+        return Row(card.Label,
             $"Runs {Enum.GetValues<BenchmarkWorkload>().Length} tests in a separate window for {BenchmarkWindow.Seconds:0} seconds each. " +
-            "Select \"Compare with software rendering\" to repeat the tests on the CPU.",
-            controls));
-
-        if (_lastBenchmark is { } report)
-        {
-            _page.Children.Add(BenchmarkResults(report));
-        }
+            card.Description, controls);
     }
 
     private async void RunBenchmark()

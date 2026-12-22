@@ -402,10 +402,6 @@ internal sealed partial class SettingsWindow : Window
                 _page.Children.Add(GroupTitle("Configuration"));
                 AddCards("general", "Configuration");
             }
-            else if (_section == "advanced")
-            {
-                BenchmarkRows();
-            }
         }
 
         PlacePreview(heading);

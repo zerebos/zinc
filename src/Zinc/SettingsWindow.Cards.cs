@@ -35,6 +35,10 @@ internal sealed partial class SettingsWindow
         {
             BackupStatus(); // the last export or import's outcome goes under its card, on General and in search results
         }
+        else if (card.Id == SettingsCardId.Benchmark && _lastBenchmark is { } report)
+        {
+            _page.Children.Add(BenchmarkResults(report));
+        }
         return built;
     }
 
@@ -52,6 +56,7 @@ internal sealed partial class SettingsWindow
         SettingsCardId.DebugLogFile => LogFileCard(),
         SettingsCardId.CrashLog => CrashLogCard(),
         SettingsCardId.Memory => MemoryCard(),
+        SettingsCardId.Benchmark => BenchmarkCard(),
     };
 #pragma warning restore CS8524
 

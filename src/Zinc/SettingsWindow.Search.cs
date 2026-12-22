@@ -43,7 +43,7 @@ internal sealed partial class SettingsWindow
         var inFolds = folds.SelectMany(f => f.Children).ToHashSet();
         var matching = ShownSettings.Concat(SettingsCatalog.Discovery.Where(Shown)) // the Profiles page's "Find shells on this PC" switches
             .Where(s => !inFolds.Contains(s.Key) && SettingsCatalog.MatchesSearch(s, words)).ToList();
-        var cards = SettingsCatalog.Cards.Where(c => All($"{c.Label} {c.Description} {c.Group} {SectionTitle(c.Section)}", words)).ToList();
+        var cards = SettingsCatalog.Cards.Where(c => SettingsCatalog.MatchesSearch(c, words)).ToList();
         string? lastTitle = null; // the title of the group added last, so a profile's row joins a "Profiles" group that ends the page so far instead of starting another
         foreach (var section in SettingsCatalog.Sections)
         {
