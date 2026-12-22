@@ -80,7 +80,7 @@
             <!-- Custom shaders that couldn't be used (MainWindow.Shaders.cs); the terminals draw without them. -->
             <InfoBar x:Name="ShaderNotice" IsOpen="False" Severity="Warning" Title="A custom shader isn't running">
                 <InfoBar.ActionButton>
-                    <Button x:Name="OpenShaderConfigButton" Content="Open config" />
+                    <Button x:Name="ShaderActionButton" Content="Open config" />
                 </InfoBar.ActionButton>
             </InfoBar>
             <!-- A downloaded update, ready to install (Updater, MainWindow.Updates.cs). -->
@@ -92,8 +92,13 @@
                     </StackPanel>
                 </InfoBar.Content>
             </InfoBar>
-            <!-- Something failed and was survived (App.UnhandledException); details in crash.log. -->
-            <InfoBar x:Name="ErrorNotice" IsOpen="False" Severity="Error" Title="Zinc hit an error and kept running">
+            <InfoBar x:Name="SaveTextNotice" IsOpen="False" Severity="Error" Title="Couldn't save tab text">
+                <InfoBar.ActionButton>
+                    <Button x:Name="RetrySaveTextButton" Content="Try again" />
+                </InfoBar.ActionButton>
+            </InfoBar>
+            <!-- Unexpected errors caught by App.UnhandledException. -->
+            <InfoBar x:Name="ErrorNotice" IsOpen="False" Severity="Error" Title="Zinc encountered an unexpected error">
                 <InfoBar.ActionButton>
                     <Button x:Name="OpenCrashLogButton" Content="Open crash log" />
                 </InfoBar.ActionButton>
@@ -103,7 +108,11 @@
                 x:Name="HotkeyNotice"
                 IsOpen="False"
                 Severity="Warning"
-                Title="Quick terminal hotkey unavailable" />
+                Title="Quick terminal shortcut unavailable">
+                <InfoBar.ActionButton>
+                    <Button x:Name="ChangeShortcutButton" Content="Change shortcut" />
+                </InfoBar.ActionButton>
+            </InfoBar>
         </StackPanel>
 
         <!-- Command palette (Ctrl+Shift+P). The transparent layer catches clicks outside

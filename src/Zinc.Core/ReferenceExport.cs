@@ -126,6 +126,7 @@ public static class ReferenceExport
         ["group"] = s.Group,
         ["label"] = s.Label,
         ["description"] = s.Description,
+        ["searchTerms"] = s.SearchTerms,
         ["kind"] = s.Kind.ToString().ToLowerInvariant(),
         ["default"] = Value(s.Default, s.Key),
         ["choices"] = Array(s.Choices, c => new JsonObject

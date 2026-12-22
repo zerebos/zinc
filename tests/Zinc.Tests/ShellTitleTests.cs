@@ -9,9 +9,30 @@ public class ShellTitleTests
     private static string Title(bool? atPrompt, string? folder = null, string? command = null, string program = "",
         bool programSinceCommand = false, bool shellTitles = true, bool programTitles = true, double ranSeconds = 5) =>
         ShellTitle.Choose(shellTitles, programTitles, atPrompt, folder, command, atPrompt == false ? Now.AddSeconds(-ranSeconds) : null,
-            Now, program, programSinceCommand, Home);
+            Now, program, programSinceCommand ? program : null, Home);
 
     private static readonly double Leads = ShellTitle.CommandLeadsAfter.TotalSeconds;
+
+    [Fact]
+    public void ANewTerminalKeepsItsProfilesNameUntilTheFirstPrompt()
+    {
+        const string path = "C:\\Program Files\\PowerShell\\7\\pwsh.exe"; // what pwsh sets as it starts
+        var started = Now.AddSeconds(-0.5);
+        string Program(bool marksExpected, bool? atPrompt, DateTime? since) => ShellTitle.ProgramTitleAt(path, marksExpected, atPrompt, since, Now);
+
+        // A shell Zinc set up hasn't shown a prompt yet, so the title is empty and the tab shows the profile's name.
+        Assert.Equal("", Title(null, program: Program(true, null, started)));
+        Assert.Equal(ShellTitle.FirstPromptWait - TimeSpan.FromSeconds(0.5), ShellTitle.UntilFirstPromptWaitEnds(true, null, started, Now));
+
+        // The first prompt ends the wait, and so does reaching `FirstPromptWait`. After either one, the program's title shows.
+        Assert.Equal(path, Program(true, true, started));
+        Assert.Equal(path, Title(null, program: Program(true, null, Now - ShellTitle.FirstPromptWait)));
+        Assert.Null(ShellTitle.UntilFirstPromptWaitEnds(true, null, Now - ShellTitle.FirstPromptWait, Now));
+
+        // A program Zinc didn't set up has only its own title, so it never waits.
+        Assert.Equal(path, Title(null, program: Program(false, null, started)));
+        Assert.Null(ShellTitle.UntilFirstPromptWaitEnds(false, null, started, Now));
+    }
 
     [Fact]
     public void AQuickCommandNeverNamesTheTab()
@@ -20,15 +41,15 @@ public class ShellTitleTests
         // long enough to lead.
         Assert.Equal(@"~\dev\zinc", Title(false, @"C:\Users\JDoe\dev\zinc", "git status", ranSeconds: Leads - 0.05));
         Assert.True(ShellTitle.ChoosesFolder(true, true, false, @"C:\Users\JDoe\dev\zinc", "git status", Now.AddSeconds(-(Leads - 0.05)),
-            Now, "", false));
+            Now, "", null));
         Assert.Equal("npm test", Title(false, @"C:\Users\JDoe\dev\zinc", "npm test", ranSeconds: Leads + 0.01));
         Assert.False(ShellTitle.ChoosesFolder(true, true, false, @"C:\Users\JDoe\dev\zinc", "npm test", Now.AddSeconds(-(Leads + 0.01)),
-            Now, "", false));
+            Now, "", null));
 
-        // A program's own title still names it at once.
+        // A title the program set names the tab once that title has lasted long enough (RunningProgramTitle), however new the command.
         Assert.Equal("vim: notes.md", Title(false, @"C:\Users\JDoe", "vim notes.md", "vim: notes.md", programSinceCommand: true, ranSeconds: 0.01));
         Assert.False(ShellTitle.ChoosesFolder(true, true, false, @"C:\Users\JDoe", "vim notes.md", Now.AddSeconds(-0.01), Now,
-            "vim: notes.md", true));
+            "vim: notes.md", "vim: notes.md"));
     }
 
     [Fact]
@@ -94,7 +115,7 @@ public class ShellTitleTests
     private static HeaderTitle Header(bool? atPrompt, string? folder = null, string? command = null, double ranSeconds = 5,
         string program = "", bool programSinceCommand = false, bool programTitles = true) =>
         ShellTitle.Header(programTitles, atPrompt, folder, command, atPrompt == false ? Now.AddSeconds(-ranSeconds) : null, Now,
-            program, programSinceCommand, Home, "PowerShell");
+            program, programSinceCommand ? program : null, Home, "PowerShell");
 
     [Fact]
     public void HeaderLeadsWithTheFolderAtThePromptAndTheCommandWhileItRuns()
@@ -111,13 +132,13 @@ public class ShellTitleTests
             Header(false, @"C:\Users\JDoe\dev\zinc", "git status", ranSeconds: Leads - 0.01));
         Assert.Equal(new HeaderTitle("npm test", @"~\dev\zinc", DetailIsFolder: true),
             Header(false, @"C:\Users\JDoe\dev\zinc", "npm test", ranSeconds: Leads + 0.01));
-        Assert.Equal(ShellTitle.CommandLeadsAfter - TimeSpan.FromMilliseconds(50), ShellTitle.UntilCommandLeads(Now.AddMilliseconds(-50), Now));
-        Assert.Equal(TimeSpan.Zero, ShellTitle.UntilCommandLeads(Now.AddSeconds(-3), Now));
-        Assert.Null(ShellTitle.UntilCommandLeads(null, Now));
+        Assert.Equal(ShellTitle.CommandLeadsAfter - TimeSpan.FromMilliseconds(50), ShellTitle.UntilLeads(Now.AddMilliseconds(-50), Now));
+        Assert.Equal(TimeSpan.Zero, ShellTitle.UntilLeads(Now.AddSeconds(-3), Now));
+        Assert.Null(ShellTitle.UntilLeads(null, Now));
     }
 
     [Fact]
-    public void HeaderLetsAProgramsOwnTitleLeadAtOnce()
+    public void HeaderLetsAProgramsOwnTitleLead()
     {
         Assert.Equal(new HeaderTitle("vim: notes.md", @"~\dev", DetailIsFolder: true),
             Header(false, @"C:\Users\JDoe\dev", "vim notes.md", ranSeconds: 0.01, program: "vim: notes.md", programSinceCommand: true));
@@ -161,8 +182,8 @@ public class ShellTitleTests
     public void TabLabelsKnowWhenTheyAreAFolder(bool shellTitles, bool? atPrompt, bool folder)
     {
         var started = atPrompt == false ? Now.AddSeconds(-5) : (DateTime?)null;
-        Assert.Equal(folder, ShellTitle.ChoosesFolder(shellTitles, true, atPrompt, @"C:\Users\JDoe\dev", "make", started, Now, "pwsh", false));
-        Assert.False(ShellTitle.ChoosesFolder(shellTitles, true, atPrompt, null, "make", started, Now, "pwsh", false));
+        Assert.Equal(folder, ShellTitle.ChoosesFolder(shellTitles, true, atPrompt, @"C:\Users\JDoe\dev", "make", started, Now, "pwsh", null));
+        Assert.False(ShellTitle.ChoosesFolder(shellTitles, true, atPrompt, null, "make", started, Now, "pwsh", null));
         if (folder)
         {
             Assert.Equal(@"~\dev", Title(atPrompt, @"C:\Users\JDoe\dev", shellTitles: shellTitles));

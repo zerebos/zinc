@@ -2,6 +2,7 @@ using System.Diagnostics;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Zinc.Pty;
+using Zinc.Settings;
 
 namespace Zinc;
 
@@ -11,38 +12,52 @@ namespace Zinc;
 /// </summary>
 internal sealed partial class SettingsWindow
 {
-    private void DefaultTerminalCard()
+    /// <summary>
+    /// Reads Windows' default terminal again and updates the card. Null while the page doesn't show the card.
+    /// Windows Settings can change the default while this window is open, so the window calls this whenever it
+    /// comes to the front.
+    /// </summary>
+    private Action? _refreshDefaultTerminal;
+
+    private Border? DefaultTerminalCard()
     {
         var dt = DefaultTerminal.ForUser();
-        DefaultTerminal.State state;
-        try
+        DefaultTerminal.State? Read()
         {
-            state = dt.Current();
-        }
-        catch (Exception ex)
-        {
-            Log.Write($"default terminal: couldn't read Windows' setting: {ex.Message}");
-            return;
-        }
-
-        var (panel, toggle) = Switch("Default terminal app");
-        toggle.IsOn = state == DefaultTerminal.State.Zinc;
-        var detail = state switch
-        {
-            DefaultTerminal.State.NoConsoleHost =>
-                "Choose Windows Terminal as the default terminal app in Windows Settings first. Zinc then takes over from Windows Terminal.",
-            _ => "Programs that open a console outside a terminal (a script you double-click, Run, an installer) open in a Zinc tab.",
-        };
-
-        FrameworkElement control = panel;
-        if (state == DefaultTerminal.State.NoConsoleHost)
-        {
-            toggle.IsEnabled = false;
-            var open = new Button { Content = "Open Windows Settings" };
-            open.Click += (_, _) => Process.Start(new ProcessStartInfo("ms-settings:developers") { UseShellExecute = true });
-            control = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, Children = { open, panel } };
+            try
+            {
+                return dt.Current();
+            }
+            catch (Exception ex)
+            {
+                Log.Write($"default terminal: couldn't read Windows' setting: {ex.Message}");
+                return null;
+            }
         }
 
+        if (Read() is not { } state)
+        {
+            return null;
+        }
+
+        var card = SettingsCatalog.Card(SettingsCardId.DefaultTerminal);
+        var (panel, toggle) = Switch(card.Label);
+        var (text, detail) = RowText(card.Label, "");
+        var open = new Button { Content = "Open Windows Settings" };
+        open.Click += (_, _) => Process.Start(new ProcessStartInfo("ms-settings:developers") { UseShellExecute = true });
+
+        void Show(DefaultTerminal.State state)
+        {
+            var noHost = state == DefaultTerminal.State.NoConsoleHost;
+            detail.Text = noHost
+                ? "Set Windows Terminal as the default terminal app in Windows Settings, then turn this on. Preview and Canary work too."
+                : card.Description;
+            open.Visibility = noHost ? Visibility.Visible : Visibility.Collapsed;
+            toggle.IsEnabled = !noHost;
+            toggle.IsOn = state == DefaultTerminal.State.Zinc; // this runs the toggle's handler, which changes nothing when the value matches Windows
+        }
+
+        Show(state);
         toggle.Toggled += (_, _) =>
         {
             try
@@ -66,6 +81,23 @@ internal sealed partial class SettingsWindow
             toggle.IsOn = dt.Current() == DefaultTerminal.State.Zinc; // what Windows has now
         };
 
-        _page.Children.Add(Row("Default terminal app", detail, control));
+        _refreshDefaultTerminal = () =>
+        {
+            if (Read() is { } now)
+            {
+                Show(now);
+            }
+        };
+
+        var control = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, Children = { open, panel } };
+        return CardBorder(TextAndControl(text, control));
+    }
+
+    private void OnActivated(object sender, WindowActivatedEventArgs args)
+    {
+        if (args.WindowActivationState != WindowActivationState.Deactivated)
+        {
+            _refreshDefaultTerminal?.Invoke();
+        }
     }
 }

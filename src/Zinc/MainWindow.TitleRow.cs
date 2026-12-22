@@ -195,7 +195,7 @@ public sealed partial class MainWindow
     /// </summary>
     private bool TooNewToShow(DateTime started)
     {
-        if (ShellTitle.UntilCommandLeads(started, DateTime.UtcNow) is not { } left || left <= TimeSpan.Zero)
+        if (ShellTitle.UntilLeads(started, DateTime.UtcNow) is not { } left || left <= TimeSpan.Zero)
         {
             return false;
         }

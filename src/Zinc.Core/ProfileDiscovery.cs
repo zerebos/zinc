@@ -1,5 +1,5 @@
-using System.Diagnostics;
-using System.Text.Json;
+using System.Globalization;
+using System.Runtime.InteropServices;
 using Microsoft.Win32;
 
 namespace Zinc;
@@ -7,10 +7,13 @@ namespace Zinc;
 /// <summary>A profile found on this machine: its id, the name shown, and what it runs.</summary>
 public sealed record DiscoveredProfile(string Id, string Name, string Command, string? Icon = null);
 
-/// <summary>Which sources to look in, each true by default. Config: <c>[discover]</c>.</summary>
+/// <summary>
+/// Which sources to look in, set under <c>[discover]</c> in the config. Each is on by default except Visual Studio,
+/// because other tools often install Visual Studio Build Tools, and each install adds two shells that few people want.
+/// </summary>
 public sealed record DiscoverySettings(
     bool Wsl = true, bool PowerShell = true, bool Cmd = true, bool GitBash = true, bool Msys2 = true, bool Ssh = true,
-    bool VisualStudio = true);
+    bool VisualStudio = false);
 
 /// <summary>
 /// Finds the shells installed here, as Windows Terminal does: WSL distros, PowerShell, cmd,
@@ -179,36 +182,89 @@ public static class ProfileDiscovery
     private static IReadOnlyList<DiscoveredProfile>? _visualStudio;
 
     /// <summary>
-    /// Developer PowerShell and Developer Command Prompt for each Visual Studio install
-    /// (vswhere). Asked once per run, because asking starts a process and installs rarely change.
+    /// Developer PowerShell and Developer Command Prompt for each Visual Studio install, Build Tools and previews
+    /// included. Asked once per run, because installs rarely change.
     /// </summary>
-    private static IEnumerable<DiscoveredProfile> VisualStudio()
+    internal static IEnumerable<DiscoveredProfile> VisualStudio()
     {
         if (_visualStudio != null)
         {
             return _visualStudio;
         }
 
-        var vswhere = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86),
-            "Microsoft Visual Studio", "Installer", "vswhere.exe");
-        if (!File.Exists(vswhere))
+        // Asks the Visual Studio Installer's own component in process, which is what vswhere.exe asks too.
+        ISetupConfiguration2 setup;
+        try
+        {
+            setup = (ISetupConfiguration2)new SetupConfiguration();
+        }
+        catch (COMException ex) when (ex.HResult == unchecked((int)0x80040154)) // REGDB_E_CLASSNOTREG, so there's no Visual Studio Installer
         {
             return _visualStudio = [];
         }
 
-        using var process = Process.Start(new ProcessStartInfo(vswhere, "-all -prerelease -format json -utf8")
+        var installs = new List<(string, string, string)>();
+        var all = setup.EnumAllInstances(); // incomplete installs too, as vswhere's -all lists them
+        var one = new ISetupInstance[1];
+        while (true)
         {
-            RedirectStandardOutput = true,
-            UseShellExecute = false,
-            CreateNoWindow = true,
-        })!;
-        var json = process.StandardOutput.ReadToEnd();
-        process.WaitForExit(5000);
-        using var installs = JsonDocument.Parse(json);
-        return _visualStudio = VisualStudioProfiles(installs.RootElement.EnumerateArray().Select(i => (
-            i.GetProperty("instanceId").GetString()!,
-            i.GetProperty("displayName").GetString()!,
-            i.GetProperty("installationPath").GetString()!))).ToList();
+            all.Next(1, one, out var fetched);
+            if (fetched == 0)
+            {
+                break;
+            }
+
+            // A broken or half-removed install may not report its id, name, or path. That install is skipped, so the
+            // others are still found.
+            try
+            {
+                var instance = one[0];
+                var (id, name, path) = (instance.GetInstanceId(), instance.GetDisplayName(CultureInfo.CurrentUICulture.LCID), instance.GetInstallationPath());
+                if (string.IsNullOrEmpty(id) || string.IsNullOrEmpty(name) || string.IsNullOrEmpty(path))
+                {
+                    Log.Write("discovery: skipped a Visual Studio install with no id, name, or path");
+                    continue;
+                }
+
+                installs.Add((id, name, path));
+            }
+            catch (Exception ex)
+            {
+                Log.Write($"discovery: skipped a Visual Studio install: {ex.Message}");
+            }
+        }
+
+        return _visualStudio = VisualStudioProfiles(installs).ToList();
+    }
+
+    [ComImport, Guid("177F0C4A-1CD3-4DE7-A32C-71DBBB9FA36D"), ClassInterface(ClassInterfaceType.None)]
+    private class SetupConfiguration;
+
+    // ISetupConfiguration's methods, then ISetupConfiguration2's. Every slot before the last one used has to be declared.
+    [ComImport, Guid("26AAB78C-4A60-49D6-AF3B-3C35BC93365D"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface ISetupConfiguration2
+    {
+        IEnumSetupInstances EnumInstances();
+        ISetupInstance GetInstanceForCurrentProcess();
+        ISetupInstance GetInstanceForPath([MarshalAs(UnmanagedType.LPWStr)] string path);
+        IEnumSetupInstances EnumAllInstances();
+    }
+
+    [ComImport, Guid("6380BCFF-41D3-4B2E-8B2E-BF8A6810C848"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IEnumSetupInstances
+    {
+        void Next(int count, [Out, MarshalAs(UnmanagedType.LPArray, SizeParamIndex = 0)] ISetupInstance[] instances, out int fetched);
+    }
+
+    [ComImport, Guid("B41463C3-8866-43B5-BC33-2B0676F7F42E"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface ISetupInstance
+    {
+        [return: MarshalAs(UnmanagedType.BStr)] string GetInstanceId();
+        System.Runtime.InteropServices.ComTypes.FILETIME GetInstallDate();
+        [return: MarshalAs(UnmanagedType.BStr)] string GetInstallationName();
+        [return: MarshalAs(UnmanagedType.BStr)] string GetInstallationPath();
+        [return: MarshalAs(UnmanagedType.BStr)] string GetInstallationVersion();
+        [return: MarshalAs(UnmanagedType.BStr)] string GetDisplayName(int lcid);
     }
 
     /// <summary>The two developer shells of each install, started the way Windows Terminal starts them.</summary>

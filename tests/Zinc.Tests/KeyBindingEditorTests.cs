@@ -117,7 +117,7 @@ public class KeyBindingEditorTests
     {
         Assert.Equal(["Right", "Down", "Left", "Up"], Actions.Variants("split", Profiles).Select(v => v.Label));
         Assert.Equal("split left", Actions.Format(Actions.Variants("split", Profiles)[2].Invocation));
-        Assert.Equal(["The default profile", "Ubuntu", "PowerShell"], Actions.Variants("new-tab", Profiles).Select(v => v.Label));
+        Assert.Equal(["Current profile", "Ubuntu", "PowerShell"], Actions.Variants("new-tab", Profiles).Select(v => v.Label));
         Assert.Equal("go-to-workspace last", Actions.Format(Actions.Variants("go-to-workspace", Profiles)[^1].Invocation));
         Assert.Equal("direction", Actions.ArgumentName("split"));
         Assert.False(Actions.TakesArgument("paste"));
@@ -131,6 +131,21 @@ public class KeyBindingEditorTests
                 Assert.Equal(family, Actions.Family(variant.Invocation));
             }
         }
+    }
+
+    [Theory]
+    [InlineData(true, true, "Current profile")]
+    [InlineData(true, false, "Current profile")]
+    [InlineData(false, true, "Workspace start page")]
+    [InlineData(false, false, "Default profile")]
+    public void NewTabVariantReflectsTheConfiguredAction(bool paneTabs, bool startPage, string expected)
+    {
+        var config = new Config { PaneTabs = paneTabs, NewWorkspacePage = startPage };
+        var variants = Actions.Variants("new-tab", Profiles, config);
+        Assert.Equal(NewTab, variants[0].Invocation);
+        Assert.Equal(expected, variants[0].Label);
+        Assert.Equal(expected, Actions.VariantLabel(NewTab, Profiles, config));
+        Assert.Equal("Ubuntu", Actions.VariantLabel(variants[1].Invocation, Profiles, config));
     }
 
     [Fact]

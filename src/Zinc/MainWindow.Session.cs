@@ -158,7 +158,8 @@ public sealed partial class MainWindow
         var profile = _config.FindProfile(saved.Profile) ?? _config.DefaultProfile;
         var command = string.IsNullOrWhiteSpace(saved.Command) ? ShellResolver.ForProfile(profile.Config) : saved.Command;
         string? directory = saved.StartDirectory;
-        if (saved.Directory is { } reported && ShellDirectory.LaunchIn(command, reported) is { } launch)
+        if (saved.Directory is { } reported && ShellDirectory.LaunchIn(command, reported) is { } launch &&
+            (launch.WorkingDirectory is not { } windows || Directory.Exists(windows)))
         {
             command = launch.Command;
             directory = launch.WorkingDirectory ?? directory;

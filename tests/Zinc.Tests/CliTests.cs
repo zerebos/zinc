@@ -4,6 +4,100 @@ namespace Zinc.Tests;
 
 public class CliTests
 {
+    [Fact]
+    public void HelpGoesFromOverviewToCommandDetails()
+    {
+        var main = CliCommandLine.MainHelp();
+        Assert.Contains("Examples:", main);
+        Assert.True(main.IndexOf("Examples:", StringComparison.Ordinal) < main.IndexOf("Targets:", StringComparison.Ordinal));
+        var group = CliCommandLine.ThingHelp("workspace");
+        Assert.Contains("color COLOR", group);
+        Assert.DoesNotContain("#RRGGBB", group);
+        Assert.Contains("#RRGGBB", CliCommandLine.Parse(["workspace", "color", "--help"]).Help);
+    }
+
+    [Theory]
+    [InlineData("window", "new")]
+    [InlineData("workspace", "new")]
+    [InlineData("pane", "split")]
+    [InlineData("terminal", "new")]
+    public void CreationHelpIdentifiesTheReturnedId(string group, string command)
+    {
+        var help = CliCommandLine.Parse([group, command, "--help"]).Help;
+        Assert.Contains("Prints the new terminal's ID.", help);
+        if (group == "terminal")
+        {
+            Assert.Contains("new workspace instead", help);
+        }
+    }
+
+    [Fact]
+    public void HelpDistinguishesTargetSelectionFromFilteringAndDocumentsVersionFallback()
+    {
+        var main = CliCommandLine.MainHelp();
+        Assert.Contains("--terminal, --pane, --workspace, --window", main);
+        Assert.Contains("combine filters", main);
+        var version = CliCommandLine.Parse(["version", "--help"]).Help;
+        Assert.Contains("plain text", version);
+        Assert.Contains("code 3", version);
+        Assert.Contains("Zinc app version as JSON", version);
+    }
+
+    [Theory]
+    [InlineData("pane", "list", "Filters:", "Only show results in window N")]
+    [InlineData("pane", "split", "Targets:", "Split the pane containing terminal N")]
+    [InlineData("terminal", "new", "Targets:", "Open in the focused pane in workspace N")]
+    [InlineData("workspace", "new", "Targets:", "Open in the window containing terminal N")]
+    [InlineData("workspace", "close", "Targets:", "Close the active workspace in window N")]
+    public void HelpExplainsWhatASelectorDoes(string group, string command, string heading, string description)
+    {
+        var help = CliCommandLine.Parse([group, command, "--help"]).Help;
+        Assert.Contains(heading, help);
+        Assert.Contains(description, help);
+    }
+
+    [Fact]
+    public void HelpFitsEightyColumnsAndExamplesParse()
+    {
+        var main = CliCommandLine.MainHelp();
+        var pages = new List<string> { main };
+        foreach (var row in main.Split('\n').Where(line => line.Contains(" | ")))
+        {
+            var words = row.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            var group = words[1];
+            pages.Add(CliCommandLine.ThingHelp(group));
+            foreach (var command in words.Skip(2).Where(word => word != "|"))
+            {
+                pages.Add(Assert.IsType<string>(CliCommandLine.Parse([group, command, "--help"]).Help));
+            }
+        }
+
+        Assert.True(pages.Count > 1);
+        foreach (var command in new[] { "list", "action", "version" })
+        {
+            pages.Add(Assert.IsType<string>(CliCommandLine.Parse([command, "--help"]).Help));
+        }
+
+        foreach (var page in pages)
+        {
+            var examples = false;
+            foreach (var line in page.ReplaceLineEndings("\n").Split('\n'))
+            {
+                Assert.True(line.Length <= 80, line);
+                if (line is "Examples:" or "Example:" or "")
+                {
+                    examples = line.Length > 0;
+                }
+                else if (examples)
+                {
+                    var args = Zinc.Terminal.ShellIntegration.Split(line);
+                    Assert.Equal("zn", args[0]);
+                    Request([.. args.Skip(1)]);
+                }
+            }
+        }
+    }
+
     private static CliRequest Request(params string[] args)
     {
         var parsed = CliCommandLine.Parse(args);
@@ -18,6 +112,30 @@ public class CliTests
         return Assert.IsType<string>(parsed.Error);
     }
 
+    [Theory]
+    [InlineData("--terminal")]
+    [InlineData("--pane")]
+    [InlineData("--workspace")]
+    [InlineData("--window")]
+    public void UnsupportedSelectorsAreKnownOptions(string option)
+    {
+        Assert.Equal($"zn window new doesn't accept {option}.{Environment.NewLine}Run zn window new --help to see available options.",
+            Error("window", "new", option, "2"));
+    }
+
+    [Fact]
+    public void UsageErrorsPointToRelevantHelp()
+    {
+        Assert.Equal($"Unknown workspace command \"create\".{Environment.NewLine}Run zn workspace --help to see available commands.",
+            Error("workspace", "create"));
+        Assert.Equal($"Unknown option --colour.{Environment.NewLine}Run zn workspace new --help to see available options.",
+            Error("workspace", "new", "--colour=blue"));
+        Assert.Contains("Unknown option --command", Error("pane", "split", "left", "--command"));
+        Assert.Contains("Missing workspace name", Error("workspace", "rename"));
+        Assert.Contains("Missing icon name", Error("workspace", "icon"));
+        Assert.Equal("--lines must be a positive integer.", Error("terminal", "read", "--lines", "0"));
+    }
+
     [Fact]
     public void ThingsAndVerbs()
     {
@@ -25,7 +143,7 @@ public class CliTests
         Assert.Equal("version", Request("version").Cmd);
         Assert.Equal("window new", Request("window", "new").Cmd);
         Assert.Equal("terminal close", Request("terminal", "close").Cmd);
-        Assert.Contains("has no command \"split\"", Error("terminal", "split"));
+        Assert.Contains("Unknown terminal command \"split\"", Error("terminal", "split"));
         Assert.Contains("Unknown command", Error("splat"));
     }
 
@@ -46,17 +164,17 @@ public class CliTests
         Assert.Equal(4, r.Pane);
         Assert.Equal("wsl:Fedora", r.Profile);
         Assert.Equal(2, Request("workspace", "focus", "--workspace=2").Workspace);
-        Assert.Contains("takes a number", Error("pane", "focus", "--pane", "two"));
-        Assert.Contains("takes a number", Error("pane", "focus", "--pane", "0"));
+        Assert.Contains("positive integer ID", Error("pane", "focus", "--pane", "two"));
+        Assert.Contains("positive integer ID", Error("pane", "focus", "--pane", "0"));
         Assert.Contains("needs a value", Error("pane", "focus", "--pane"));
     }
 
     [Fact]
     public void OptionsBelongToTheirCommands()
     {
-        Assert.Contains("doesn't take --size", Error("terminal", "new", "--size", "30%"));
+        Assert.Contains("doesn't accept --size", Error("terminal", "new", "--size", "30%"));
         Assert.Contains("Unknown option --frobnicate", Error("list", "--frobnicate"));
-        Assert.Contains("doesn't run a command", Error("pane", "focus", "--", "htop"));
+        Assert.Contains("doesn't accept a program", Error("pane", "focus", "--", "htop"));
         Assert.True(Request("pane", "close", "--force").Force);
         Assert.True(CliCommandLine.Parse(["list", "--json"]).Json);
         Assert.Contains("takes no value", Error("list", "--json=yes"));
@@ -69,18 +187,18 @@ public class CliTests
         Assert.Equal("down", r.Direction);
         Assert.Equal("30%", r.Size);
         Assert.Equal("htop -d 5", r.CommandLine);
-        Assert.Contains("Which side", Error("pane", "split"));
-        Assert.Contains("isn't a side", Error("pane", "split", "sideways"));
+        Assert.Contains("Missing split direction", Error("pane", "split"));
+        Assert.Contains("Invalid split direction", Error("pane", "split", "sideways"));
         Assert.Contains("Unexpected", Error("pane", "split", "left", "right"));
-        Assert.Contains("--size takes", Error("pane", "split", "left", "--size", "95%"));
-        Assert.Contains("-- needs the program to run after it", Error("pane", "split", "left", "--"));
+        Assert.Contains("10% and 90%", Error("pane", "split", "left", "--size", "95%"));
+        Assert.Contains("Specify a program after --", Error("pane", "split", "left", "--"));
     }
 
     [Fact]
     public void ActionTakesItsText()
     {
         Assert.Equal("new-tab wsl:Fedora", Request("action", "new-tab wsl:Fedora").Action);
-        Assert.Contains("Which action", Error("action"));
+        Assert.Contains("Missing action", Error("action"));
     }
 
     [Theory]
@@ -270,8 +388,8 @@ public class CliTests
         Assert.Null(stdin.Text);
         Assert.True(CliCommandLine.SendsStdin(stdin));
         Assert.False(CliCommandLine.SendsStdin(Request("terminal", "send", "x")));
-        Assert.Contains("What to send", Error("terminal", "send"));
-        Assert.Contains("What to send", Error("terminal", "send", ""));
+        Assert.Contains("Missing text", Error("terminal", "send"));
+        Assert.Contains("Missing text", Error("terminal", "send", ""));
     }
 
     [Theory]
@@ -293,13 +411,13 @@ public class CliTests
     {
         var read = Request("terminal", "read", "--lines", "20", "--ansi");
         Assert.Equal((20, true), (read.Lines, read.Ansi));
-        Assert.Contains("number of lines", Error("terminal", "read", "--lines", "all"));
+        Assert.Contains("positive integer", Error("terminal", "read", "--lines", "all"));
         Assert.Equal("", Request("terminal", "title", "").Title); // "" gives it back
-        Assert.Contains("Which title", Error("terminal", "title"));
+        Assert.Contains("Missing tab title", Error("terminal", "title"));
         Assert.Equal("api", Request("workspace", "rename", "api").Name);
         Assert.Equal("green", Request("workspace", "color", "green").Color);
         Assert.Equal("bug", Request("workspace", "icon", "bug").Icon);
-        Assert.Contains("Which color", Error("workspace", "color"));
+        Assert.Contains("Missing workspace color", Error("workspace", "color"));
     }
 
     [Fact]
@@ -308,10 +426,10 @@ public class CliTests
         Assert.Equal(4, Request("terminal", "move", "--to-pane", "4").ToPane);
         Assert.Equal("new", Request("workspace", "move", "--to-window", "new").ToWindow);
         Assert.Equal("2", Request("workspace", "move", "--to-window=2").ToWindow);
-        Assert.Contains("--to-window takes", Error("workspace", "move", "--to-window", "next"));
-        Assert.Contains("Where to? --to-pane", Error("terminal", "move"));
-        Assert.Contains("Where to? --to-window", Error("workspace", "move"));
-        Assert.Contains("doesn't take --to-pane", Error("workspace", "move", "--to-pane", "3"));
+        Assert.Contains("--to-window requires", Error("workspace", "move", "--to-window", "next"));
+        Assert.Contains("Specify a destination with --to-pane", Error("terminal", "move"));
+        Assert.Contains("Specify a destination with --to-window", Error("workspace", "move"));
+        Assert.Contains("doesn't accept --to-pane", Error("workspace", "move", "--to-pane", "3"));
     }
 
     [Fact]

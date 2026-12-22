@@ -142,6 +142,12 @@ public sealed partial class TerminalControl : UserControl
     private readonly TerminalRenderer _renderer;
     private readonly DispatcherTimer _blinkTimer;
 
+    private void OnBlink(object? sender, object e)
+    {
+        _blinkOn = !_blinkOn;
+        Redraw();
+    }
+
     private TerminalSession? _session;
     private SelectionGesture? _selection;
     private ushort _cols, _rows;
@@ -171,15 +177,15 @@ public sealed partial class TerminalControl : UserControl
     /// command while one runs. Otherwise it's the title the program set, or "" for the profile's name.
     /// </summary>
     public string Title => ShellTitle.Choose(_config.ShellTitles, _config.ProgramTitles, _session?.AtPrompt, CurrentFolder,
-        RunningCommand?.Text, RunningCommand?.Started, DateTime.UtcNow, _programTitle, _programTitleSinceCommand, UserHome);
+        RunningCommand?.Text, RunningCommand?.Started, DateTime.UtcNow, ProgramTitleNow, _runningProgramTitle.Leading(DateTime.UtcNow), UserHome);
 
     /// <summary>Whether <see cref="Title"/> is the shell's folder, which a tab label then shortens from its start.</summary>
     public bool TitleIsFolder => ShellTitle.ChoosesFolder(_config.ShellTitles, _config.ProgramTitles, _session?.AtPrompt, CurrentFolder,
-        RunningCommand?.Text, RunningCommand?.Started, DateTime.UtcNow, _programTitle, _programTitleSinceCommand);
+        RunningCommand?.Text, RunningCommand?.Started, DateTime.UtcNow, ProgramTitleNow, _runningProgramTitle.Leading(DateTime.UtcNow));
 
     /// <summary>A one-tab pane header's title (<see cref="ShellTitle.Header"/>): what leads, and the quieter text after it.</summary>
     public HeaderTitle HeaderTitle(string profileName) => ShellTitle.Header(_config.ProgramTitles, _session?.AtPrompt, CurrentFolder,
-        RunningCommand?.Text, RunningCommand?.Started, DateTime.UtcNow, _programTitle, _programTitleSinceCommand, UserHome, profileName);
+        RunningCommand?.Text, RunningCommand?.Started, DateTime.UtcNow, ProgramTitleNow, _runningProgramTitle.Leading(DateTime.UtcNow), UserHome, profileName);
 
     /// <summary>The shell's folder to show after <paramref name="title"/> (<see cref="ShellTitle.FolderAfter"/>), if any.</summary>
     public string? FolderAfter(string title) => CurrentFolder is { } folder ? ShellTitle.FolderAfter(title, folder, UserHome) : null;
@@ -196,8 +202,15 @@ public sealed partial class TerminalControl : UserControl
 
     private string _programTitle = "";
 
-    /// <summary>The program's title was set while the running command ran (vim's own name wins over the command's).</summary>
-    private bool _programTitleSinceCommand;
+    /// <summary>When the shell started, if Zinc set it up to mark its prompts. Null for any other program.</summary>
+    private DateTime? _marksExpectedSince;
+
+    /// <summary>The program's title, or "" while a new terminal waits for its shell's first prompt (<see cref="ShellTitle.ProgramTitleAt"/>).</summary>
+    private string ProgramTitleNow =>
+        ShellTitle.ProgramTitleAt(_programTitle, _marksExpectedSince != null, _session?.AtPrompt, _marksExpectedSince, DateTime.UtcNow);
+
+    /// <summary>The titles the running command's program set (vim's own name wins over the command's).</summary>
+    private readonly RunningProgramTitle _runningProgramTitle = new();
 
     /// <summary>When the command the title knows of started (a new one forgets the program's title).</summary>
     private DateTime? _titledCommand;
@@ -211,7 +224,7 @@ public sealed partial class TerminalControl : UserControl
         if (running != _titledCommand)
         {
             _titledCommand = running;
-            _programTitleSinceCommand = false;
+            _runningProgramTitle.Clear();
         }
 
         var title = Title;
@@ -225,14 +238,20 @@ public sealed partial class TerminalControl : UserControl
     }
 
     /// <summary>
-    /// Tells the app when <see cref="HeaderTitle"/> changed. Once a running command has run long enough to lead, it
-    /// checks again through NoteTitle, so the tab's title and the header both update. Headers are compared without the
-    /// profile's name, which only a config reload changes.
+    /// Tells the app when <see cref="HeaderTitle"/> changed. Once a running command, or the title its program set, has
+    /// waited long enough to lead, the pane checks again through NoteTitle, so the tab's title and the header both update.
+    /// Headers are compared without the profile's name, which only a config reload changes.
     /// </summary>
     private void NoteHeaderTitle(DateTime? running)
     {
         _headerTimer?.Stop();
-        if (ShellTitle.UntilCommandLeads(running, DateTime.UtcNow) is { } left && left > TimeSpan.Zero)
+        var now = DateTime.UtcNow;
+        var waits = new[]
+        {
+            ShellTitle.UntilLeads(running, now), _runningProgramTitle.UntilNewestLeads(now),
+            ShellTitle.UntilFirstPromptWaitEnds(_marksExpectedSince != null, _session?.AtPrompt, _marksExpectedSince, now),
+        };
+        if (waits.Where(w => w > TimeSpan.Zero).Min() is { } left)
         {
             if (_headerTimer == null)
             {
@@ -276,13 +295,8 @@ public sealed partial class TerminalControl : UserControl
     /// </summary>
     public uint? ExitCode { get; private set; }
 
-    public TerminalControl(Config config, string commandLine, string? workingDirectory)
-        : this(config, Keybindings.Default, commandLine, workingDirectory)
-    {
-    }
-
     /// <summary>For a preview: what it shows instead of running a program (text with VT sequences).</summary>
-    private string? _previewScript;
+    private readonly string? _previewScript;
 
     /// <summary>
     /// A preview's script was laid out at its grid, with the height (DIPs) it needs to show all of it, padding included. It
@@ -304,21 +318,31 @@ public sealed partial class TerminalControl : UserControl
     /// A terminal that runs nothing and shows <paramref name="script"/> (the settings' preview).
     /// It's drawn like any pane, with the cursor as if focused, and isn't interactive. <see cref="ApplyConfig"/> updates it.
     /// </summary>
-    public static TerminalControl Preview(Config config, string script) => new(config, "", null)
+    public static TerminalControl Preview(Config config, string script) => new(config, Keybindings.Default, "", null, script)
     {
-        _previewScript = script,
         IsTabStop = false,
         AllowDrop = false,
         IsHitTestVisible = false,
     };
 
     public TerminalControl(Config config, Keybindings keybindings, string commandLine, string? workingDirectory)
+        : this(config, keybindings, commandLine, workingDirectory, previewScript: null)
+    {
+    }
+
+    private TerminalControl(Config config, Keybindings keybindings, string commandLine, string? workingDirectory, string? previewScript)
     {
         _config = config;
         _keybindings = keybindings;
         _commandLine = commandLine;
         _workingDirectory = workingDirectory;
+        _previewScript = previewScript;
         _renderer = new TerminalRenderer(config);
+        MemoryLog.AllPanes.Add(this);
+        if (previewScript == null) // the preview is part of the Settings window, which notes its own opening
+        {
+            App.Instance.NoteMemory("pane", "opened");
+        }
 
         IsTabStop = true;
         UseSystemFocusVisuals = false;
@@ -353,11 +377,7 @@ public sealed partial class TerminalControl : UserControl
         }
 
         _blinkTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(530) };
-        _blinkTimer.Tick += (_, _) =>
-        {
-            _blinkOn = !_blinkOn;
-            Redraw();
-        };
+        _blinkTimer.Tick += OnBlink;
 
         // Hosts like TabView unload hidden content and reload it when shown again, and
         // pane layouts re-parent panes, so the pane's lifetime is explicit (Close) rather
@@ -650,7 +670,15 @@ public sealed partial class TerminalControl : UserControl
 
             _programTitle = title;
             NoteTitle(); // a new command's start first, so the title it set counts as the command's own
-            _programTitleSinceCommand = RunningCommand != null;
+            if (RunningCommand != null)
+            {
+                _runningProgramTitle.Set(title, DateTime.UtcNow);
+            }
+            else
+            {
+                _runningProgramTitle.Clear();
+            }
+
             NoteTitle();
         });
         session.Bell += () => dq.SafeEnqueue(OnBell);
@@ -719,6 +747,7 @@ public sealed partial class TerminalControl : UserControl
                 if (launch.CommandLine != _commandLine || launch.Environment.Count > 0)
                 {
                     Log.Write($"pane: shell integration: {launch.CommandLine} (+{launch.Environment.Count} variables)");
+                    _marksExpectedSince = DateTime.UtcNow;
                 }
             }
 
@@ -737,9 +766,7 @@ public sealed partial class TerminalControl : UserControl
             // tab, which then closes on a key like a failed session, rather than take the app down.
             Log.Write($"pane: couldn't start {_commandLine}: {ex.Message}");
             _exited = true;
-            session.WriteToScreen($"\e[0;31mCouldn't start {_commandLine}\e[0m\r\n{ex.Message}\r\n\r\n" +
-                "\e[0;2mShell commands (dir, ls, cd) need a shell, so run the shell and type them there. " +
-                "Press any key to close.\e[0m");
+            session.WriteToScreen(ProgramMessages.StartFailed(_commandLine, _workingDirectory, ex));
         }
     }
 
@@ -839,9 +866,7 @@ public sealed partial class TerminalControl : UserControl
         _exited = true;
         ExitCode = code;
         ExitedAndKept?.Invoke(code);
-        _session.WriteToScreen(code == 0
-            ? "\r\n\e[0;2m[Process exited. Press any key to close.]\e[0m"
-            : $"\r\n\e[0;2m[Process exited with code {ExitCodes.Format(code)}. Press any key to close.]\e[0m");
+        _session.WriteToScreen(ProgramMessages.Exited(code));
     }
 
     // Held in a field, because a timer that only a local variable references is collected and stops firing.
@@ -921,8 +946,15 @@ public sealed partial class TerminalControl : UserControl
         }
 
         _closing.Cancel(); // a clipboard question still open gets no for an answer, and UpdateGrid and UpdateScale stop
+        MemoryLog.AllPanes.MarkClosed(this);
+        if (_previewScript == null)
+        {
+            App.Instance.NoteMemory("pane", "closed");
+        }
+
         StopShaders();
         _blinkTimer.Stop();
+        _blinkTimer.Tick -= OnBlink; // left on, it would keep the closed pane alive
         _animationTimer?.Stop();
         // The window's events would otherwise reach a closed pane (a monitor change would rerun SetFont on the disposed
         // renderer) and keep it alive for the window's life.
@@ -957,6 +989,10 @@ public sealed partial class TerminalControl : UserControl
         }
 
         _swap?.Close();
+        // The drawing surface is a Win2D element, and Win2D keeps the parent that it was last shown in alive, with
+        // everything in that parent. The scrollbar, the input box, and the find box are in the same grid, and they have
+        // handlers that refer to this pane. So the grid is emptied, or it would keep the closed pane alive for good.
+        _root.Children.Clear();
     }
 
     // ------------------------------------------------------------ rendering

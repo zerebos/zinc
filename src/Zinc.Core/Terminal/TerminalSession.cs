@@ -58,7 +58,7 @@ public sealed unsafe partial class TerminalSession : IDisposable
 
     /// <summary>
     /// Answers OSC 52 clipboard reads with the clipboard's text (null when it can't be read).
-    /// Called synchronously on the reader thread while the terminal is locked. Null denies.
+    /// With a prompt, capture the text before asking, outside the terminal lock. Null denies.
     /// </summary>
     public Func<string?>? ClipboardReader { get; set; }
 
@@ -67,10 +67,13 @@ public sealed unsafe partial class TerminalSession : IDisposable
     /// may block for the answer (the program's output waits, but the terminal isn't locked). It's called
     /// on the thread feeding output. When it's null, <see cref="ClipboardReader"/> alone decides.
     /// </summary>
-    public Func<bool>? ClipboardConsent { get; set; }
+    public Func<string, ClipboardReadAnswer>? ClipboardConsent { get; set; }
 
-    /// <summary>The read being fed now was allowed (set around its bytes by <see cref="Feed"/>).</summary>
-    private volatile bool _readConsented;
+    private volatile bool _clipboardReadsAllowed;
+
+    // No decision means no prompt applied to these bytes. A decision with no text means access was denied.
+    private readonly record struct ClipboardDecision(string? Text);
+    private ClipboardDecision? _clipboardDecision;
 
     /// <param name="generation">Whether colors 16-255 are made from the scheme's 16 (<c>palette-generate</c>).</param>
     public TerminalSession(ushort cols, ushort rows, TerminalTheme theme, PaletteGeneration generation = default)
@@ -269,41 +272,44 @@ public sealed unsafe partial class TerminalSession : IDisposable
 
     /// <summary>
     /// Feeds output from the program (or ours). With <see cref="ClipboardConsent"/> set, each clipboard read
-    /// waits for its answer and is then fed on its own, with that answer in <see cref="_readConsented"/>.
+    /// waits for its answer and is then fed on its own with the approved snapshot.
     /// </summary>
     private void Feed(ReadOnlySpan<byte> data)
     {
         while (ClipboardConsent is { } consent && ClipboardReadRequest.TryFind(data, out var start, out var end))
         {
             FeedFiltered(data[..start]);
-            var allowed = false;
+            string? approved = null;
             try
             {
-                allowed = consent();
+                if (ClipboardReader?.Invoke() is { } snapshot)
+                {
+                    var answer = _clipboardReadsAllowed ? ClipboardReadAnswer.Once : consent(snapshot);
+                    if (answer == ClipboardReadAnswer.InThisTab)
+                    {
+                        _clipboardReadsAllowed = true;
+                    }
+
+                    if (answer is ClipboardReadAnswer.Once or ClipboardReadAnswer.InThisTab)
+                    {
+                        approved = snapshot;
+                    }
+                }
             }
             catch (Exception ex)
             {
                 Log.Write($"clipboard read: asking failed: {ex.Message}");
             }
 
-            Log.Write($"clipboard read: {(allowed ? "allowed" : "denied")}");
-            _readConsented = allowed;
-            try
-            {
-                FeedFiltered(data[start..end]);
-            }
-            finally
-            {
-                _readConsented = false;
-            }
-
+            Log.Write($"clipboard read: {(approved != null ? "allowed" : "denied")}");
+            FeedFiltered(data[start..end], new ClipboardDecision(approved));
             data = data[end..];
         }
 
         FeedFiltered(data);
     }
 
-    private void FeedFiltered(ReadOnlySpan<byte> data)
+    private void FeedFiltered(ReadOnlySpan<byte> data, ClipboardDecision? decision = null)
     {
         lock (_flashLock)
         {
@@ -311,7 +317,7 @@ public sealed unsafe partial class TerminalSession : IDisposable
             // without copies.
             if (!_flash.Waiting && (!CatchScreenFlash || !ScreenFlashFilter.Concerns(data)))
             {
-                Process(data, flashBell: false);
+                Process(data, flashBell: false, decision);
                 return;
             }
 
@@ -319,7 +325,7 @@ public sealed unsafe partial class TerminalSession : IDisposable
             var flashes = 0;
             // (When the filter is turned off while something is held, the held bytes go first, then the data as usual.)
             var filtered = CatchScreenFlash ? _flash.Filter(data, now, out flashes) : [.. _flash.TakeExpired(long.MaxValue), .. data];
-            Process(filtered, flashBell: flashes > 0);
+            Process(filtered, flashBell: flashes > 0, decision);
             if (_flash.Waiting)
             {
                 _flashTimer ??= new Timer(_ => ExpireFlash());
@@ -358,7 +364,7 @@ public sealed unsafe partial class TerminalSession : IDisposable
     }
 
     /// <summary>Parses output, then acts on what it changed (title, directory, bell).</summary>
-    private void Process(ReadOnlySpan<byte> data, bool flashBell)
+    private void Process(ReadOnlySpan<byte> data, bool flashBell, ClipboardDecision? decision = null)
     {
         var titleChanged = false;
         var directoryChanged = false;
@@ -371,7 +377,23 @@ public sealed unsafe partial class TerminalSession : IDisposable
                 return;
             }
 
-            WriteWithMarks(data);
+            if (decision == null)
+            {
+                WriteWithMarks(data);
+            }
+            else
+            {
+                _clipboardDecision = decision;
+                try
+                {
+                    WriteWithMarks(data);
+                }
+                finally
+                {
+                    _clipboardDecision = null;
+                }
+            }
+
             commandsChanged = _commandsChanged;
             _commandsChanged = false;
 
@@ -506,7 +528,7 @@ public sealed unsafe partial class TerminalSession : IDisposable
         if (report != null)
         {
             PtyReplyObserver?.Invoke(report);
-            _pty?.Write(report);
+            _pty?.WriteReply(report);
         }
     }
 
@@ -777,7 +799,7 @@ public sealed unsafe partial class TerminalSession : IDisposable
         }
 
         NoteEnter(data);
-        _pty?.Write(data);
+        _pty?.WriteInput(data);
     }
 
     public void SendInput(string text) => SendInput(Encoding.UTF8.GetBytes(text));
@@ -1595,12 +1617,12 @@ public sealed unsafe partial class TerminalSession : IDisposable
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
     private static void OnWritePty(nint terminal, nint userdata, byte* data, nuint len)
     {
-        // Replies to queries (DSR, DA, DECRQM and others). ConPTY itself sends a DSR
-        // cursor position query at startup and waits for this answer.
+        // Replies to queries (DSR, DA, DECRQM and others), from the program or from ConPTY itself, which asks for the
+        // device attributes when it starts and for the cursor position when it loses track of it.
         var session = FromUserdata(userdata);
         var bytes = new ReadOnlySpan<byte>(data, (int)len);
         session.PtyReplyObserver?.Invoke(bytes.ToArray());
-        session._pty?.Write(bytes);
+        session._pty?.WriteReply(bytes);
     }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
@@ -1756,9 +1778,15 @@ public sealed unsafe partial class TerminalSession : IDisposable
             var session = FromUserdata(userdata);
             // When asking first, only a read the user just allowed goes through. Anything else (one split
             // across reads, for example, or OSC 5522) is denied.
-            if (session.ClipboardReader is { } reader && (session.ClipboardConsent == null || session._readConsented))
+            var decision = session._clipboardDecision;
+            if (session.ClipboardReader is { } reader &&
+                (decision.HasValue ? decision.Value.Text != null : session.ClipboardConsent == null))
             {
-                text = read->Location == ClipboardLocation.Standard ? reader() : null;
+                if (read->Location == ClipboardLocation.Standard)
+                {
+                    text = decision.HasValue ? decision.Value.Text : reader();
+                }
+
                 result = read->Location != ClipboardLocation.Standard ? ClipboardReadResult.Unsupported
                     : text == null ? ClipboardReadResult.Busy
                     : ClipboardReadResult.Success;

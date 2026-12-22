@@ -256,7 +256,7 @@ public sealed partial class MainWindow
     /// </summary>
     public void HideQuick(bool restoreFocus = true)
     {
-        if (!_quickShown)
+        if (!_quickShown || _confirmingClose)
         {
             return;
         }
@@ -366,10 +366,6 @@ public sealed partial class MainWindow
         TerminalAction.NewWorkspace or TerminalAction.ReopenWorkspace or
         TerminalAction.ToggleSidebar or TerminalAction.ToggleTitleBar or TerminalAction.FocusMode;
 
-    /// <summary>The palette's commands that are about tabs or workspaces ("Rename workspace…", "New tab: Fedora").</summary>
-    private static bool AboutTabsOrWorkspaces(string title) =>
-        System.Text.RegularExpressions.Regex.IsMatch(title, @"\b(tabs?|workspaces?)\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-
     private void ShowHotkeyNoticeIfNeeded()
     {
         if (_hotkeyNoticeDismissed)
@@ -383,23 +379,8 @@ public sealed partial class MainWindow
             return;
         }
 
-        HotkeyNotice.Message =
-            $"{key} is taken by another app. " + (IsWindowsTerminalsHotkey() ? "Windows Terminal uses Win+` for its quake mode. " : "") +
-            "Choose another key in Settings > Quick terminal, or close that app. Zinc tries the key again when you come back to Zinc.";
+        HotkeyNotice.Message = $"Another app may be using {key}. Close it and switch back to Zinc to try again, or choose a different shortcut.";
         HotkeyNotice.IsOpen = true;
-    }
-
-    /// <summary>Whether the quick terminal's hotkey is Win+`, the one Windows Terminal takes for its quake mode.</summary>
-    private bool IsWindowsTerminalsHotkey()
-    {
-        try
-        {
-            return GlobalHotkey.Parse(_config.Global.QuickTerminal.Hotkey) == GlobalHotkey.Parse("win+grave");
-        }
-        catch (FormatException)
-        {
-            return false;
-        }
     }
 
     [StructLayout(LayoutKind.Sequential)]

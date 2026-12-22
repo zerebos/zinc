@@ -1,346 +1,388 @@
 # Changelog
 
-What changed in each version, newest first. Each release's notes are this file's entry for it. The release
-workflow checks that the entry is there, and hands it to the installer and to the GitHub release. The versions
-named `0.1.0-dev.N` are the test builds from before the first release, where N counted the commits a build was
-made from.
+Versions like `0.1.0-dev.198` are test builds from before Zinc's first stable release. The last number is the commit count at the time of the build.
 
 ## Unreleased
 
-### New
-- Zinc has an ARM64 build for Windows on Arm PCs, with its own installer (`Zinc-win-arm64-Setup.exe`) and portable zip. It updates itself like the x64 build. The ARM64 build is new, though, and has had much less testing than x64.
-- Animated images sent with the Kitty graphics protocol now play, like a GIF shown with `kitten icat`. An animation in a hidden tab or a minimized window pauses until you can see it again.
-
 ### Changed
-- Zinc's defaults are now workspaces in a sidebar and panes as cards, where every pane has a header, the panes have a gap between them, and the focused one has a ring. Pane headers match the terminal's background by default. A `config.toml` that doesn't set these gets the new look. To go back, choose Compact in `Settings > Layout > Panes > Pane style`, "Along the top" in `Settings > Layout > Workspaces > Workspaces`, and Standard in `Settings > Appearance > Colors > Pane headers`.
-- The welcome window's "How should panes look?" page starts on Cards instead of Compact. If you choose Cards there with the workspaces along the top, pane headers show only once a workspace is split, so a single pane doesn't get a second row under the workspaces.
-- If you haven't chosen a color scheme, terminals follow Windows' light and dark mode, with Lit Cell while Windows is dark and Lit Cell Light while it's light. Before, they were always Lit Cell. To keep Lit Cell in light mode too, choose it in `Settings > Appearance > Colors > Color scheme`, or set `theme = "Lit Cell"` under `[colors]`.
-- A color scheme that follows light and dark mode now matches Zinc's windows when `Settings > Appearance > Window > Light or dark` is set to Light or Dark. With "Same as Windows", it follows Windows as before.
-- The welcome window's color scheme page starts with "Follow light and dark mode" on, set to Lit Cell and Lit Cell Light. Before, turning that on switched the dark scheme to Catppuccin Mocha.
-- Clearing the screen at a prompt with Ctrl+L now moves what was on the screen into the scrollback instead of erasing it, as Ghostty does. So does a `clear` that leaves the scrollback alone, like Fedora's. The scrollbar's marks and the bars beside failed commands move with those lines. A `clear` that also clears the scrollback, like bash's and PowerShell's, still erases everything.
-- Zinc takes in a program's output two to almost four times faster, which shows when a program prints a lot, like a build or `cat` on a big file. Zinc now uses libghostty-vt 1.0.1, Ghostty's terminal core, which parses faster and no longer slows down once the scrollback is full.
+
+- The command palette remembers recent commands even if you rename a profile. This update clears the old list once.
+- Taplo (schema autocomplete) now shows what each option does when completing values in `config.toml`.
+- Settings search now finds options like "Reopen windows" and "Start fresh" regardless of which one is selected.
+- Moved startup, Windows integration, and settings backups to General. Command line, rendering, and troubleshooting are now under Advanced.
+- Open a shader directly from its compilation error or change an unavailable quick terminal shortcut from the notice.
 
 ### Fixed
-- Zinc no longer crashes when the scrollback drops its oldest lines while the cursor is on them, or when narrowing a pane cuts a wide character in two, like a CJK character or an emoji.
-- A Kitty graphics image with a negative z-index now shows under the text and over colored cell backgrounds, as the protocol says. Only a z-index below -1,073,741,824 puts an image under the backgrounds.
-- Selecting wide characters highlights exactly what gets copied, and a wide character that wrapped onto the next line is copied too.
-- Widening a pane no longer drops accents and other combining marks from lines that rewrap.
-- Pasting several lines no longer adds a blank line or an extra Enter after each one.
-- Programs that follow the mouse, like file managers and system monitors, hear about the pointer once each time it enters a new cell, instead of every time it moves a pixel.
-- A pane header with a long title no longer shows a cut-off letter of the profile name after it.
-- The scrollbar's marks and the bars beside failed commands no longer show over a full-screen program like `btm` or `vim`. They come back when the program exits.
-- When a program sets the same title as an earlier command, the tab now shows that title. Before, it showed the command you ran instead.
-- The new-workspace page fits a small window. In a short window, the Profile, Folder, and Layout lists shrink and scroll instead of being cut off at the bottom, and the Reopen chips keep to one row. In a narrow window, the layouts show only their pictures, with their names in a tooltip, and long names end in "…" instead of being cut off.
-- In a short window, the new-workspace page's heading gets smaller and its intro hides. In a narrow window, the page's "Show this page" box hides, so the controls at the bottom stay on one row and the lists keep their room. You can still turn the page off in `Settings > Layout > Workspaces > Start page for new workspaces`.
-- With workspaces in a sidebar, the command center at the top of a narrow window shrinks instead of running under the minimize, maximize, and close buttons.
-- A terminal you can't see no longer keeps a CPU core busy while its program writes output, like a build or a log. That includes a background tab, a minimized window, and a dismissed quick terminal.
-- In `Settings > Appearance > Colors > Color scheme`, a light and dark pair shows both schemes by their full names, like "Lit Cell Light", instead of cutting them short. The dark one comes first, and each name's tooltip says whether it's the dark or the light scheme.
+
+- Fixed a clipboard permission issue where copying something while the prompt was open could send the new text to the requesting program.
+- Zinc now checks for running commands in the quick terminal before quitting (even when it’s hidden).
+
+## 0.1.1 (2026-12-14)
+
+### Changed
+
+- Memory reports now list the graphics adapter, GPU memory used by Zinc, window sizes and scaling, uptime, and a process tree.
+- `Settings > About > Memory` now shows how much memory Zinc used before you opened Settings.
+- Added memory tracking to the debug log.
+
+### Fixed
+
+- Fixed a memory leak when closing windows and panes (about 20 MB per Settings window).
+- When Zinc is the default terminal, console programs launched outside Zinc now open in the foreground.
+- The "Default terminal app" switch now updates when you change the default in Windows Settings.
+- Settings search now finds shell discovery options, the default terminal and profile settings, environment variables, and cards on the About page.
+- Removed duplicate "Profiles" headings from search results.
+- Zinc no longer retries every two seconds when Windows rejects its jump list.
+
+## 0.1.0 (2026-12-08)
+
+Zinc's first stable release is here! Thank you to everyone who tried the previews, reported bugs, and helped get Zinc to this point.
+
+If you're trying Zinc for the first time, press `Alt+Shift+Plus` to split your workspace, then `Ctrl+Shift+T` to open a tab. See where it opened? Each pane gets its own tabs, so you can keep a build in sight on one side while you switch between shells on the other.
+
+### Upgrade notes
+
+- Workspaces now default to the sidebar and panes default to Cards. To get the preview layout back, choose "Along the top" in `Settings > Layout > Workspaces > Workspaces`, Compact in `Settings > Layout > Panes > Pane style`, and Standard in `Settings > Appearance > Colors > Pane headers`.
+- If you haven't picked a color scheme, Zinc now switches between Lit Cell and Lit Cell Light. To keep the dark scheme, choose Lit Cell in `Settings > Appearance > Colors > Color scheme`.
+- Removed Zenbones Light as a duplicate. If you used it, switch to Zenbones to keep the same colors.
+- Visual Studio shell discovery is now opt-in and includes Build Tools. To keep those profiles, turn on `Settings > Profiles > Find shells on this PC > Visual Studio developer shells`.
+
+### New
+
+- Added an ARM64 installer and portable zip for Windows on Arm. (The ARM64 build has had much less testing than x64.)
+- Animated images now play through the Kitty graphics protocol. Try opening a GIF with `kitten icat` to see it in action.
+
+### Changed
+
+- The installed app starts about 0.6 seconds faster, but the installer grew by about 10 MB.
+- Zinc now processes large volumes of output 2 to nearly 4 times faster with `libghostty-vt 1.0.1`. Filling the scrollback no longer slows it down.
+- `Ctrl+L` at the prompt now moves the screen into scrollback, command marks included. Commands that explicitly clear scrollback still clear it.
+- Added about 580 color schemes and updated several others, including GitHub and TokyoNight.
+- Color scheme pairs now follow the light or dark mode you select in Zinc.
+
+### Fixed
+
+- Fixed a crash when the cursor was on a line that scrolled out of history.
+- Fixed a crash when narrowing a pane split a wide character (like an emoji).
+- Hidden terminals no longer tie up a CPU core while a build or log keeps running.
+- WSL profiles now respect their starting folder. Tabs and splits open the right folder even if WSL mounts Windows drives somewhere other than `/mnt`.
+- Fixed extra line breaks when pasting multiple lines.
+- Fixed selection and copying of wide characters, lost accents after resizing, and missing Nerd Font icons.
+- Fixed a flash when opening a window.
+- Fixed flickering and stale tab titles. Like commands, titles set by programs now appear after 0.3 seconds.
+- The new workspace page and command center now fit in smaller windows.
+- Fixed an issue where Zinc could miss commands typed before the OSH prompt finished drawing.
+- Command marks no longer show over full-screen apps like `vim`.
+- Fixed a layering issue where colored cell backgrounds could hide Kitty images with a negative z-index.
+- Programs that track the mouse now get one update per cell instead of one per pixel.
+- Windows programs now get a response when they ask for the cursor position or check for Kitty graphics support.
+- Color scheme pairs now show both names in full. Deleting a scheme also clears the selection in any profile that used it.
+- Zinc no longer offers `LICENSE.txt` as a color scheme.
 
 ## 0.1.0-pre.1 (2026-11-14)
 
 ### New
-- A new `config.toml` starts with a `#:schema` line, so editors that read it, like VS Code with Even Better TOML, complete its keys and point out mistakes with no setup.
+
+- New `config.toml` files include a `#:schema` line so compatible editors can suggest settings and flag mistakes as you type.
 
 ### Changed
-- Zinc is now licensed under Apache-2.0. `Settings > About > Open-source software` lists Zinc's own license first.
-- The full list of settings and actions is now on [zincterminal.dev](https://zincterminal.dev/docs/config) instead of in the README, and a new `config.toml` points there. `zn`'s message for an unknown action points to `Settings > Keyboard`.
-- Setting descriptions, command palette entries, notifications, config warnings, and `zn`'s messages are worded more clearly. Config warnings quote what you wrote, and a wrong choice lists the values the setting takes.
-- Settings descriptions show what you'd type in `config.toml`, like `45s` or `~/.ssh/config`, in a code font.
-- Discovered SSH hosts are named like "prod (SSH)" instead of "SSH - prod". Saved workspaces still find them.
+
+- Zinc is now licensed under Apache-2.0. You'll find the license first in `Settings > About > Open-source software`.
+- Moved the settings and action lists from the README to zincterminal.dev. New config files link directly to the reference.
+- If `zn` doesn't recognize an action, it now points you to `Settings > Keyboard`.
+- Reworded settings, command palette entries, notifications, and `zn` messages.
+- Config warnings now quote what you entered and list the available choices when you pick an invalid one.
+- Settings now uses a monospace font for values you'd type in `config.toml` (like `45s` or `~/.ssh/config`).
+- Discovered SSH hosts now appear as "prod (SSH)" instead of "SSH - prod". Saved workspaces still find them.
 
 ### Fixed
-- Duplicating a workspace named "api 2" names the copy "api 3" instead of "api 2 2".
-- Terminals could stop updating after a big resize, such as dragging the window to another monitor and snapping it to maximize, when a pane header's title was too long to fit. The window kept resizing, but the terminals kept showing their old picture until you restarted Zinc. With pane tabs on, the same resize could instead leave the header's tab running past the pane's edge, with its × and + out of sight.
+
+- Duplicating a workspace named "api 2" now gives you "api 3" instead of "api 2 2".
+- Fixed an issue where resizing a window with a long pane title could freeze terminal output or push the tab controls out of view.
 
 ## 0.1.0-dev.428 (2026-10-22)
 
 ### New
-- Panes now move instead of jumping. They slide into place when you split, close, maximize, or restore them, and when you drop one beside another, into its tabs, or into another window. Turn the animations off with `Settings > Layout > Panes > Pane animations` (`pane-animations` in `[window]`). While "Animation effects" is off in Windows Settings, panes jump into place as before.
+
+- Panes now slide into place when you split, close, maximize, restore, or move them. Turn off `Settings > Layout > Panes > Pane animations` to skip the animations. Zinc also respects "Animation effects" in Windows Settings.
 
 ### Changed
-- Setting descriptions are worded more clearly.
-- Quick commands like `ls` and `git status` no longer flash in tab labels (with `Folder and command as the title`) or the title bar. A command now shows there, and in pane headers, once it has run for 0.3 seconds. A title the program sets itself still shows right away.
+
+- Reworded several setting descriptions.
+- Quick commands like `ls` no longer flash in tab titles, pane headers, or the title bar. Commands appear after 0.3 seconds. Titles set by programs still appear immediately.
 
 ### Fixed
-- With an animated shader, the quick terminal kept using the graphics card after you dismissed it, and so did a minimized window. Hidden or minimized, terminals now draw nothing, and they give back their graphics memory after a minute, as background tabs do (`Free memory of hidden tabs`).
-- A pane could miss a frame at startup, leaving an error in the crash log ("The last drawing session ... must be disposed").
-- Choosing a split or a new tab from a menu (a pane's ⋯ menu, a tab's or workspace's right-click menu, or the terminal's right-click menu) no longer flickers focus back to the old pane for a moment before the new one takes it.
-- In the quick terminal, Maximize pane from the command palette restored the pane right away, because closing the palette moved focus to the first pane. The pane now stays maximized.
-- Dragging a pane or tab into another window made both windows flicker between active and inactive, because the window it came from took focus back. Now the window you drop it on stays active.
-- A prompt that spans the window, like powerlevel10k's frame, no longer leaves copies of itself above the new one when a pane or window gets narrower. Zinc now clears the old prompt for your shell to draw again. It clears the whole prompt in zsh, fish, nushell, and elvish, and only the last line in bash, because bash draws only that line again.
-- The scrollbar's marks at each prompt, and the bars beside failed commands, all went away once a full-screen app like `btm` or `vim` had run, and never came back, because Zinc took the app clearing its own screen for a clear of yours. Now they stay.
-- Searching settings now finds "Pane style", "Programs using the clipboard", and "Background, text, cursor, and selection", which group several settings under a title of their own.
-- Apps that draw their whole screen as one image, like `terminal-browser`, no longer flash while you move the pointer over them.
-- The title bar and the tab switcher no longer show a terminal's folder twice ("~\dev\zinc  ·  C:\Users\you\dev\zinc"). The folder now reads the way pane headers show it, with your home folder as ~.
-- In Settings, a config key under a setting now ends with "…" when it doesn't fit, and its tooltip shows the whole key.
-- The prompt in the Settings preview is easier to read in light color schemes.
+
+- Animated shaders no longer keep the GPU busy after you dismiss the quick terminal or minimize a window. Both now follow the same memory settings as background tabs.
+- Fixed a startup error that could cause a pane to skip a frame.
+- Opening a tab or split from a menu no longer briefly returns focus to the previous pane.
+- Fixed an issue where maximizing a pane from the command palette in the quick terminal immediately restored it.
+- Dragging a pane or tab between windows no longer makes them fight over focus. The window you drop it on stays active.
+- Fixed duplicate prompts when narrowing a pane with a full-width prompt (like a Powerlevel10k frame). In Bash, only the last line gets redrawn.
+- Command marks no longer disappear after you exit a full-screen app like `vim`.
+- Settings search now finds "Pane style", "Programs using the clipboard", and "Background, text, cursor, and selection".
+- Fixed flickering when moving the pointer over apps that draw the screen as one image (like `terminal-browser`).
+- The title bar and tab switcher no longer show the same folder twice.
+- Hover over a shortened config key in Settings to see the full key.
+- Made the prompt in the Settings preview easier to read with light color schemes.
 
 ## 0.1.0-dev.393 (2026-10-15)
 
+You can now move a whole pane, tabs and all! Drag the empty part of a pane's header outside Zinc to give it a window of its own.
+
 ### New
-- Panes can now be cards (`Settings > Layout > Panes > Pane style`). Pick Cards and each pane becomes a rounded card with a header, with a gap between the cards, header buttons on the focused pane, and a ring around it. Compact, the default, keeps panes edge to edge. The welcome page asks which you'd like. Change any of the settings under Pane style to make your own mix:
-  - `Gap between panes` (`pane-gap`): the space between panes. You drag the gap to resize them, as you dragged the divider.
-  - `Gap at the workspace edges` (`pane-gap-edges`): the same gap around the outside, so splitting never moves a pane's outer edges.
-  - `Show focus with` (`pane-focus`): a ring around the focused pane, the accent line along its top, or nothing but the dimming.
-- Pane headers now have a background of their own, a shade off the terminal's, so they don't look like empty space between split panes. Dimming an unfocused pane dims its header too. Make the header subtler or stronger, the same as the terminal, or a color of your own with `Settings > Appearance > Colors > Pane headers` (`pane-header` in `[colors]`, per profile if you like, to suit each scheme). With "Same as the terminal", the other tabs take the shade instead, so the one you're on still stands out. A card's border is a step stronger than its header, so cards stand clear of the window. A card has no border when its header is the same as the terminal.
-- Panes can now have header buttons (`Settings > Layout > Panes > Header buttons`, `pane-header-buttons` in `[window]`). Split, Maximize pane, and a menu with the pane's other commands (including Close pane) sit on the right of a pane's header. Show them on every pane, on the focused pane, only while the pointer is over a header, or not at all (the default). With the buttons, the header also shows a program's progress. With `Tabs inside panes` off, the buttons end with ×, which closes the pane, and the title no longer has its own. Without buttons, middle-click the title or use its right-click menu.
-- A tab whose program exits with an error and stays open (a dropped `ssh` session, a command profile that crashed, or WSL shutting down) now gets a red dot when you weren't looking, and the taskbar button flashes if Zinc is in the background. The tab comes first for Next tab needing attention, and a pane header with buttons shows "Exited (code N)".
-- You can move a pane like a tab by dragging the empty part of its header, beside its tabs. Drop it on another pane's edge to put it there, or on its header or middle to add its tabs to that pane, in any workspace or window. Drop it on the title bar for a workspace of its own, or outside Zinc for a window of its own. A workspace's only pane takes the workspace with it. Dragging from a maximized pane shows the other panes until you let go, so you can drop it on them.
-- You can give one tab in a pane its own name with "Rename tab…" in the tab's right-click menu, the pane's menu, or the command palette.
-- "Maximize pane" fills the workspace with the focused pane and hides the others. Run it again, or move focus to another pane, to bring them back. Double-click the pane's header, use the command palette, or bind `maximize-pane` to a key. The other panes keep running and keep their size.
-- "Close pane" closes the focused pane and every tab in it, asking once first if a command is still running in any of them. Run it from the command palette, or bind `close-pane` to a key.
+
+- Added Cards in `Settings > Layout > Panes > Pane style`. Each pane gets a header and a little space around it, with a ring around the focused pane. Compact is still the default. You can also adjust the spacing and focus indicator separately.
+- Drop a pane on another pane's edge to split, on its header or center to combine their tabs, or on the title bar for a new workspace. If it's the only pane in a workspace, the workspace goes with it.
+- Double-click a pane header to maximize it. The other panes keep running. Double-click again or focus another pane to bring them back.
+- Added "Maximize pane" and "Close pane" to the command palette. You can also bind `maximize-pane` and `close-pane` to keys. Closing a pane closes all its tabs.
+- Right-click a tab and choose "Rename tab" to give it a name of its own.
+- Customize pane header colors per profile in `Settings > Appearance > Colors > Pane headers`. Unfocused headers dim along with their panes.
+- Choose when to show the split, maximize, and menu buttons in `Settings > Layout > Panes > Header buttons`. Headers with buttons also show program progress.
+- If a program exits with an error and its tab stays open in the background, the tab gets a red dot. Zinc also flashes in the taskbar if you're in another app. "Next tab needing attention" takes you there first.
 
 ### Changed
-- A pane's tabs no longer scroll out of sight when they don't fit. The inactive tabs get shorter and show only their icon and dot. When even that doesn't fit, they fold into a count ("4 of 5") that opens a dropdown menu of all of them. To keep a pane's header that calm at every width, set `Settings > Layout > Panes > Show pane tabs as` to "A menu" (`pane-tabs-as = "menu"` in `[window]`).
-- `Pane tab strip` is now `Pane headers` (`Settings > Layout > Panes`, `pane-headers` in `[window]`), with two new choices. `Automatic` gives every pane a header once a workspace is split, and `Never` hides them. A pane with one tab shows its title there instead of a single tab, also with `Always` and with `Tabs inside panes` off. The title is its folder and profile at the prompt, or a command once it has run for a moment. A long folder is shortened from its start, in a pane's tabs too, so you still see where you are. The old setting (`pane-tab-strip`) still works and keeps its original meaning.
-- Dropping a tab anywhere on a pane's header now adds it to that pane's tabs. Before, a drop beside the tabs split the pane instead.
-- Closing two or more tabs at once (a pane, a workspace, a window, or Close other tabs and Close other workspaces) now asks first, even when no command is running. Turn the question off with `Settings > Layout > Closing > Ask before closing`, which also stops the question about running commands.
+
+- When tabs run out of room, inactive tabs shrink to icons, then fold into a menu. To always use the menu, choose "A menu" in `Settings > Layout > Panes > Show pane tabs as`.
+- Renamed "Pane tab strip" to "Pane headers" in `Settings > Layout > Panes`. Choose "Automatic" to show headers once you split a workspace or "Never" to hide them entirely. In `config.toml`, use `pane-headers` under `[window]`. The old `pane-tab-strip` key still works.
+- A pane with one tab now shows its title in the header. Long paths shorten from the left so you can still see the folder you're in.
+- Dropping a tab anywhere on a pane's header now adds it to that pane.
+- Zinc now asks before closing multiple tabs, even if no commands are running. Turning off `Settings > Layout > Closing > Ask before closing` also disables the warning about running commands.
 
 ### Fixed
-- Closing a workspace's last tab or pane (the tab's ×, `close-tab`, or `close-pane`) closed the workspace for good, so Reopen closed workspace couldn't bring it back as it does after Close workspace. Now it can.
-- A tab dragged while the quick terminal was showing (its hotkey pressed mid-drag) could be dropped into it. The quick terminal now takes no tabs or panes. Files still drop there as paths.
-- Closing a tab with its × could show an error ("Not in this workspace") once the pane switched to another tab. Nothing was lost, and it no longer happens.
+
+- You can now reopen a workspace after closing its last tab or pane.
+- The quick terminal no longer accepts dropped tabs or panes. You can still drop files to paste their paths.
+- Fixed a "Not in this workspace" error when closing a tab with its close button.
 
 ## 0.1.0-dev.344 (2026-10-10)
 
 ### New
-- Copy with formatting puts the selection's colors and styles on the clipboard too, for pasting into a document (Word, for example) or an email, in your terminal's colors and font. Run it from the right-click menu or the command palette, or turn on `Terminal > Clipboard > Copy with formatting` for every copy.
-- With Clink, `cmd` tabs now get exit codes and the exact command text from shell integration, so failed commands get their red bar, as in other shells. Shell integration keeps working with prompt themes like `oh-my-posh` or `starship`.
-- You can now back up your settings from `Settings > About`. Export settings saves your settings, color schemes, shaders, and open windows in one zip file. Import settings brings them back, on this PC or another. Your current settings are saved first, so an import can be undone.
+
+- Use "Copy with formatting" from the right-click menu or command palette to keep your terminal's colors, font, and styling when pasting into a document or email. Turn on `Settings > Terminal > Clipboard > Copy with formatting` to do this every time.
+- With Clink installed, Zinc now gets the exact command and exit code from `cmd`, so failed commands get a red bar. This also works with prompt themes like `oh-my-posh` and `starship`.
+- Back up your settings, color schemes, shaders, and open windows to a zip file from `Settings > About`. You can import it on another PC, too. Zinc backs up your current settings before importing so you can undo the change.
 
 ### Changed
-- With `Tabs inside panes` off, `Settings > Keyboard` no longer shows two "New workspace" cards. The one for `Ctrl+Shift+T` (and keys for a specific profile) is now "New workspace with a profile". The workspace's folder menu and the setting for where new tabs and splits start now say they apply to splits only.
+
+- With "Tabs inside panes" off, `Settings > Keyboard` now distinguishes "New workspace" from "New workspace with a profile" (`Ctrl+Shift+T`). Folder options that only apply to splits now say so.
 
 ### Fixed
-- A `cmd` tab or split opened from a WSL tab started in `C:\Windows`, because `cmd` can't use the distro's network-style folder. In a Windows folder (`/mnt/c/...`), it now starts in that folder (`C:\...`). In a folder only Linux has (`/home/...`), it starts in its profile's folder.
-- Duplicating a tab whose shell never reported its folder, after its start folder was deleted, opened a pane that failed to start. It starts in the profile's folder now.
-- A WSL distro with its own `hostname` in `/etc/wsl.conf` had its folder ignored (as if it were another machine) when it wasn't started with `wsl.exe` from the tab itself, such as with `ubuntu.exe` or from a PowerShell tab. Zinc now recognizes running distros by their own names.
-- In zsh, after leaving an `ssh` session, the tab showed no folder until you changed folders. It shows the folder you're in again as soon as the prompt is back.
+
+- Opening `cmd` from WSL now translates Windows paths (like `/mnt/c/src` to `C:\src`). For Linux-only folders, `cmd` starts in its profile's folder.
+- If the shell never reported its folder and the starting folder was deleted, duplicating the tab now uses the profile's folder.
+- Fixed folder detection for WSL distros with a custom hostname when launched through another shell or a launcher like `ubuntu.exe`.
+- In zsh, the tab now shows your folder again as soon as you exit an `ssh` session.
 
 ## 0.1.0-dev.330 (2026-10-07)
 
+### Upgrade notes
+
+- With shell integration, new tabs and splits now start in your current folder. If you've set a workspace folder, new tabs still start there. To go back, choose "In the profile's folder" in `Settings > Layout > Panes > New tabs and splits start`.
+
 ### New
-- Zinc now draws ligatures for fonts that have them (Cascadia Code, JetBrains Mono, Fira Code). `=>` `!=` `->` `===` and
-  the like are drawn as one shape, with each character still in its own cell. Turn them on in
-  `Appearance > Font > Ligatures`.
-- Duplicate workspace (the workspace's menu) copies the whole workspace now: its splits and tabs, each where its shell
-  is, with its folder, icon, color, and name.
+
+- Added font ligatures. Try turning on `Settings > Appearance > Font > Ligatures` with Cascadia Code, JetBrains Mono, or Fira Code. You'll see combinations like `=>` and `!=` drawn as one symbol, but each character still gets its own cell.
+- "Duplicate workspace" now copies the whole layout, including splits, tabs, and each shell's current folder. It also keeps the workspace name, icon, color, and folder.
 
 ### Changed
-- New tabs and splits start in the folder you're in (the focused terminal's, with shell integration), instead of the
-  profile's. In a workspace with its own folder, new tabs still start there, and splits start where you are. To get
-  the old behavior back, set `Layout > Panes > New tabs and splits start` to "In the profile's folder".
-- Duplicate tab and Duplicate pane start where the original is now, not where it started.
-- With Tabs inside panes off, "New tab" is called "New workspace" in menus, the command palette, and Settings, because
-  that's what it opens.
-- Some settings have clearer names in config.toml: `[window] pane-tabs`, `pane-tab-strip`, `unfocused-pane-opacity`,
-  and `unfocused-pane-fill`. They were `tab-groups`, `group-tab-strip`, `unfocused-split-opacity`, and
-  `unfocused-split-fill`, and the old names still work.
+
+- Duplicating a tab or pane now opens the copy in the shell's current folder.
+- With "Tabs inside panes" off, "New tab" is now called "New workspace" in menus, Settings, and the command palette.
+- Renamed `tab-groups` to `pane-tabs` and `group-tab-strip` to `pane-tab-strip` under `[window]` in `config.toml`.
+- Renamed `unfocused-split-opacity` to `unfocused-pane-opacity` and `unfocused-split-fill` to `unfocused-pane-fill`. All four old names still work.
 
 ### Fixed
-- A shell on another machine (over ssh) that reports its folder is no longer taken for a folder of the same name on
-  this PC. New tabs, splits, and reopened tabs start in the folder you ran ssh from, and the tab shows the title the
-  remote shell sets.
+
+- Zinc no longer mistakes a remote folder for a local one over SSH. New tabs, splits, and reopened tabs use the folder you ran `ssh` from. The tab shows the title set by the remote shell.
 
 ## 0.1.0-dev.318 (2026-10-05)
 
-### New
-- Right-clicking in a terminal opens a menu. It can copy, paste, and find, open or copy the link you clicked, copy the
-  command you clicked or select or copy its output (with shell integration), split, open a new tab, and close. Each
-  item shows its key. Shift+F10 or the Menu key opens the menu at the cursor.
-- cmd now has shell integration. You can jump between its prompts, select or copy a command's output, and see its
-  commands in the command center, and tabs follow its folder. cmd can't report exit codes, so failed commands get no
-  red bar.
-- Shell integration now covers elvish (your `rc.elv` still runs first) and OSH (Oils) in WSL, with prompts, commands
-  with their exit codes, and folders.
-- You can set the font weight and the bold weight, from thin to black (`Appearance > Font`). A font without that weight shows its nearest.
-- You can pick fallback fonts for the characters yours lacks (Japanese, symbols, icons). Zinc tries them in order
-  before Windows chooses (`Appearance > Font`).
+### Upgrade notes
 
-### Changed
-- Right-click opens that menu now, instead of copying a selection or pasting. To get the old behavior back, set
-  `Terminal > Mouse > Right-click` to "Copy or paste" (or "Paste").
+- Right-clicking in the terminal now opens a menu. To bring back the previous behavior, choose "Copy or paste" in `Settings > Terminal > Mouse > Right-click`. You can also choose "Paste".
+
+### New
+
+- Press `Shift+F10` or the Menu key to open the right-click menu at the cursor. It shows the shortcut for each action.
+- Right-click a link to open or copy it. With shell integration, right-click a command to copy it, select its output, or copy the output.
+- Added shell integration for `cmd`. You can jump between prompts, copy command output, and see commands in the command center. Tabs follow your current folder, too. Failed commands don't get a red bar because `cmd` can't report exit codes.
+- Added shell integration for Elvish and OSH (Oils) in WSL, including exit codes and folder tracking. Your `rc.elv` still runs first.
+- Choose separate weights for regular and bold text in `Settings > Appearance > Font`. Zinc uses the closest weight available.
+- Pick fallback fonts for missing characters (like icons or Japanese text) in `Settings > Appearance > Font`. Zinc tries them in order before asking Windows to pick one.
 
 ### Fixed
-- Developer PowerShell for Visual Studio (and any PowerShell profile that runs a command and stays open) gets shell
-  integration now, with command marks, failed-command bars, and the command center's folder.
-- Git Bash and MSYS2's bash keep their shell integration even when your `.bashrc` sets `PROMPT_COMMAND` outright
-  (`PROMPT_COMMAND='history -a'` used to switch the marks off).
+
+- Shell integration now works in PowerShell profiles that run a command and stay open (like Developer PowerShell for Visual Studio).
+- Setting `PROMPT_COMMAND` in `.bashrc` no longer breaks shell integration in Git Bash or MSYS2 Bash.
 
 ## 0.1.0-dev.306 (2026-10-05)
 
 ### New
-- New tabs pick up environment changes, so a PATH that an installer changed works without restarting Zinc (`Terminal > Shell > Pick up environment changes`).
-- You can set environment variables of your own, for every program (`Terminal > Shell`) or per profile (on its page),
-  in config.toml's `[environment]`. `%PATH%` and the like work in values, and an empty value removes a variable.
-- You can open links with Alt+click, or a plain click, instead of Ctrl+click (`Terminal > Mouse > Open links with`).
-- Middle-click can paste, if you turn on `Middle-click pastes` (`Terminal > Mouse`).
-- A long command that finishes out of view can play a sound, either Windows' notification sound or its beep (`Notifications > Sound`).
-- You can turn off the question before closing or quitting while a command runs (`Layout > Closing`).
-- You can set how far a resize key moves a pane's divider (`Layout > Panes > Resize step`).
-- Line height adds room between lines, as a percentage or in pixels (`Appearance > Font`). Box drawing still joins up.
-- With `Match 256 colors to the scheme` (`Appearance > Colors`), programs using the extended palette get shades made
-  from your scheme's colors.
-- You can open a folder or a drive in Zinc from File Explorer's right-click menu. The menu entry is off by default (`Layout > When you come back`).
+
+- New tabs pick up environment changes. If an installer adds a program to `PATH`, you can use it in a new tab without restarting Zinc. Toggle this in `Settings > Terminal > Shell > Pick up environment changes`.
+- Set environment variables for all profiles in `Settings > Terminal > Shell` or for individual profiles on their settings pages. In `config.toml`, use `[environment]`. Values can reference other variables (like `%PATH%`). An empty value removes a variable.
+- Open folders and drives in Zinc from File Explorer's right-click menu. Enable it in `Settings > Layout > When you come back`.
+- In `Settings > Terminal > Mouse`, choose whether to open links with `Ctrl+click`, `Alt+click`, or a plain click. You can also turn on "Middle-click pastes".
+- Long commands that finish out of view can now play the Windows notification sound or beep (`Settings > Notifications > Sound`).
+- Turn off the warning about closing or quitting while a command is running in `Settings > Layout > Closing`.
+- Choose how far the keyboard shortcuts move a pane divider in `Settings > Layout > Panes > Resize step`.
+- Adjust line height in pixels or as a percentage in `Settings > Appearance > Font`. Box-drawing characters still line up.
+- Turn on "Match 256 colors to the scheme" in `Settings > Appearance > Colors` to use shades from your color scheme for the extended palette.
 
 ### Changed
-- Pages inside a Settings page (a profile, color schemes, shaders, and the scheme editor) show where you are in their
-  heading (`Profiles > PowerShell`). Click any part to go back up, or use the back arrow in the title bar.
-- In a narrower window, the Settings sidebar folds to icons, and to a menu button when narrower still.
-- Settings headings and text use Windows' own text styles.
-- The welcome window's page dots slide from page to page.
-- Workspace colors are a grid now, like the icons. Arrow keys move between them, and screen readers name the chosen one.
-- Buttons say what they do ("Delete profile", "Close workspace", "Quit Zinc", "Don't allow"), key sequences show as
-  Ctrl+A > C everywhere, and settings refer to each other by their exact names in quotes.
-- An update that's ready offers "Restart Zinc" or "Install when I quit". A ready update always installs when you quit.
-- Tab tooltips, screen readers, and the tab switcher ("@") now say what a dot means: "finished", "failed (exit 1)",
-  or "needs you". The command-finished notification reads "npm test failed (exit 1)", followed by where the command
-  ran and how long it took.
+
+- Click a heading in Settings (like "Profiles" in "Profiles > PowerShell") to go back to that page. The back arrow works, too.
+- As you narrow the Settings window, the sidebar shrinks to icons and then to a menu button.
+- Settings now uses the standard Windows text styles.
+- The page indicator in the welcome window now slides between pages.
+- Workspace colors now appear in a grid like workspace icons. Screen readers announce the selected color.
+- Buttons now name the action (like "Delete profile"). Key sequences use the same format throughout Zinc (`Ctrl+A > C`), and settings refer to each other by name.
+- When an update is ready, choose "Restart Zinc" or "Install when I quit". Zinc always installs pending updates when you quit.
+- Tab tooltips, screen readers, and the tab switcher now explain what each dot means (like "failed (exit 1)").
+- Command notifications now include the result, where the command ran, and how long it took.
 
 ### Fixed
-- Screen readers can now find and pick workspaces in the sidebar and tabs in a pane's tab strip. Before, they
-  skipped them entirely.
-- Arrow keys in the workspace icon and color choosers picked the next one and closed the menu. They move between
-  choices now, and Enter, Space, or a click picks one.
-- The preview at the top of the Appearance and profile pages in Settings lost its first lines for good when its rows
-  got taller (line height) or the window narrower. The preview grows to fit now, and lays itself out again at each size.
+
+- Screen reader users can now select workspaces in the sidebar and tabs in a pane.
+- Arrow keys now move between workspace icons and colors without closing the menu. Press `Enter` or `Space` to select one.
+- Fixed an issue where increasing line height or narrowing Settings could cut off the first lines of the terminal preview.
 
 ## 0.1.0-dev.282 (2026-10-05)
 
 ### New
-- Zinc has a jump list. Right-click Zinc's taskbar button for your recent profiles and folders, a new window, the quick
-  terminal, Settings, and reopening what you closed. Each item opens in the window you used last. The same things
-  work from the command line: `zinc --profile <id>`, `--folder <path>`, `--new-window`, `--quick-terminal`,
-  `--settings`, `--reopen-workspace`, `--reopen-window`.
-- Shaders have their own settings page (`Appearance > Shaders > Edit shaders`), with your list and a library of
-  Zinc's shaders, yours, and the folders you add (a collection you cloned, say), each with a line about it.
-  Click one to see it in the preview (and whether it compiles), and click it again to take it back. Add puts it in
-  your list.
-- Color schemes have their own page too (`Appearance > Color scheme`). The page shows the scheme in use (or your light
-  and dark pair) with Edit and New scheme, and about 650 schemes as cards you can filter by Dark, Light, or Yours and
-  search. Click one to see it in the preview, and click it again to take it back. Use puts it in place.
+
+- Right-click Zinc on the taskbar for recent profiles and folders, a new window, the quick terminal, and Settings. You can also reopen closed workspaces and windows. The jump list uses your last active window.
+- The same actions are available from the command line with `zinc --profile <id>`, `--folder <path>`, `--new-window`, `--quick-terminal`, `--settings`, `--reopen-workspace`, and `--reopen-window`.
+- Browse and preview about 650 color schemes in `Settings > Appearance > Color scheme`. Search by name or filter by Dark, Light, or Yours. Click a scheme to preview it, click again to cancel, or choose "Use" to keep it.
+- Browse built-in shaders and your own collections in `Settings > Appearance > Shaders > Edit shaders`. Add a folder to include its shaders in the library. Click a shader to preview it and check whether it compiles before adding it.
 
 ### Changed
-- The Settings search box is in the title bar now (Ctrl+F or F3 goes there, and Esc clears it), and pages use more of
-  a wide window (up to 1000 px, as Windows Settings does).
-- Input methods (IMEs for Japanese, Chinese, Korean, and other languages) work by default. If keys ever behave oddly, `Terminal > Troubleshooting > Input methods` turns them off.
-- Wording is clearer across the app (settings, menus, notices, and the palette). Some names changed:
-  - "Window glass" is now Window background (Mica, Acrylic, or Clear), with Window tint and Window tint color.
-  - Palette entries are now "Color scheme for this tab…", "Default color scheme…", "Workspace folder…",
-    "Save tab text…", and "Go to workspace: …".
-  - Tooltips show your own shortcuts.
+
+- Input methods (IMEs) for Japanese, Chinese, Korean, and other languages are now on by default. If a key behaves unexpectedly, you can turn them off in `Settings > Terminal > Troubleshooting > Input methods`.
+- Moved Settings search to the title bar. Press `Ctrl+F` or `F3` to search and `Esc` to clear it.
+- Settings pages now use up to 1,000 pixels of horizontal space.
+- Renamed "Window glass" to "Window background" and clarified the names of the tint settings.
+- Reworded menus, notices, and command palette entries. The palette now distinguishes "Color scheme for this tab" from "Default color scheme".
+- Tooltips now show your custom shortcuts.
 
 ### Fixed
-- While you searched Settings (or edited a profile or a scheme), clicking the section that was open before did
-  nothing. Clicking it goes back to that section now. Search results no longer show a section as selected.
+
+- You can now return to the previous Settings section from search, a profile, or a color scheme.
+- Settings search no longer leaves the previous section highlighted.
 
 ## 0.1.0-dev.254 (2026-10-04)
 
+### Upgrade notes
+
+- The quick terminal now opens as a single terminal without a title bar, frame, tabs, or workspaces. You can still split it into panes. Closing it just hides it, so your shells and scrollback will be there when you come back.
+
 ### New
-- Zinc comes with six shaders of its own: `scanlines`, `crt`, `glow`, `phosphor` (in Lit Cell's green),
-  `cursor-glow`, and `cursor-trail`. Use them by name (`[shaders] files = ["crt", "glow"]`), or pick them from
-  `Settings > Appearance > Shaders > Add`. Only `crt` and `cursor-trail` move on their own, so the others cost nothing
-  while the terminal is idle.
-- A downloaded update shows what's new in it under `Settings > About > "What's new in …"`, which is this file's entry
-  for that version.
+
+- Added six shaders in `Settings > Appearance > Shaders > Add`. Try `scanlines`, `glow`, `cursor-glow`, or `phosphor` (in Lit Cell green) for a static effect. Only `crt` and `cursor-trail` keep animating when the terminal is idle.
+- Once an update finishes downloading, you can read its release notes in `Settings > About`.
 
 ### Changed
-- The quick terminal (``Win+` ``) is just the terminal now, with no title bar, frame, or tab strip. It's centered on
-  the screen and fades and grows into place (`Settings > Quick terminal > Animation`). It's one terminal, which can
-  split but has no tabs or workspaces. Dismissing it gives the foreground back to the window you came from, and
-  closing it only hides it, so its shells and scrollback are still there next time.
-- Resize the quick terminal by dragging its edges. Each monitor remembers its size. Double-click an edge (or run
-  "Reset quick terminal size") to go back to the configured one.
+
+- The quick terminal now opens in the center of the screen. Adjust how it fades and grows into place in `Settings > Quick terminal > Animation`.
+- Drag an edge to resize the quick terminal. Zinc remembers the size on each monitor. Double-click an edge to reset it.
+- Dismissing the quick terminal returns focus to the window you came from.
+- Zinc now reuses rendered characters at most window sizes to speed up resizing.
 
 ### Fixed
-- Alt+F4 typed an escape sequence into the terminal (and rang its bell) instead of closing the window.
-- The quick terminal came out too big, or too small, the first time it opened on a monitor with another scale.
-- Box-drawing lines (prompt frames, `─`) had a gap in every cell after a window moved to a monitor with another scale.
-- A short Settings page (a search with few results) slid off the right side of a window wider than about 1230 px.
-- Zinc could close without a word while a window was being resized, most likely when dragging fast. Resizing is also
-  lighter now, because Zinc no longer draws every character's shape again at most sizes.
+
+- `Alt+F4` now closes the window instead of sending an escape sequence to the terminal and ringing the bell.
+- Fixed the quick terminal opening at the wrong size on a monitor with a different display scale.
+- Fixed gaps in box-drawing characters after moving a window between monitors with different display scales.
+- Short Settings pages no longer slide out of view in wide windows.
+- Fixed a crash when resizing a window, especially when dragging quickly.
 
 ## 0.1.0-dev.228 (2026-10-04)
 
-### Faster
-- Japanese, Chinese, Korean, and emoji draw as fast as other text. A screen full of them took about 200 ms a frame
-  (5 frames a second), and now takes about 1 ms.
+### Changed
 
-### Less graphics memory
-- Terminals with the same font share their drawn letters instead of each keeping a copy.
-- A tab left in the background for a minute gives its graphics memory back (tens of MB for a maximized tab on a
-  high-resolution screen) and makes it anew when you come back. `Settings > Terminal > Troubleshooting` has the
-  switch and the delay.
-- A terminal showing thousands of different characters no longer keeps growing its memory.
+- Drawing a full screen of emoji or text in Japanese, Chinese, or Korean now takes about 1 ms per frame (down from about 200 ms).
+- Terminals using the same font now share a single copy of each rendered character.
+- Background tabs release their graphics memory after a minute. That can save tens of MB per maximized tab on a high-resolution display. Change the delay or turn this off in `Settings > Terminal > Troubleshooting`.
+- Displaying thousands of different characters no longer causes memory usage to grow indefinitely.
 
 ### Fixed
-- With three or more shaders, effects piled up on themselves while they animated.
-- Tabs in the background drew frames no one could see.
-- Coming back to a tab showed its old picture for a moment, then jumped to the new one.
-- Closed terminals could still react to their window moving to another monitor.
-- Recovery after the graphics driver resets is more reliable.
+
+- Fixed an issue where animated effects would build up over time with three or more shaders enabled.
+- Background tabs no longer draw frames while hidden.
+- Switching tabs no longer briefly shows an outdated frame.
+- Closed terminals no longer respond when you move the window to another monitor.
+- Zinc now recovers more reliably after a graphics driver reset.
 
 ## 0.1.0-dev.221 (2026-10-03)
 
 ### New
-- Zinc supports custom shaders, as Ghostty does. They're effects drawn over the terminal (CRT screens, glow, and
-  cursor trails), from GLSL files written for Ghostty or Shadertoy. Set them in `Settings > Appearance > Shaders` or
-  `[shaders]` in config.toml, and a profile can have its own. A shader that doesn't compile is left out, and a notice
-  says why. Saving a shader file applies it at once.
+
+- Added support for custom shaders. Try a CRT effect, a little glow, or a cursor trail with GLSL shaders written for Ghostty or Shadertoy.
+- Add shaders in `Settings > Appearance > Shaders` or under `[shaders]` in `config.toml`. Each profile can have its own. Zinc picks up changes as soon as you save the file. If a shader doesn't compile, Zinc skips it and tells you why.
 
 ### Changed
-- The installer is 49 MB instead of 85, and Zinc takes 95 MB on disk instead of 200.
-- `zn list` cuts long names, titles, and folders to fit a terminal.
-- About's list of open-source software is in alphabetical order.
+
+- The installer shrank from 85 MB to 49 MB. Zinc now takes up 95 MB on disk (down from 200 MB).
+- `zn list` now shortens long names, titles, and folder paths to fit the terminal.
+- Alphabetized the list of open-source software in `Settings > About`.
 
 ## 0.1.0-dev.213 (2026-10-03)
 
 ### Fixed
-- Notices were hard to read over the new-workspace page.
-- An update's download showed no progress.
+
+- Made notices easier to read on the new workspace page.
+- Fixed missing download progress for updates.
 
 ## 0.1.0-dev.212 (2026-10-03)
 
 ### Fixed
-- Failure marks stayed beside commands that `clear` had erased.
-- After a prompt drawn with Write-Host, the cursor could land on the line below it.
+
+- The red bars beside failed commands now disappear when `clear` removes those commands.
+- Fixed an issue where the cursor could land one line below a prompt drawn with `Write-Host`.
 
 ## 0.1.0-dev.209 (2026-10-03)
 
 ### New
-- `zn` is a new command-line tool for controlling Zinc from its terminals and scripts. It's off until you turn on
-  `Settings > Terminal > Command line`.
-- Tabs show the folder at the prompt, and the command while one runs (`shell-titles`).
+
+- Added `zn`, a command-line tool for controlling Zinc from a terminal or script. Turn it on in `Settings > Terminal > Command line`.
+- Tab titles now show your current folder at the prompt and the command while it runs (`shell-titles`).
 
 ### Changed
-- Low-latency drawing is on for everyone, so what you type shows up about a screen refresh sooner.
+
+- Enabled low-latency drawing by default. What you type now appears about one screen refresh sooner.
 
 ### Fixed
-- A terminal could stop drawing while still on screen.
-- zsh's prompt marks could go astray, and fish and nushell were handed bash and zsh settings.
-- The debug log no longer fills with missing-profile warnings.
+
+- Fixed an issue where a visible terminal could stop updating.
+- Fixed misplaced prompt marks in zsh.
+- Fish and Nushell no longer receive settings meant for Bash and zsh.
+- Fixed repeated warnings about missing profiles in the debug log.
 
 ## 0.1.0-dev.201 (2026-10-03)
 
 ### New
-- Experimental low-latency drawing (`[window] low-latency-drawing`) makes each terminal show each frame as soon as
-  it's drawn.
+
+- Added experimental low-latency drawing. Set `low-latency-drawing = true` under `[window]` to show each frame as soon as it's drawn.
 
 ## 0.1.0-dev.200 (2026-10-03)
 
 ### New
-- The debug log can trace typing (key to screen, stage by stage), to track down sluggish input. Logging no longer
-  slows down the terminal.
+
+- To help track down input lag, the debug log can now trace each step from keypress to screen.
+
+### Fixed
+
+- Logging no longer slows down the terminal.
 
 ## 0.1.0-dev.199 (2026-10-03)
 
 ### Fixed
-- Zinc wouldn't start on a fresh Windows install ("Unable to load DLL 'ghostty-vt'"). It starts now, because it
-  brings the Visual C++ runtime it needs.
+
+- Fixed a startup error on fresh Windows installs ("Unable to load DLL 'ghostty-vt'"). Zinc now includes the Visual C++ runtime it needs.
 
 ## 0.1.0-dev.198 (2026-10-02)
 
-This is the first release with an installer. Zinc installs per user, keeps itself up to date (it checks once a day,
-downloads in the background, and installs on restart or when you quit), and appears in `Settings > Apps`.
+Zinc has an installer! Earlier builds came as zip files. Zinc now installs just for your Windows account and shows up in `Settings > Apps`.
 
-Builds before this one came as zip files.
+Zinc checks for updates once a day and downloads them in the background. Updates install when you restart or quit Zinc.

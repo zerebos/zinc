@@ -18,8 +18,14 @@ public interface IPty : IDisposable
     /// <summary>Starts reading the program's output. Until then the output waits, so none is lost before a handler is attached.</summary>
     void Begin();
 
-    /// <summary>Sends input to the program.</summary>
-    void Write(ReadOnlySpan<byte> data);
+    /// <summary>Sends what the user typed, pasted or clicked to the program.</summary>
+    void WriteInput(ReadOnlySpan<byte> data);
+
+    /// <summary>
+    /// Sends the terminal's own answer to something the program asked (a cursor position report, say). The two are
+    /// apart because ConPTY's Win32 input mode wraps them differently. A POSIX pseudoterminal sends both as they are.
+    /// </summary>
+    void WriteReply(ReadOnlySpan<byte> data);
 
     /// <summary>Tells the program its terminal's new size, in cells.</summary>
     void Resize(short cols, short rows);

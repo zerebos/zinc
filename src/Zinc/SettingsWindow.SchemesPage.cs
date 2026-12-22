@@ -13,7 +13,7 @@ namespace Zinc;
 // The color schemes page is a sub-page of Appearance (or of a profile's page), opened from the Color scheme card. It
 // shows the scheme in force (or the light/dark pair) with Edit, and then the library, which works like the shaders
 // page's. The library is Store-style, with pills for dark, light or yours, a search, New scheme… and a card per scheme,
-// in a grid that only builds the cards in view because there are about 650 schemes. A click on a scheme shows it in the
+// in a grid that only builds the cards in view because there are about 1,200 schemes. A click on a scheme shows it in the
 // preview above, and a second click takes it back. Use puts the scheme in place (with a pair, on one side).
 internal sealed partial class SettingsWindow
 {
@@ -84,7 +84,6 @@ internal sealed partial class SettingsWindow
     {
         var setting = SettingsCatalog.Find("colors.theme")!;
         var path = SchemePath(profile);
-        _page.Children.Add(Note(setting.Description + " Click a scheme in the library to preview it, and click it again to stop."));
 
         // ---- In use: the scheme, or the pair that follows light and dark mode.
         var reset = ResetArrow(setting.Label, profile == null ? $"Back to Zinc's own: {setting.DefaultText}" : "Back to the scheme every profile inherits");
@@ -103,7 +102,7 @@ internal sealed partial class SettingsWindow
         var quiet = false; // showing values, not changing them
         var (followPanel, follow) = Switch("Follow light and dark mode");
         _page.Children.Add(CardLayout(new TextBlock { Text = "Follow light and dark mode" }, null,
-            DescriptionText("Uses two schemes, one for light mode and one for dark mode."), null, null, followPanel));
+            DescriptionText("Choose a scheme for each mode. Turning this off keeps the dark scheme for both."), null, null, followPanel));
         var slots = new StackPanel { Spacing = 4, Margin = new Thickness(0, 4, 0, 4) };
         _page.Children.Add(slots);
 
@@ -129,7 +128,7 @@ internal sealed partial class SettingsWindow
         };
 
         // A slot shows one scheme in force, with its tile, which names the scheme, and Edit (the cards' pencil) beside it.
-        Border Slot(string label, string about, string name)
+        Border Slot(string label, string name)
         {
             var tile = SchemeTiles.Tile(SchemeTiles.ThemeOf(_config.Themes, name) ?? TerminalTheme.Default, name);
             tile.Width = ControlWidth;
@@ -140,9 +139,9 @@ internal sealed partial class SettingsWindow
                 VerticalAlignment = VerticalAlignment.Stretch,
             };
             AutomationProperties.SetName(edit, $"Edit {name}");
-            ToolTipService.SetToolTip(edit, $"Edit {name}'s colors");
+            ToolTipService.SetToolTip(edit, $"Edit colors for {name}");
             edit.Click += (_, _) => CustomizeScheme(name, path);
-            return CardLayout(new TextBlock { Text = label }, null, DescriptionText(about), null, null,
+            return CardLayout(new TextBlock { Text = label }, null, null, null, null,
                 new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { tile, edit } });
         }
 
@@ -151,7 +150,7 @@ internal sealed partial class SettingsWindow
         // (`StickLibraryHeader`).
         var libraryTitle = PartTitle("Library");
         var pills = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        AutomationProperties.SetName(pills, "Kinds of scheme");
+        AutomationProperties.SetName(pills, "Filter schemes");
         var filter = new TextBox { PlaceholderText = "Search", Text = _schemeQuery, Width = 240, VerticalAlignment = VerticalAlignment.Center };
         AutomationProperties.SetName(filter, "Search schemes");
         var more = new Button
@@ -160,8 +159,8 @@ internal sealed partial class SettingsWindow
             Padding = new Thickness(10, 8, 10, 8),
             VerticalAlignment = VerticalAlignment.Center,
         };
-        ToolTipService.SetToolTip(more, "More");
-        AutomationProperties.SetName(more, "More");
+        ToolTipService.SetToolTip(more, "More options");
+        AutomationProperties.SetName(more, "More scheme options");
         // New scheme makes a copy of the scheme previewed, or else the one in use, or any other picked in "Start from". With
         // a pair, "Use it now" puts the new scheme on the side its starting scheme suits.
         var add = new Button
@@ -210,6 +209,8 @@ internal sealed partial class SettingsWindow
         _page.Children.Add(libraryHeader);
         _stickLibrary = () => StickLibraryHeader(libraryHeader);
         var status = DescriptionText("Reading the schemes…");
+        status.Style = TextStyle("BodyTextBlockStyle");
+        status.Margin = new Thickness(0, 0, 0, 8);
         _page.Children.Add(status);
 
         // Cards are made as they come into view. A card scrolled away waits in a pool and comes back showing another
@@ -406,9 +407,9 @@ internal sealed partial class SettingsWindow
                 name.Text = shown.Name;
                 ToolTipService.SetToolTip(name, shown.Name);
                 SetText(whose, shown.ReplacesBundled ? "Your copy" : shown.Yours ? "Yours" : "");
-                ToolTipService.SetToolTip(whose, shown.ReplacesBundled ? "Your edited copy, used instead of the one Zinc comes with" : null);
+            ToolTipService.SetToolTip(whose, shown.ReplacesBundled ? "Zinc uses your copy instead of the original" : null);
                 AutomationProperties.SetName(card, shown.Name);
-                AutomationProperties.SetHelpText(card, $"{(shown.IsDark ? "Dark" : "Light")} scheme. Space previews it, and Enter uses it.");
+            AutomationProperties.SetHelpText(card, $"{(shown.IsDark ? "Dark" : "Light")} scheme. Press Space to preview or Enter to apply.");
                 AutomationProperties.SetName(inUseBadge, "In use");
                 var editTip = shown.Yours ? "Edit colors" : "Edit colors in your own copy";
                 ToolTipService.SetToolTip(edit, editTip);
@@ -451,11 +452,11 @@ internal sealed partial class SettingsWindow
             var shown = SchemeCatalog.Filter(ofKind, SchemeKind.All, query);
             shownCards.Clear();
             grid.ItemsSource = shown.ToList();
-            libraryTitle.Text = query.Length > 0 ? $"Library · {shown.Count} of {ofKind.Count} schemes"
-                : ofKind.Count == 1 ? "Library · 1 scheme" : $"Library · {ofKind.Count} schemes";
-            SetText(status, shown.Count > 0 ? ""
+            libraryTitle.Text = query.Length > 0 ? $"Library · {shown.Count:N0} of {ofKind.Count:N0} schemes"
+                : ofKind.Count == 1 ? "Library · 1 scheme" : $"Library · {ofKind.Count:N0} schemes";
+            SetText(status, shown.Count > 0 ? "Click a scheme to preview it. Click it again to end the preview."
                 : query.Length > 0 ? $"Nothing matches \"{query}\"."
-                : _schemeKind == SchemeKind.Yours ? "None yet. Editing any scheme's colors, or \"New scheme\" (+), makes one of yours."
+                : _schemeKind == SchemeKind.Yours ? "Edit a scheme to make your own copy, or choose \"New scheme\" (+)."
                 : "No schemes here.");
         }
 
@@ -506,12 +507,12 @@ internal sealed partial class SettingsWindow
             slots.Children.Clear();
             if (light == null)
             {
-                slots.Children.Add(Slot(setting.Label, "", dark));
+                slots.Children.Add(Slot(setting.Label, dark));
             }
             else
             {
-                slots.Children.Add(Slot("Dark scheme", "Used in dark mode.", dark));
-                slots.Children.Add(Slot("Light scheme", "Used in light mode.", light));
+                slots.Children.Add(Slot("Dark scheme", dark));
+                slots.Children.Add(Slot("Light scheme", light));
             }
         }
 

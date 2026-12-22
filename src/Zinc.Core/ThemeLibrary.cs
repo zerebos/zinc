@@ -73,6 +73,14 @@ public sealed class ThemeLibrary(string userFolder, string bundledFolder)
     }
 
     /// <summary>
+    /// Whether a <c>colors.theme</c> value chooses <paramref name="scheme"/>, alone or as either side of a light/dark pair.
+    /// </summary>
+    public static bool Names(string value, string scheme) =>
+        TryParsePair(value, out var light, out var dark)
+            ? light.Equals(scheme, StringComparison.OrdinalIgnoreCase) || dark.Equals(scheme, StringComparison.OrdinalIgnoreCase)
+            : value.Equals(scheme, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
     /// A light scheme to pair with <paramref name="dark"/>. That's its obvious counterpart where the
     /// collection has one ("Catppuccin Mocha" → "Catppuccin Latte", "Solarized Dark" → "Solarized
     /// Light", "Tokyo Night" → "Tokyo Night Day", "Rose Pine" → "Rose Pine Dawn", "Lit Cell" → "Lit Cell
@@ -119,12 +127,14 @@ public sealed class ThemeLibrary(string userFolder, string bundledFolder)
             .Order(StringComparer.OrdinalIgnoreCase)
             .ToList();
 
-    /// <summary>A folder's files, or none if it's missing or can't be read (a scheme folder isn't worth failing over).</summary>
+    /// <summary>
+    /// A folder's scheme files, or none if it's missing or can't be read (a scheme folder isn't worth failing over).
+    /// </summary>
     private static IReadOnlyList<string> Files(string folder)
     {
         try
         {
-            return Directory.Exists(folder) ? Directory.GetFiles(folder) : [];
+            return Directory.Exists(folder) ? Directory.GetFiles(folder).Where(f => !IsDocument(Path.GetFileName(f))).ToArray() : [];
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -132,6 +142,13 @@ public sealed class ThemeLibrary(string userFolder, string bundledFolder)
             return [];
         }
     }
+
+    /// <summary>
+    /// Whether a file beside the schemes is a license or a readme (the bundled folder's <c>LICENSE.txt</c>), which isn't
+    /// a scheme. Scheme files have no extension.
+    /// </summary>
+    private static bool IsDocument(string fileName) =>
+        fileName.EndsWith(".txt", StringComparison.OrdinalIgnoreCase) || fileName.EndsWith(".md", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Scheme <paramref name="name"/>'s file in one folder, or null.</summary>
     private static string? In(string folder, string name)
@@ -178,8 +195,8 @@ public sealed class ThemeLibrary(string userFolder, string bundledFolder)
     }
 
     /// <summary>
-    /// Why <paramref name="name"/> can't be a new scheme's name (it's empty, it's taken, or it has a character a file
-    /// name can't have), or null.
+    /// Why <paramref name="name"/> can't be a new scheme's name (it's empty, it's taken, it has a character a file
+    /// name can't have, or it ends like a document that the list leaves out), or null.
     /// </summary>
     public string? NameProblem(string name)
     {
@@ -192,6 +209,11 @@ public sealed class ThemeLibrary(string userFolder, string bundledFolder)
         if (name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || name.Contains(':') || name.Contains(','))
         {
             return "A name can't have \\ / : * ? \" < > | or a comma.";
+        }
+
+        if (IsDocument(name))
+        {
+            return "A name can't end in .txt or .md.";
         }
 
         return Find(name) != null ? $"There's a scheme called \"{name}\" already." : null;
@@ -238,7 +260,7 @@ public sealed class ThemeLibrary(string userFolder, string bundledFolder)
     /// </summary>
     public string? Find(string name)
     {
-        if (name.Length == 0 || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+        if (name.Length == 0 || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || IsDocument(name))
         {
             return null;
         }

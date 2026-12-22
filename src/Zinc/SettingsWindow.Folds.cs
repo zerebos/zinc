@@ -1,6 +1,7 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Documents;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Animation;
 using Zinc.Settings;
@@ -28,7 +29,7 @@ internal sealed partial class SettingsWindow
     /// rows become plain rows.
     /// </summary>
     private Border Fold(string id, string name, FrameworkElement header, IReadOnlyList<FrameworkElement> rows,
-        bool open = false)
+        bool open = false, Action<bool>? onExpansionChanged = null)
     {
         var body = new StackPanel
         {
@@ -59,7 +60,6 @@ internal sealed partial class SettingsWindow
             Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
             BorderThickness = new Thickness(0),
         };
-        AutomationProperties.SetName(toggle, $"Show more: {name}");
 
         var top = new Grid { Padding = new Thickness(15, 11, 8, 11), Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent) };
         top.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -81,7 +81,9 @@ internal sealed partial class SettingsWindow
             if (show) _openFolds.Add(id);
             else _openFolds.Remove(id);
             isOpen = show;
+            onExpansionChanged?.Invoke(show);
             chevron.Rotation = show ? 180 : 0;
+            AutomationProperties.SetName(toggle, $"{(show ? "Show less" : "Show more")}: {name}");
             ToolTipService.SetToolTip(toggle, show ? "Show less" : "Show more");
             AutomationProperties.SetItemStatus(toggle, show ? "Open" : "Closed");
 
@@ -172,7 +174,7 @@ internal sealed partial class SettingsWindow
     }
 
     /// <summary>A header of its own, with a title and a summary line under it that's hidden while empty.</summary>
-    private static (FrameworkElement Header, TextBlock Summary) FoldHeader(string title, string? description)
+    private static (StackPanel Header, TextBlock Summary) FoldHeader(string title, string? description)
     {
         var summary = DescriptionText(description ?? "");
         return (new StackPanel
@@ -225,12 +227,41 @@ internal sealed partial class SettingsWindow
     /// <summary>A fold's id, and its key among the cards on a page.</summary>
     private static string FoldKey(SettingFold fold) => $"fold:{fold.Children[0]}";
 
-    /// <summary>A profile page's group as one fold, summarizing which of its settings the profile changes.</summary>
-    private Border ProfileGroupFold(string group, string id, IReadOnlyList<SettingDef> settings, IReadOnlyList<FrameworkElement> rows)
+    /// <summary>Summarize overrides when closed. Show one link to the source when open.</summary>
+    private Border ProfileGroupFold(string id, IReadOnlyList<SettingDef> settings)
     {
+        var first = settings[0];
+        var group = first.Group;
+        var source = SectionTitle(first.Section);
         var (header, summary) = FoldHeader(group, null);
-        var fold = Fold($"profile-group:{group}", group, header, rows);
-        void Refresh() => SetText(summary, Summary("Inherited", settings.Where(s => IsChanged(s, id)).Select(s => s.Label), "Changed here"));
+        var link = new Hyperlink { UnderlineStyle = UnderlineStyle.None };
+        link.Inlines.Add(new Run { Text = source });
+        AutomationProperties.SetName(link, $"Show {group} in {source}");
+        link.Click += (_, _) => GoTo(first.Section, null, first.Key);
+        var origin = DescriptionText();
+        origin.HorizontalAlignment = HorizontalAlignment.Left;
+        origin.Inlines.Add(new Run { Text = "Inherits from " });
+        origin.Inlines.Add(link);
+        // The inline link shares the caption's tap target. Keep it from toggling the fold.
+        origin.Tapped += (_, e) => e.Handled = true;
+        header.Children.Add(origin);
+
+        var rows = new List<FrameworkElement>();
+        foreach (var setting in settings)
+        {
+            var card = ProfileSettingCard(setting, id, grouped: true);
+            var show = new MenuFlyoutItem { Text = $"Show in {source}" };
+            show.Click += (_, _) => GoTo(setting.Section, null, setting.Key);
+            card.ContextFlyout = new MenuFlyout { Items = { show } };
+            rows.Add(card);
+        }
+
+        var fold = Fold($"profile-group:{first.Section}:{group}", group, header, rows, onExpansionChanged: expanded =>
+        {
+            summary.Visibility = expanded ? Visibility.Collapsed : Visibility.Visible;
+            origin.Visibility = expanded ? Visibility.Visible : Visibility.Collapsed;
+        });
+        void Refresh() => summary.Text = Summary("Inherited", settings.Where(s => IsChanged(s, id)).Select(s => s.Label), "Changed here");
         _refreshers.Add(Refresh);
         Refresh();
         return fold;

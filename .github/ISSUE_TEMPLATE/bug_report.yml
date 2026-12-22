@@ -1,19 +1,23 @@
 name: Bug report
-description: Something in Zinc doesn't work the way it should.
+description: Report a problem with Zinc.
 labels: [bug]
 body:
+  - type: markdown
+    attributes:
+      value: |
+        For security problems, [send a private report](https://github.com/zerebos/zinc/security/advisories/new) instead.
   - type: textarea
     id: what
     attributes:
       label: What happened
-      description: What you saw, and what you expected to see instead.
+      description: What did you expect to happen? What happened instead?
     validations:
       required: true
   - type: textarea
     id: steps
     attributes:
-      label: How to make it happen
-      description: The steps, as exact as you can make them. Include the command you ran if it matters.
+      label: Steps to reproduce
+      description: Walk me through it. Include the command you ran if it matters.
       placeholder: |
         1. Open a WSL tab
         2. Split it to the right
@@ -24,7 +28,7 @@ body:
     id: version
     attributes:
       label: Zinc version
-      description: From Settings > About.
+      description: Copy the version from Settings > About.
       placeholder: 0.1.0+a1b2c3d
     validations:
       required: true
@@ -40,7 +44,7 @@ body:
     id: shell
     attributes:
       label: Shell
-      description: The shell in the pane where it happened.
+      description: Which shell were you using when it happened?
       options:
         - PowerShell 7 (pwsh)
         - Windows PowerShell
@@ -55,14 +59,18 @@ body:
     id: log
     attributes:
       label: Debug log
-      description: >-
-        Turn on the log in Settings > About > Troubleshooting, make the bug happen, then copy the log and paste it here.
-        For a pointer that flickers or shows the wrong shape, also run "Trace the pointer (15 s)"
-        from the command palette while it happens. Check the log first, because it can contain folder names from your
-        machine.
+      description: |
+        Turn on **Debug log** in `Settings > Advanced > Troubleshooting`. Reproduce the problem, then click **Copy log**.
+        Check for private details like folder names and window titles before pasting the log here.
+
+        For pointer problems, [capture a 15-second trace](https://github.com/zerebos/zinc/blob/main/CONTRIBUTING.md#including-a-debug-log) while logging is on.
       render: text
   - type: textarea
     id: more
     attributes:
       label: Anything else
-      description: Screenshots, your config.toml if it seems related, or anything you've already tried.
+      description: Share a screenshot, relevant lines from `config.toml`, or anything you've already tried. Remove private details first.
+  - type: markdown
+    attributes:
+      value: |
+        If AI wrote or substantially shaped this issue, [mention the tool and what it did](https://github.com/zerebos/zinc/blob/main/AI_POLICY.md#say-when-you-used-ai) in your description.

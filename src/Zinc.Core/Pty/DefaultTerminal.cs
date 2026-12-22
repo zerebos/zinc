@@ -9,7 +9,9 @@ namespace Zinc.Pty;
 /// which is Windows Terminal's OpenConsole) and a terminal (<c>DelegationTerminal</c>), which receives the
 /// console as pipes (ITerminalHandoff3). Zinc is the terminal half only, registered for this user
 /// without a package. The console half stays an installed Windows Terminal's, so Windows Terminal must be set as
-/// the default terminal first. No package check is involved, because packages only fill Windows' Settings dropdown.
+/// the default terminal first. Its Preview and Canary versions each register their own console host class, and any
+/// of them works, because Zinc keeps whichever class it finds. No package check is involved, because packages only
+/// fill Windows' Settings dropdown.
 /// </summary>
 public sealed class DefaultTerminal(RegistryKey root)
 {

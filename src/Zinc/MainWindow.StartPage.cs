@@ -265,7 +265,7 @@ public sealed partial class MainWindow
             return (command, usual);
         }
 
-        if (folder.LaunchFor(command, ShellEnvironment.WslDistroOf(command)) is { } launch &&
+        if (folder.LaunchFor(command, ShellEnvironment.WslDistroOf(command), ShellEnvironment.KnownMountRoot(folder.WslDistro)) is { } launch &&
             (launch.WorkingDirectory is not { } windows || Directory.Exists(windows)))
         {
             return (launch.Command, launch.WorkingDirectory ?? usual);
@@ -320,7 +320,7 @@ public sealed partial class MainWindow
     /// How <paramref name="command"/> starts in <paramref name="folder"/>, or null when its shell can't reach it.
     /// </summary>
     private static (string Command, string Directory)? Reach(WorkspaceFolder? folder, string command, string usual) =>
-        folder?.LaunchFor(command, ShellEnvironment.WslDistroOf(command)) is { } launch &&
+        folder?.LaunchFor(command, ShellEnvironment.WslDistroOf(command), ShellEnvironment.KnownMountRoot(folder.WslDistro)) is { } launch &&
         (launch.WorkingDirectory is not { } windows || Directory.Exists(windows))
             ? (launch.Command, launch.WorkingDirectory ?? usual)
             : null;

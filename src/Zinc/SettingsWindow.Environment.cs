@@ -2,6 +2,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
+using Zinc.Settings;
 
 namespace Zinc;
 
@@ -63,8 +64,9 @@ internal sealed partial class SettingsWindow
                 Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
                 BorderThickness = new Thickness(0),
             };
-            ToolTipService.SetToolTip(remove, "Remove");
-            AutomationProperties.SetName(remove, $"Remove {name}");
+            var tip = profile == null ? $"Remove {name}" : $"Remove {name} from this profile's settings";
+            ToolTipService.SetToolTip(remove, tip);
+            AutomationProperties.SetName(remove, tip);
             remove.Click += (_, _) => Write(Path(name), null);
             return remove;
         }
@@ -76,7 +78,7 @@ internal sealed partial class SettingsWindow
             var inherited = profile == null ? [] : Own(null);
             foreach (var (name, value) in own.OrderBy(v => v.Key, StringComparer.OrdinalIgnoreCase))
             {
-                var box = new TextBox { Text = value, PlaceholderText = "Empty removes the variable for these programs", FontFamily = new FontFamily("Cascadia Mono, Consolas") };
+                var box = new TextBox { Text = value, PlaceholderText = "Leave blank to unset", FontFamily = new FontFamily("Cascadia Mono, Consolas") };
                 AutomationProperties.SetName(box, $"Value of {name}");
                 void Commit()
                 {
@@ -102,20 +104,20 @@ internal sealed partial class SettingsWindow
             {
                 var shown = new TextBlock
                 {
-                    Text = value.Length == 0 ? "(removed)" : value,
+                    Text = value.Length == 0 ? "(unset)" : value,
                     FontFamily = new FontFamily("Cascadia Mono, Consolas"),
                     Opacity = 0.6,
                     VerticalAlignment = VerticalAlignment.Center,
                     TextTrimming = TextTrimming.CharacterEllipsis,
                 };
-                ToolTipService.SetToolTip(shown, "Every profile gets this variable from Terminal > Shell. Add the variable here to change it for this profile.");
+                ToolTipService.SetToolTip(shown, "Inherited from Terminal > Shell. Add a variable with the same name here to override it.");
                 rows.Children.Add(Row(NameText(name, true), shown, null));
             }
         }
 
         // The row that adds a variable writes its name and value together.
         var newName = new TextBox { PlaceholderText = "Name", FontFamily = new FontFamily("Cascadia Mono, Consolas") };
-        var newValue = new TextBox { PlaceholderText = "Value (%PATH% and the like work)", FontFamily = new FontFamily("Cascadia Mono, Consolas") };
+        var newValue = new TextBox { PlaceholderText = "Value (e.g. %PATH%;C:\\tools)", FontFamily = new FontFamily("Cascadia Mono, Consolas") };
         AutomationProperties.SetName(newName, "New variable's name");
         AutomationProperties.SetName(newValue, "New variable's value");
         var add = new Button { Content = new FontIcon { Glyph = "\uE710", FontSize = 12 }, Padding = new Thickness(8), VerticalAlignment = VerticalAlignment.Center };
@@ -127,7 +129,7 @@ internal sealed partial class SettingsWindow
             var name = newName.Text.Trim();
             if (name.Length == 0 || name.Contains('=') || name.Any(char.IsWhiteSpace))
             {
-                Show(error, "A variable's name can't be empty or have spaces or =.");
+                Show(error, "Enter a variable name without spaces or an equals sign.");
                 return;
             }
 
@@ -150,14 +152,14 @@ internal sealed partial class SettingsWindow
         }
 
         var description = DescriptionText(profile == null
-            ? "Zinc sets these for every program it starts. %NAME% uses a variable's value, as in PATH = %PATH%;C:\\tools. An empty value removes a variable."
-            : "Zinc sets these for this profile's programs, on top of every profile's. %NAME% uses a variable's value. An empty value removes a variable.");
+            ? SettingsCatalog.Card(SettingsCardId.Environment).Description
+            : "Add a variable with the same name to override a value from Terminal > Shell. Leave the value blank to unset it for this profile.");
         var text = new StackPanel
         {
             Spacing = 1,
             Children =
             {
-                new TextBlock { Text = "Environment variables" },
+                new TextBlock { Text = SettingsCatalog.Card(SettingsCardId.Environment).Label },
                 description,
                 KeyText(profile == null ? "[environment]" : $"[profile.{profile}.environment]"),
                 rows,

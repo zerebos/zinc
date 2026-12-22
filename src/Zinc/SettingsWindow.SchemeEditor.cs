@@ -26,11 +26,11 @@ internal sealed partial class SettingsWindow
     private static readonly (string Key, string Label, string Description)[] SchemeBaseColors =
     [
         ("background", "Background", ""),
-        ("foreground", "Text", "Text in the default color."),
+        ("foreground", "Text", ""),
         ("cursor-color", "Cursor", ""),
         ("cursor-text", "Cursor text", "The character under a block cursor."),
-        ("selection-background", "Selection", "Behind selected text. When this color isn't set, selection inverts the colors."),
-        ("selection-foreground", "Selected text", "When this color isn't set, selected text keeps its own color."),
+        ("selection-background", "Selection background", "Without a selection background, Zinc swaps the text and background colors."),
+        ("selection-foreground", "Selected text", "Overrides the text color even when the selection colors are reversed."),
     ];
 
     /// <summary>Opens the editor for scheme <paramref name="name"/>.</summary>
@@ -76,7 +76,7 @@ internal sealed partial class SettingsWindow
         var file = _config.Themes.Customize(name);
         if (file == null)
         {
-            _page.Children.Add(Note("This scheme isn't there any more."));
+            _page.Children.Add(Note($"Couldn't find \"{name}\". Choose another scheme from the library."));
             return;
         }
 
@@ -94,11 +94,10 @@ internal sealed partial class SettingsWindow
         }
 
         var replaces = _config.Themes.ReplacesBundled(name);
-        _page.Children.Add(Note(replaces
-            ? $"This is your copy of \"{name}\", which Zinc uses instead of the one it comes with. Every pane that uses this scheme changes as you edit."
-            : "This scheme is yours, in the themes folder next to config.toml. Every pane that uses it changes as you edit."));
+        _page.Children.Add(Note("Changes are saved automatically and apply to every pane using this scheme."));
 
         var undo = new Button { Content = "Undo changes" };
+        ToolTipService.SetToolTip(undo, "Undo all changes since you opened this editor, including edits made in other apps");
         undo.Click += (_, _) =>
         {
             try
@@ -114,20 +113,8 @@ internal sealed partial class SettingsWindow
         if (replaces)
         {
             var original = new Button { Content = "Restore the original" };
-            ToolTipService.SetToolTip(original, $"Deletes your copy, so the \"{name}\" that comes with Zinc is used again.");
-            original.Click += (_, _) =>
-            {
-                try
-                {
-                    _config.Themes.BackToOriginal(name);
-                }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-                {
-                    Log.Write($"settings: couldn't remove scheme {name}: {ex.Message}");
-                }
-
-                LeaveSchemeEditor();
-            };
+            ToolTipService.SetToolTip(original, $"Delete your copy and use the original \"{name}\" scheme");
+            original.Click += (_, _) => RestoreScheme(name);
             buttons.Children.Add(original);
         }
 
@@ -160,7 +147,6 @@ internal sealed partial class SettingsWindow
         }
 
         _page.Children.Add(GroupTitle("Palette"));
-        _page.Children.Add(Note("The 16 colors programs choose from. Click one to change it."));
         _page.Children.Add(CardBorder(PaletteGrid(Current, Save)));
     }
 
@@ -175,7 +161,7 @@ internal sealed partial class SettingsWindow
     /// </summary>
     private Flyout NewSchemeFlyout(Func<string> from, Func<string, string?> replacing, IReadOnlyList<string> themePath, Func<IReadOnlyList<string>>? sources = null)
     {
-        var name = new TextBox { PlaceholderText = "Name", Width = 260 };
+        var name = new TextBox { PlaceholderText = "Scheme name", Width = 260 };
         AutomationProperties.SetName(name, "New scheme's name");
         var problem = new TextBlock
         {
@@ -185,7 +171,7 @@ internal sealed partial class SettingsWindow
             Visibility = Visibility.Collapsed,
         };
         var use = new CheckBox { Content = "Use the new scheme now", IsChecked = true };
-        var create = new Button { Content = "Create", Style = (Style)Application.Current.Resources["AccentButtonStyle"] };
+        var create = new Button { Content = "Create scheme", Style = (Style)Application.Current.Resources["AccentButtonStyle"] };
         var intro = new TextBlock { TextWrapping = TextWrapping.Wrap, MaxWidth = 260 };
         // "Start from" is shown when the caller lists schemes. It's a search box filled in with the suggested scheme, and
         // typing narrows the list.
@@ -215,8 +201,8 @@ internal sealed partial class SettingsWindow
         flyout.Opening += (_, _) =>
         {
             intro.Text = sources == null
-                ? $"Makes a copy of \"{from()}\" in the themes folder, yours to change as you like."
-                : "Makes a copy of a scheme in the themes folder, yours to change as you like.";
+                ? $"Save a copy of \"{from()}\" in the themes folder."
+                : "Choose a scheme to copy into the themes folder.";
             if (sources != null)
             {
                 names = sources();
@@ -298,15 +284,20 @@ internal sealed partial class SettingsWindow
         var value = (profile != null ? _config.ValueOf(profile, "colors.theme") : null) ?? _config.ValueOf("colors.theme") ?? ThemeLibrary.ZincPair;
         if (value is string text && ThemeLibrary.TryParsePair(text, out var light, out var dark))
         {
-            // The new scheme takes the side `replacing` is on, or else the dark side. When `name` is null, Zinc's own
-            // scheme for that side (Lit Cell or Lit Cell Light) takes its place.
-            if (string.Equals(light, replacing, StringComparison.OrdinalIgnoreCase))
+            var onLight = string.Equals(light, replacing, StringComparison.OrdinalIgnoreCase);
+            if (name == null)
             {
-                light = name ?? ThemeLibrary.ZincLightScheme;
+                // Zinc's own scheme (Lit Cell or Lit Cell Light) takes each side `replacing` is on, which can be both.
+                dark = string.Equals(dark, replacing, StringComparison.OrdinalIgnoreCase) ? ThemeLibrary.ZincScheme : dark;
+                light = onLight ? ThemeLibrary.ZincLightScheme : light;
+            }
+            else if (onLight)
+            {
+                light = name;
             }
             else
             {
-                dark = name ?? ThemeLibrary.ZincScheme;
+                dark = name; // the dark side also takes a new scheme when `replacing` is on neither
             }
 
             var pair = $"light:{light},dark:{dark}";
@@ -318,32 +309,66 @@ internal sealed partial class SettingsWindow
         }
     }
 
+    private async Task<bool> ConfirmSchemeChange(string title, string message, string action)
+    {
+        var dialog = new ContentDialog
+        {
+            XamlRoot = Content.XamlRoot,
+            Title = title,
+            Content = message,
+            PrimaryButtonText = action,
+            CloseButtonText = "Cancel",
+            DefaultButton = ContentDialogButton.Close,
+        };
+        return await dialog.ShowAsync() == ContentDialogResult.Primary;
+    }
+
+    private async void RestoreScheme(string name)
+    {
+        try
+        {
+            if (!await ConfirmSchemeChange($"Restore the original \"{name}\"?",
+                "This deletes your copy and all the changes you've made to it.", "Restore original"))
+            {
+                return;
+            }
+
+            _config.Themes.BackToOriginal(name);
+            LeaveSchemeEditor();
+        }
+        catch (Exception ex)
+        {
+            Log.Crash("settings: restoring a scheme", ex);
+        }
+    }
+
     /// <summary>
-    /// Deletes one of the user's own schemes, after asking. If it was in use, the default colors take its place.
+    /// Deletes one of the user's own schemes, after asking. A profile that chose the scheme goes back to the global
+    /// setting, and a global setting that chose it goes back to Zinc's own. In a light and dark pair, only the deleted
+    /// scheme's side changes, to Lit Cell or Lit Cell Light.
     /// </summary>
     private async void DeleteScheme(string name)
     {
         try
         {
-            var dialog = new ContentDialog
-            {
-                XamlRoot = Content.XamlRoot,
-                Title = $"Delete {name}?",
-                Content = "Removes the scheme's file from the themes folder. Every pane that uses the scheme goes back to the default colors.",
-                PrimaryButtonText = "Delete scheme",
-                CloseButtonText = "Cancel",
-                DefaultButton = ContentDialogButton.Close,
-            };
-            if (await dialog.ShowAsync() != ContentDialogResult.Primary)
+            if (!await ConfirmSchemeChange($"Delete scheme \"{name}\"?",
+                "This deletes the scheme file. Profiles using this scheme on its own go back to the default colors. In a light and dark pair, Zinc replaces only the deleted scheme.",
+                "Delete scheme"))
             {
                 return;
             }
 
-            bool Same(string other) => string.Equals(other, name, StringComparison.OrdinalIgnoreCase);
-            if (_config.ValueOf("colors.theme") is string used &&
-                (Same(used) || ThemeLibrary.TryParsePair(used, out var light, out var dark) && (Same(light) || Same(dark))))
+            if (_config.ValueOf("colors.theme") is string used && ThemeLibrary.Names(used, name))
             {
-                UseScheme(["colors", "theme"], name, null);
+                UseScheme(SchemePath(null), name, null);
+            }
+
+            foreach (var profile in _config.ProfileValues.Keys)
+            {
+                if (_config.ValueOf(profile, "colors.theme") is string own && ThemeLibrary.Names(own, name))
+                {
+                    UseScheme(SchemePath(profile), name, null);
+                }
             }
 
             _config.Themes.Delete(name);

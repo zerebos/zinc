@@ -5,6 +5,20 @@ namespace Zinc.Cli;
 /// <summary>How zn prints what it's told, as aligned columns for people, where <c>(*)</c> marks the focused one.</summary>
 public static class CliText
 {
+    public static string ActionError(string detail) =>
+        $"{char.ToUpperInvariant(detail[0])}{detail[1..]}.{Environment.NewLine}See Settings > Keyboard for available actions.";
+
+    public static string MissingId(string kind, string id) =>
+        $"{char.ToUpperInvariant(kind[0])}{kind[1..]} {id} not found.{Environment.NewLine}Run zn {kind} list to see open {kind}s.";
+
+    public static string TargetNotFound(CliRequest request) =>
+        request.Terminal is { } t ? MissingId("terminal", t.ToString())
+        : request.Pane is { } p ? MissingId("pane", p.ToString())
+        : request.Workspace is { } s ? MissingId("workspace", s.ToString())
+        : request.Window is { } w ? MissingId("window", w.ToString())
+        : request.Caller is { } c ? $"The terminal that started zn ({c}) is unavailable.{Environment.NewLine}Use --terminal N to select another terminal."
+        : "No window is open. Run zn window new to open one.";
+
     /// <summary>
     /// <paramref name="tree"/> narrowed to the targets <paramref name="request"/> names (<c>zn pane list --workspace 2</c>),
     /// keeping only what's inside them.

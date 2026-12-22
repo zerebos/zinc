@@ -10,13 +10,24 @@ public sealed partial class MainWindow
     /// <summary>The palette's commands that ask for an argument.</summary>
     private IEnumerable<PaletteCommand> ArgumentCommands(WorkspaceTab tab)
     {
-        PaletteCommand Asks(string title, Action ask) => new(title, null, ask, AsksArgument: true);
-        yield return Asks("Color scheme for this tab…", () => PickColorScheme(tab, tab.Active, asDefault: false));
-        yield return Asks("Default color scheme…", () => PickColorScheme(tab, tab.Active, asDefault: true));
-        yield return Asks("New tab running…", () => AskPaletteArgument(new PaletteArgument(
-            $"A command to run in a new {ShellName(tab.Active)} tab here, like htop or npm test",
-            Submit: line => NewShellTabRunning(tab, line))));
-        yield return Asks("New tab in folder…", () => AskFolder(tab, "A folder to open a new tab in, like ~/src"));
+        if (!_quick)
+        {
+            yield return new("change-tab-color-scheme", "Change tab color scheme…", null,
+                () => PickColorScheme(tab, tab.Active, asDefault: false), AsksArgument: true, SearchWords: "Color scheme for this tab");
+        }
+
+        yield return new("change-default-color-scheme", "Change default color scheme…", null,
+            () => PickColorScheme(tab, tab.Active, asDefault: true), AsksArgument: true);
+        if (_quick)
+        {
+            yield break;
+        }
+
+        yield return new("run-command-in-tab", "Run command in new tab…", null, () => AskPaletteArgument(new PaletteArgument(
+            $"Enter a command to run in a new {ShellName(tab.Active)} tab (like htop or npm test)",
+            Submit: line => NewShellTabRunning(tab, line))), AsksArgument: true, SearchWords: "New tab running");
+        yield return new("open-tab-in-folder", "Open new tab in folder…", null,
+            () => AskFolder(tab, "Enter a folder path (like ~/src)"), AsksArgument: true);
     }
 
     // ------------------------------------------------------------ color schemes
@@ -31,18 +42,18 @@ public sealed partial class MainWindow
         var themes = _config.Themes;
         // Previews start from the profile's own settings, not a scheme this tab already has.
         var profile = _config.FindProfile(pane.Profile.Id) ?? pane.Profile;
-        var choices = themes.Names().Select(name => new PaletteCommand(name, null,
-            () => ChooseScheme(tab, pane, profile, name, asDefault), Remember: false)).ToList();
+        var choices = themes.Names().Select(name => new PaletteCommand(null, name, null,
+            () => ChooseScheme(tab, pane, profile, name, asDefault))).ToList();
         if (!asDefault && pane.ColorScheme != null)
         {
             // The scheme the profile's section names, else the global one, as in force for Zinc's light or dark mode.
             var written = (_config.ValueOf(profile.Id, "colors.theme") ?? _config.ValueOf("colors.theme")) as string ?? ThemeLibrary.ZincPair;
             var own = $"The profile's scheme ({ThemeLibrary.Resolve(written, _config.Appearance)})";
-            choices.Insert(0, new PaletteCommand(own, null, () =>
+            choices.Insert(0, new PaletteCommand(null, own, null, () =>
             {
                 pane.ColorScheme = null;
                 SetPaneProfile(tab, pane, profile);
-            }, Remember: false));
+            }));
         }
 
         AskPaletteArgument(new PaletteArgument(

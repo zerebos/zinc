@@ -15,7 +15,7 @@ libghostty needed no changes. The pinned release builds as a macOS library with 
 
 ## How it was checked
 
-- **`dotnet test` on macOS.** 1,616 of 1,738 tests pass. The 112 that fail failed before this work too, and all of them need Windows: the registry (`InstallTests`, `UserPathTests`, `DefaultTerminalTests`), `cmd.exe` and Windows paths (`SessionTests`, `ShellInjectionTests`, `LaunchRequestTests`), and the sprite and shader DLLs, which aren't built for macOS (`SpriteTests`, `ShaderTests`). Every commit was held to that same list of failures.
+- **`dotnet test` on macOS.** 1,789 of 1,923 tests pass. The 123 that fail failed before this work too, or are tests added since that need Windows, and all of them need Windows: the registry (`InstallTests`, `UserPathTests`, `DefaultTerminalTests`), `cmd.exe` and Windows paths (`SessionTests`, `ShellInjectionTests`, `LaunchRequestTests`), and the sprite and shader DLLs, which aren't built for macOS (`SpriteTests`, `ShaderTests`). Every commit was held to that same list of failures.
 - **`scripts/dev/check-windows.sh`.** It compiles the Windows build of Core, the tests, and the app's C# on the Mac. It caught one real break along the way, a macOS-only file that had leaked into the Windows build.
 - **The spike app.** It runs a real shell in an Uno window with one terminal drawn in Skia, and held 60 frames a second on every benchmark workload before and after it moved to `FrameReader`.
 

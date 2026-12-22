@@ -6,7 +6,7 @@ using Zinc.Terminal;
 namespace Zinc;
 
 /// <summary>
-/// The drawing benchmark (Settings > About): a window of its own with one terminal that runs no
+/// The drawing benchmark (Settings > Advanced): a window of its own with one terminal that runs no
 /// program. Each <see cref="BenchmarkWorkload"/> is written into it from a background thread for
 /// <see cref="Seconds"/>, as fast as it takes it (the way a busy program writes), while every frame
 /// it draws is timed. Optionally it runs them all again with software rendering (Direct2D on the processor), the
@@ -24,7 +24,7 @@ internal sealed class BenchmarkWindow : Window
         Title = "Zinc Benchmark";
         WindowIcon.Apply(this, Path.Combine(AppContext.BaseDirectory, "Assets", "Zinc.ico"));
         Content = _host;
-        Closed += (_, _) => _closed = true;
+        this.OnClosed(() => _closed = true);
     }
 
     /// <summary>

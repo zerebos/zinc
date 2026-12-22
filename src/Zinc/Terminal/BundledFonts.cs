@@ -13,6 +13,7 @@ internal static class BundledFonts
 
     private static readonly string Folder = Path.Combine(AppContext.BaseDirectory, "Fonts");
     private static readonly Dictionary<bool, CanvasFontSet?> Sets = [];
+    private static readonly Lock Gate = new(); // SystemFonts.WarmUp loads the sets on a background thread
 
     private static string FileFor(bool italic) => Path.Combine(Folder, italic ? "CascadiaMonoNFItalic.ttf" : "CascadiaMonoNF.ttf");
 
@@ -21,20 +22,24 @@ internal static class BundledFonts
     /// <summary>The upright or italic file as a font set (null if missing or unreadable).</summary>
     public static CanvasFontSet? Set(bool italic)
     {
-        if (!Sets.TryGetValue(italic, out var set))
+        CanvasFontSet? set;
+        lock (Gate)
         {
-            var file = FileFor(italic);
-            try
+            if (!Sets.TryGetValue(italic, out set))
             {
-                set = File.Exists(file) ? new CanvasFontSet(new Uri(file)) : null;
-            }
-            catch (Exception ex)
-            {
-                Log.Write($"font: couldn't load {file}: {ex.Message}");
-                set = null;
-            }
+                var file = FileFor(italic);
+                try
+                {
+                    set = File.Exists(file) ? new CanvasFontSet(new Uri(file)) : null;
+                }
+                catch (Exception ex)
+                {
+                    Log.Write($"font: couldn't load {file}: {ex.Message}");
+                    set = null;
+                }
 
-            Sets[italic] = set;
+                Sets[italic] = set;
+            }
         }
 
         return set ?? (italic ? Set(false) : null);

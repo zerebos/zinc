@@ -106,12 +106,36 @@ public class FirstRunTests
         var dot = FirstRun.Apply(null, new WelcomeChoices(WorkStyle.Simple, WorkspaceTabs.Top, null, null, null, ToastWhenDone: false));
         Assert.DoesNotContain("command-finished", dot);
 
-        // Reopened, "toast-always" already counts as notifications on, and turning them off removes it.
-        const string always = "[notify]\ncommand-finished = \"toast-always\"\n";
-        var current = Read(always);
-        Assert.Equal(always, FirstRun.Apply(always, new WelcomeChoices(WorkStyle.Workspaces, WorkspaceTabs.Left, null, null, current.DefaultProfile.Id, true), current));
-        Assert.DoesNotContain("command-finished",
-            FirstRun.Apply(always, new WelcomeChoices(WorkStyle.Workspaces, WorkspaceTabs.Left, null, null, current.DefaultProfile.Id, false), current));
+        Assert.False(FirstRun.ToastFor(Read(dot).Global.NotifyCommandFinished));
+        Assert.True(FirstRun.ToastFor(Read(toast).Global.NotifyCommandFinished));
+    }
+
+    [Theory]
+    [InlineData("never", NotifyMode.Never)]
+    [InlineData("toast-always", NotifyMode.ToastAlways)]
+    public void ReopeningWelcomePreservesCustomChoicesUntilReplaced(string mode, NotifyMode expected)
+    {
+        var text = "[window]\nworkspace-tabs = \"left\"\npane-tabs = false\n" +
+            $"[notify]\ncommand-finished = \"{mode}\"\ncommand-finished-after = \"2m\"\n";
+        var current = Read(text);
+        var config = current.Global;
+        var choices = new WelcomeChoices(FirstRun.StyleFor(config), config.WorkspaceTabs, null, null,
+            current.DefaultProfile.Id, FirstRun.ToastFor(config.NotifyCommandFinished));
+        Assert.Null(choices.Style);
+        Assert.Null(choices.ToastWhenDone);
+        Assert.Equal(text, FirstRun.Apply(text, choices, current));
+
+        Config Save(WelcomeChoices changed) => Read(FirstRun.Apply(text, changed, current)).Global;
+        var recolored = Save(choices with { Scheme = "Dracula" });
+        Assert.Equal(WorkspaceTabs.Left, recolored.WorkspaceTabs);
+        Assert.False(recolored.PaneTabs);
+        Assert.Equal(expected, recolored.NotifyCommandFinished);
+        Assert.Equal(TimeSpan.FromMinutes(2), recolored.NotifyCommandFinishedAfter);
+
+        Assert.Equal(NotifyMode.Toast, Save(choices with { ToastWhenDone = true }).NotifyCommandFinished);
+        Assert.Equal(NotifyMode.Badge, Save(choices with { ToastWhenDone = false }).NotifyCommandFinished);
+        Assert.Equal(WorkStyle.Workspaces, FirstRun.StyleFor(Save(choices with { Style = WorkStyle.Workspaces })));
+        Assert.Equal(WorkStyle.Simple, FirstRun.StyleFor(Save(choices with { Style = WorkStyle.Simple })));
     }
 
     [Theory]

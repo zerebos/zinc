@@ -6,7 +6,7 @@ using Zinc.Terminal;
 namespace Zinc;
 
 /// <summary>
-/// About's "Settings backup" row. Export settings writes the config, color schemes, shaders and the session into one
+/// The "Settings backup" card on General. Export settings writes the config, color schemes, shaders and the session into one
 /// zip. Import settings asks first, and Core's <see cref="SettingsBackup"/> saves what's there into backups\ before
 /// writing. The config watcher applies an imported config, and an imported session waits for the next start.
 /// </summary>
@@ -20,11 +20,12 @@ internal sealed partial class SettingsWindow
 
     private string ConfigFolder => Path.GetDirectoryName(Path.GetFullPath(_config.Path))!;
 
-    private void BackupRow()
+    private Border BackupCard() =>
+        CatalogRow(SettingsCardId.SettingsBackup, ButtonRow(("Export settings", () => _ = ExportSettings()), ("Import settings", () => _ = ImportSettings())));
+
+    /// <summary>The last export or import's outcome, which <see cref="AddCard"/> puts under the backup card.</summary>
+    private void BackupStatus()
     {
-        _page.Children.Add(Row("Settings backup",
-            "Your settings, color schemes, shaders, and open windows go in one zip file, to keep or to take to another PC.",
-            ButtonRow(("Export settings", () => _ = ExportSettings()), ("Import settings", () => _ = ImportSettings()))));
         if (_backupStatus != null)
         {
             var note = Note(_backupStatus);
@@ -60,7 +61,7 @@ internal sealed partial class SettingsWindow
                 return;
             }
 
-            App.Instance.SaveSessionNow(); // the windows as they are now
+            App.Instance.SaveSessionNow(); // update the saved layout if Zinc is saving windows
             int count;
             using (var stream = new FileStream(file.Path, FileMode.Create, FileAccess.Write))
             {
@@ -72,8 +73,7 @@ internal sealed partial class SettingsWindow
             var leftOut = SettingsBackup.LeftOut(_config);
             Log.Write($"backup: exported {count} files to {file.Path}; left out {leftOut.Count}: {string.Join(", ", leftOut)}");
             ShowBackupStatus($"Exported {Files(count)} to {file.Path}." + (leftOut.Count == 0 ? "" :
-                $" Your settings also use files outside Zinc's settings folder, which the zip file leaves out: {string.Join(", ", leftOut)}. " +
-                "Copy them yourself to take them to another PC."), file.Path);
+                $" The zip excludes files outside the settings folder. Copy these separately if you're moving to another PC: {string.Join(", ", leftOut)}."), file.Path);
         }
         catch (Exception ex)
         {
@@ -108,12 +108,14 @@ internal sealed partial class SettingsWindow
                 return;
             }
 
+            var keepsSessions = App.Instance.SessionPath != null;
+            var items = contents.ImportItems(keepsSessions).ToList();
             var confirm = new ContentDialog
             {
-                Title = "Import settings?",
-                Content = new TextBlock { Text = ImportSummary(contents, App.Instance.SessionPath != null), TextWrapping = TextWrapping.Wrap },
-                PrimaryButtonText = "Import settings",
-                CloseButtonText = "Cancel",
+                Title = items.Count > 0 ? "Import settings?" : "Nothing to import",
+                Content = ImportSummary(contents, items, keepsSessions),
+                PrimaryButtonText = items.Count > 0 ? "Import settings" : "",
+                CloseButtonText = items.Count > 0 ? "Cancel" : "Close",
                 DefaultButton = ContentDialogButton.Close,
                 XamlRoot = _page.XamlRoot,
             };
@@ -131,12 +133,12 @@ internal sealed partial class SettingsWindow
         {
             // The import stopped partway, so some files are the backup's and the rest are not imported.
             Log.Write($"backup: import failed after {ex.Written} files: {ex}");
-            ShowBackupStatus($"The import stopped partway. {AsSentence(ex.Message)} Your settings from before are in " + $"{Path.GetFileName(ex.SafetyCopy)}. Import that file to go back.", ex.SafetyCopy);
+            ShowBackupStatus($"Import stopped after {Files(ex.Written)}. {AsSentence(ex.Message)} Import {Path.GetFileName(ex.SafetyCopy)} to restore your previous settings.", ex.SafetyCopy);
         }
         catch (Exception ex)
         {
             Log.Write($"backup: import failed: {ex}");
-            ShowBackupStatus($"Couldn't import the settings. {AsSentence(ex.Message)} Nothing was changed. Check that the file can be opened, and try again.");
+            ShowBackupStatus($"Couldn't import settings. {AsSentence(ex.Message)} Your settings haven't changed.");
         }
     }
 
@@ -145,40 +147,46 @@ internal sealed partial class SettingsWindow
     /// <summary>What an import did, for the row's status.</summary>
     private static string ImportDone(ImportResult result)
     {
-        // TODO: we should do proper i18n with pluralization at some point
-        var done = result.Files > 0
-            ? $"Imported {Files(result.Files)}." + (result.Session ? " The windows from the backup open the next time Zinc starts." : "")
-            : result.Session ? "Imported the windows from the backup. They open the next time Zinc starts." : "Imported nothing, because the backup has no settings.";
-        var skipped = result.Skipped > 0
-            ? result.Skipped == 1
-                ? " 1 file in the backup wasn't restored, because Zinc doesn't use it. That file comes from a newer version of Zinc, or it isn't a setting."
-                : $" {Files(result.Skipped)} in the backup weren't restored, because Zinc doesn't use them. Those files come from a newer version of Zinc, or they aren't settings."
-            : "";
-        return $"{done}{skipped} Your settings from before are in {Path.GetFileName(result.SafetyCopy)}.";
+        var done = result.Files > 0 ? $"Imported {Files(result.Files)}." : result.Session ? "Imported the window layout." : "No settings were imported.";
+        var windows = result.Session ? " The imported layout will replace your saved layout the next time Zinc starts." : "";
+        var skipped = result.Skipped > 0 ? $" Zinc skipped {Files(result.Skipped)} with unsupported names or paths." : "";
+        return $"{done}{windows}{skipped} Your previous settings are in {Path.GetFileName(result.SafetyCopy)}.";
     }
 
     /// <summary>What an import will do, for the question before it.</summary>
-    private static string ImportSummary(BackupContents contents, bool keepsSessions)
+    private static FrameworkElement ImportSummary(BackupContents contents, List<string> items, bool keepsSessions)
     {
-        var from = contents.Made is { } made
-            ? $"This backup was made on {made.LocalDateTime:d}{(contents.Version != null ? $" by Zinc {contents.Version}" : "")}. "
-            : "";
-        var parts = new List<string>();
-        if (contents.Count("themes") is > 0 and var schemes)
+        static TextBlock Line(string text) => new() { Text = text, TextWrapping = TextWrapping.Wrap };
+
+        if (items.Count == 0)
         {
-            parts.Add(schemes == 1 ? "1 color scheme" : $"{schemes} color schemes");
+            return Line(contents.HasSession
+                ? "This backup only contains saved windows. This instance of Zinc can't restore them."
+                : "This backup has no settings Zinc can import.");
         }
 
-        if (contents.Count("shaders") is > 0 and var shaders)
+        var body = new StackPanel { Spacing = 12 };
+        if (contents.Made != null || contents.Version != null)
         {
-            parts.Add(shaders == 1 ? "1 shader" : $"{shaders} shaders");
+            var date = contents.Made?.LocalDateTime.ToString("D");
+            var version = contents.Version is { } v ? $"Zinc {v}" : null;
+            var heading = Line(date != null && version != null ? $"{date} ({version})" : date ?? version!);
+            heading.FontWeight = Microsoft.UI.Text.FontWeights.SemiBold;
+            body.Children.Add(heading);
         }
 
-        var adds = parts.Count > 0
-            ? $" The backup also adds {JoinAnd(parts)}, which replace any of yours with the same names. The rest of yours stay."
-            : "";
-        var windows = contents.HasSession && keepsSessions ? " The windows in the backup open the next time Zinc starts." : "";
-        return $"{from}Importing replaces your settings. They're saved first, in the backups folder next to config.toml.{adds}{windows}";
+        body.Children.Add(Line(string.Join("\n", items.Select(item => $"• {item}"))));
+        if (contents.Files.Count > 0)
+        {
+            body.Children.Add(Line("Zinc backs up your current settings before replacing files with matching names. The backup goes in the backups folder next to config.toml."));
+        }
+
+        if (contents.HasSession && keepsSessions)
+        {
+            body.Children.Add(Line("The imported layout will replace your saved layout the next time Zinc starts."));
+        }
+
+        return body;
     }
 
     /// <summary>A list in words, with a serial comma: "a", "a and b", "a, b, and c".</summary>

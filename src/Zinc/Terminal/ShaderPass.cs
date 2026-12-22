@@ -217,7 +217,7 @@ internal sealed class ShaderPass : IDisposable
     private static nint ComPointer(object winrt) => ((WinRT.IWinRTObject)winrt).NativeObject.ThisPtr;
 
     /// <summary>IDirect3DDxgiInterfaceAccess::GetInterface on a WinRT Direct3D object (a device or a surface).</summary>
-    private static unsafe nint DxgiInterface(object winrt, Guid iid)
+    internal static unsafe nint DxgiInterface(object winrt, Guid iid)
     {
         var access = DxgiInterfaceAccess;
         Marshal.ThrowExceptionForHR(Marshal.QueryInterface(ComPointer(winrt), in access, out var accessPtr));

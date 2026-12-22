@@ -5,6 +5,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Zinc.Input;
 using Zinc.Panes;
+using Zinc.Shaders;
 using Zinc.Terminal;
 
 namespace Zinc;
@@ -26,6 +27,9 @@ public sealed partial class MainWindow : Window
 
     private readonly SolidColorBrush _dividerBrush = new(DefaultDividerColor);
     private readonly Brush _focusBrush;
+
+    /// <summary>Keeps a new window off the screen until it has drawn. Null in the quick terminal, which fades in.</summary>
+    private readonly WindowCloak? _cloak;
 
     /// <summary>One terminal tab: the profile/command it was opened with, and its control.</summary>
     internal sealed class TerminalTab(Profile profile, string command, string workingDirectory, TerminalControl control)
@@ -64,7 +68,7 @@ public sealed partial class MainWindow : Window
         public int? FailedExit { get; set; }
 
         /// <summary>
-        /// A color scheme chosen for this tab alone (the palette's "Color scheme for this tab…"), and its
+        /// A color scheme chosen for this tab alone (the palette's "Change tab color scheme…"), and its
         /// <see cref="Profile"/> then carries that scheme. Re-applied on reload and restore.
         /// </summary>
         public string? ColorScheme { get; set; }
@@ -155,9 +159,8 @@ public sealed partial class MainWindow : Window
         var pane = CreatePane(profile, program, profile.Config.ResolveWorkingDirectory(), recent: false);
         pane.Control.HandedOver = pty;
         pane.HandedOver = true;
-        var tab = AddWorkspace(new Workspace<TerminalTab>(pane), color: AutoColor(null));
-        FocusActive(tab);
-        Activate();
+        AddWorkspace(new Workspace<TerminalTab>(pane), color: AutoColor(null));
+        BringForward(); // a handover doesn't give Zinc the foreground, so Activate alone leaves the window behind
     }
 
     /// <summary>
@@ -206,6 +209,8 @@ public sealed partial class MainWindow : Window
         _quick = quick;
         _focusBrush = new SolidColorBrush((Windows.UI.Color)Application.Current.Resources["SystemAccentColor"]);
         InitializeComponent();
+        MemoryLog.AllWindows.Add(this);
+        App.Instance.NoteMemory(quick ? "quick terminal" : "window", "opened");
         Root.KeyDown += OnWindowKeyDown;
 
         if (quick)
@@ -215,12 +220,14 @@ public sealed partial class MainWindow : Window
         }
         else
         {
+            _cloak = WindowCloak.UntilDrawn(this, Root);
             WindowPlacement.Resize(this, 1100, 700);
         }
 
         Activated += OnActivated;
         TrackNormalBounds();
         TrackMinimized();
+        ChangeShortcutButton.Click += (_, _) => App.Instance.ShowSettings("quick");
         HotkeyNotice.Closed += (_, _) => _hotkeyNoticeDismissed = true;
         if (!quick)
         {
@@ -255,12 +262,14 @@ public sealed partial class MainWindow : Window
         };
 
         BuildNewTabMenu();
+        NewTabMenu.Opening += (_, _) => UpdateProfileShortcuts();
         SolidNoticeBacks();
+        SaveTextNotice.CloseButtonClick += (_, _) => RetrySaveTextButton.Command = null;
         SetUpConfigNotice();
         SetUpUpdateNotice();
         ApplyDividerColor();
 
-        Closed += (_, _) =>
+        this.OnClosed(() =>
         {
             // Nothing may reach for this window once it's gone (its AppWindow is null by now), so the
             // timers stop, and the terminals are unwired before they close, so events already
@@ -272,6 +281,7 @@ public sealed partial class MainWindow : Window
             }
 
             _windowClosed = true;
+            Activated -= OnActivated; // left on, it would keep the closed window alive
             Updater.Changed -= ShowUpdateNotice;
             _chromeTimer?.Stop();
             _commandClock?.Stop();
@@ -280,6 +290,7 @@ public sealed partial class MainWindow : Window
             _replayTimer?.Stop();
             _fadeOutTimer?.Stop();
             _shadowTimer?.Stop();
+            _cloak?.Stop();
             foreach (var tab in AllTabs().ToList())
             {
                 foreach (var pane in tab.Workspace.Tabs)
@@ -288,11 +299,25 @@ public sealed partial class MainWindow : Window
                     pane.Control.Close();
                 }
             }
-        };
+
+            // TabView keeps its tabs in a list that XAML's collector doesn't see through, so a tab left in the list
+            // lives as long as the TabView does. This window holds the TabView, and the tabs' content refers to this
+            // window, so the list is emptied, or the closed window would stay alive for good.
+            Tabs.TabItems.Clear();
+            MemoryLog.AllWindows.MarkClosed(this);
+            App.Instance.NoteMemory(_quick ? "quick terminal" : "window", "closed");
+        });
     }
 
-    /// <summary>How many terminals this window holds (Settings > About's memory row).</summary>
+    /// <summary>How many terminals this window holds.</summary>
     internal int PaneCount => AllTabs().Sum(t => t.Workspace.Tabs.Count());
+
+    /// <summary>
+    /// This window's size in pixels, its scale, how many terminals it holds, and whether it's shown, for Settings >
+    /// About's memory row.
+    /// </summary>
+    internal Zinc.Pty.WindowReading MemoryReading(Zinc.Pty.WindowKind kind) =>
+        new(kind, AppWindow?.Size.Width ?? 0, AppWindow?.Size.Height ?? 0, Root.XamlRoot?.RasterizationScale ?? 1, PaneCount, AppWindow?.IsVisible ?? false);
 
     /// <summary>The workspaces, in order (a new-workspace page among them isn't one).</summary>
     private IEnumerable<WorkspaceTab> AllTabs() => Tabs.TabItems.Cast<TabViewItem>().Select(i => i.Tag).OfType<WorkspaceTab>();
@@ -334,7 +359,7 @@ public sealed partial class MainWindow : Window
 
     // ---------------------------------------------------------------- panes
 
-    /// <summary>What the next pane created types into its shell once it's ready ("New tab running…").</summary>
+    /// <summary>What the next pane created types into its shell once it's ready ("Run command in new tab…").</summary>
     private string? _startupInput;
 
     /// <param name="recent">Whether it counts as opening its profile (the jump list's recent profiles), which restored
@@ -383,7 +408,7 @@ public sealed partial class MainWindow : Window
         Action bell = () => OnBell(tab, pane);
         Action<uint> exited = code => OnExited(tab, pane, code);
         Action progress = () => OnProgress(tab);
-        Action<IReadOnlyList<string>> shaders = problems => ShowShaderProblems(control, problems);
+        Action<IReadOnlyList<ShaderProblem>> shaders = problems => ShowShaderProblems(control, problems);
         RoutedEventHandler focus = (_, _) =>
         {
             tab.Workspace.Activate(pane);
@@ -935,7 +960,7 @@ public sealed partial class MainWindow : Window
         {
             var maximize = new ActionInvocation(TerminalAction.MaximizePane);
             var maximized = tab.Workspace.Maximized == group;
-            menu.Items.Add(Item(maximized ? "Restore panes" : "Maximize pane", maximized ? "" : "", Shortcut(maximize),
+            menu.Items.Add(Item(Actions.MaximizePaneTitle(maximized), maximized ? "" : "", Shortcut(maximize),
                 () => Run(maximize)));
         }
 
@@ -953,7 +978,7 @@ public sealed partial class MainWindow : Window
         if (group.Tabs.Count > 1)
         {
             menu.Items.Add(Item("Close other tabs", null, null, () => AskClosePaneTabs(tab, group.Tabs.Where(t => t != pane).ToList())));
-            menu.Items.Add(Item($"Close pane ({group.Tabs.Count} tabs)", null, Shortcut(TerminalAction.CloseGroup),
+            menu.Items.Add(Item(Actions.ClosePaneTitle(group.Tabs.Count), null, Shortcut(TerminalAction.CloseGroup),
                 () => AskClosePaneTabs(tab, [.. group.Tabs], "pane")));
         }
 
@@ -1374,6 +1399,11 @@ public sealed partial class MainWindow : Window
 
     private void OnSelectionChanged(object sender, SelectionChangedEventArgs e)
     {
+        if (_windowClosed)
+        {
+            return; // the close handler empties the tabs, which changes the selection
+        }
+
         if (SelectedTab is { } tab)
         {
             UpdateTitle(tab);
@@ -1406,19 +1436,11 @@ public sealed partial class MainWindow : Window
     private void BuildNewTabMenu()
     {
         NewTabMenu.Items.Clear(); // rebuilt when the config reloads
-        var index = 0;
         foreach (var profile in _config.VisibleProfiles)
         {
-            var item = new MenuFlyoutItem { Text = profile.Name, Icon = new ImageIconElement(ProfileIcons.For(profile)) };
-            if (index < 9)
-            {
-                // Mirrors the profile bindings (Ctrl+Shift+N by default).
-                item.KeyboardAcceleratorTextOverride = ShortcutForProfile(profile, index) ?? "";
-            }
-
+            var item = new MenuFlyoutItem { Text = profile.Name, Icon = new ImageIconElement(ProfileIcons.For(profile)), Tag = profile };
             item.Click += (_, _) => OpenProfile(profile);
             NewTabMenu.Items.Add(item);
-            index++;
         }
 
         // Then Zinc itself (as Windows Terminal's menu has): settings, the palette, about.
@@ -1441,8 +1463,18 @@ public sealed partial class MainWindow : Window
 
     }
 
+    private void UpdateProfileShortcuts()
+    {
+        // A click opens a workspace. Profile shortcuts open pane tabs when enabled and don't run on the start page.
+        var opensWorkspace = !_config.Global.PaneTabs && SelectedTab != null;
+        for (var i = 0; i < NewTabMenu.Items.Count && NewTabMenu.Items[i] is MenuFlyoutItem { Tag: Profile profile } item; i++)
+        {
+            item.KeyboardAcceleratorTextOverride = opensWorkspace ? ShortcutForProfile(profile, i) ?? "" : "";
+        }
+    }
+
     /// <summary>
-    /// Opens a profile from the profile menu: a new tab, or with Alt held a split of the
+    /// Opens a profile from the profile menu: a new workspace, or with Alt held a split of the
     /// focused pane (along its longer side), or with Shift held a new window.
     /// </summary>
     private void OpenProfile(Profile profile)

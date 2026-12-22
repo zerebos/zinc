@@ -9,9 +9,10 @@ using Windows.UI;
 
 namespace Zinc;
 
-// Search finds settings, a profile's own settings ("font size ubuntu") and key bindings, and each group
-// of results says where it lives. Every result is a working card, and "Show in …" (or Enter, for the first
-// result) goes to that card in its own page, scrolls it into view, focuses it and flashes it.
+// Search finds settings, the cards Settings builds itself (like "Default terminal app"), the switches under "Find shells
+// on this PC", a profile's own settings ("font size ubuntu"), and key bindings. Each group of results says where it
+// lives. Every result is a working card, and "Show in …" (or Enter, for the first result) goes to that card in its own
+// page, scrolls it into view, focuses it, and flashes it.
 internal sealed partial class SettingsWindow
 {
     /// <summary>The cards on the page, by (profile, setting key), for going to one.</summary>
@@ -32,7 +33,6 @@ internal sealed partial class SettingsWindow
     {
         var words = query.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         static bool All(string text, IEnumerable<string> words) => words.All(w => text.Contains(w, StringComparison.OrdinalIgnoreCase));
-        static string Text(SettingDef s) => $"{s.Label} {CodeText.Plain(s.Description)} {s.Key} {s.Group} {SectionTitle(s.Section)}";
 
         // Matching folds with a title of their own (like "Pane style") show whole, and matching settings show on their
         // own, each under the section it lives in. A setting inside a matching fold shows only in that fold.
@@ -41,18 +41,23 @@ internal sealed partial class SettingsWindow
             .Where(f => f.Title != null && FoldFor(f.Children[0]) == f && All($"{f.Title} {CodeText.Plain(f.Description ?? "")} {SectionTitle(SectionOf(f))}", words))
             .ToList();
         var inFolds = folds.SelectMany(f => f.Children).ToHashSet();
-        var matching = ShownSettings.Where(s => !inFolds.Contains(s.Key) && All(Text(s), words)).ToList();
+        var matching = ShownSettings.Concat(SettingsCatalog.Discovery.Where(Shown)) // the Profiles page's "Find shells on this PC" switches
+            .Where(s => !inFolds.Contains(s.Key) && SettingsCatalog.MatchesSearch(s, words)).ToList();
+        var cards = SettingsCatalog.Cards.Where(c => SettingsCatalog.MatchesSearch(c, words)).ToList();
+        string? lastTitle = null; // the title of the group added last, so a profile's row joins a "Profiles" group that ends the page so far instead of starting another
         foreach (var section in SettingsCatalog.Sections)
         {
             var id = section.Id;
             var (sectionFolds, sectionSettings) = (folds.Where(f => SectionOf(f) == id).ToList(), matching.Where(s => s.Section == id).ToList());
-            if (sectionFolds.Count == 0 && sectionSettings.Count == 0)
+            var sectionCards = cards.Where(c => c.Section == id).ToList();
+            if (sectionFolds.Count == 0 && sectionSettings.Count == 0 && sectionCards.Count == 0)
             {
                 continue;
             }
 
             var where = section.Title;
             _page.Children.Add(GroupTitle(where));
+            lastTitle = where;
             foreach (var fold in sectionFolds)
             {
                 var card = SettingFoldCard(fold);
@@ -64,6 +69,14 @@ internal sealed partial class SettingsWindow
             {
                 var card = AddSettingCard(setting, null);
                 AddGoTo(card, $"Show in {where}", () => GoTo(id, null, setting.Key));
+            }
+
+            foreach (var found in sectionCards)
+            {
+                if (AddCard(found) is { } card)
+                {
+                    AddGoTo(card, $"Show in {where}", () => GoTo(id, null, found.Key));
+                }
             }
         }
 
@@ -82,20 +95,26 @@ internal sealed partial class SettingsWindow
             var where = $"Profiles › {profile.Name}";
             if (rest.Count == 0)
             {
-                _page.Children.Add(GroupTitle("Profiles"));
+                if (lastTitle != "Profiles")
+                {
+                    _page.Children.Add(GroupTitle("Profiles"));
+                    lastTitle = "Profiles";
+                }
+
                 _page.Children.Add(ProfileRow(profile, [.. _config.Profiles.Select(p => p.Id)]));
                 var id = profile.Id;
                 _jumps.Add(() => GoTo("profiles", id, null));
                 continue;
             }
 
-            var settings = ShownSettings.Where(s => s.ProfileOverridable && All(Text(s), rest)).ToList();
+            var settings = ShownSettings.Where(s => s.ProfileOverridable && SettingsCatalog.MatchesSearch(s, rest)).ToList();
             if (settings.Count == 0)
             {
                 continue;
             }
 
             _page.Children.Add(GroupTitle(where));
+            lastTitle = where;
             foreach (var setting in settings)
             {
                 var card = AddSettingCard(setting, profile.Id);
@@ -108,9 +127,10 @@ internal sealed partial class SettingsWindow
         var lines = KeyBindingEditor.Lines(_config);
         var keyHits = KeyActions()
             .Select(a => (Action: a, Title: Actions.Title(a, PaneTabs),
+                Variant: a.Action == TerminalAction.NewTab ? Actions.NewTabVariant(_config.Global) : "",
                 Chords: _config.Keybindings.All.Where(b => b.Action == a).Select(b => b.Chord).ToList(),
                 Sequences: _config.Keybindings.Sequences.Where(s => s.Action == a).Select(s => s.Keys).ToList()))
-            .Where(k => All($"{k.Title} {Actions.Format(k.Action)} {Actions.Category(k.Action)} {string.Join(' ', k.Chords)}", words))
+            .Where(k => All($"{k.Title} {k.Variant} {Actions.Format(k.Action)} {Actions.Category(k.Action)} {string.Join(' ', k.Chords)}", words))
             .Take(8)
             .ToList();
         if (keyHits.Count > 0)
@@ -118,7 +138,8 @@ internal sealed partial class SettingsWindow
             _page.Children.Add(GroupTitle("Keyboard"));
             foreach (var hit in keyHits)
             {
-                var row = KeyRow(hit.Action, hit.Title, hit.Chords, hit.Sequences, lines);
+                var label = hit.Variant.Length == 0 ? hit.Title : $"{hit.Title} ({hit.Variant})";
+                var row = KeyRow(hit.Action, label, hit.Chords, hit.Sequences, lines);
                 _page.Children.Add(row);
                 var title = hit.Title;
                 AddGoTo(row, "Show in Keyboard", () => GoTo("keyboard", null, null, keyFilter: title));
@@ -134,9 +155,10 @@ internal sealed partial class SettingsWindow
     /// <summary>Adds <paramref name="setting"/>'s card to the page and returns it.</summary>
     private Border AddSettingCard(SettingDef setting, string? profile)
     {
-        var card = setting.Kind == SettingKind.Scheme ? SchemeCard(setting, profile)
-            : setting.Kind == SettingKind.Files ? ShaderFilesCard(setting, profile)
-            : profile == null ? Card(setting) : OverrideCard(setting, profile);
+        var card = profile != null ? ProfileSettingCard(setting, profile, grouped: false)
+            : setting.Kind == SettingKind.Scheme ? SchemeCard(setting, null)
+            : setting.Kind == SettingKind.Files ? ShaderFilesCard(setting, null)
+            : Card(setting);
         _page.Children.Add(card);
         return card;
     }
@@ -150,6 +172,7 @@ internal sealed partial class SettingsWindow
             Grid { Children: [StackPanel t, ..] } => t, // a setting's card
             StackPanel { Children: [Grid { Children: [StackPanel t, ..] }, ..] } => t, // a fold with a title of its own
             StackPanel { Children: [Grid { Children: [Grid { Children: [StackPanel t, ..] }, ..] }, ..] } => t, // a fold headed by a card (Pane style)
+            StackPanel { Children: [TextBlock, ..] } t => t, // a card that's one column, like Environment variables
             _ => null,
         };
         if (text != null)

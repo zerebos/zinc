@@ -11,6 +11,22 @@ public class SessionStateTests
     private static TabState Saved(T t) => new("Default", t.Name, null, null);
 
     [Fact]
+    public void RecentCommandIdsRoundTripAndOldTitlesDoNotReplaceThem()
+    {
+        var state = new SessionState(SessionState.CurrentVersion, [], ["split down", "new-tab wsl:Fedora", "welcome"]);
+        var json = SessionStore.Serialize(state);
+        Assert.Equal(state.RecentCommandIds, SessionStore.Deserialize(json)!.RecentCommandIds);
+
+        var old = SessionStore.Deserialize("""
+            {"version":1,"windows":[{"width":800,"height":600,"workspaces":[]}],"recentCommands":["Split down","Welcome"],"recentProfiles":["cmd"]}
+            """);
+        Assert.NotNull(old);
+        Assert.Null(old.RecentCommandIds);
+        Assert.Equal(800, Assert.Single(old.Windows).Width);
+        Assert.Equal("cmd", Assert.Single(old.RecentProfiles!));
+    }
+
+    [Fact]
     public void LayoutRoundTripsWithRatiosTabsAndFocus()
     {
         // [a b*] | ([c] over [d]), b shown in the first pane, d's pane focused, dividers moved.
@@ -132,11 +148,15 @@ public class SessionStateTests
     [InlineData("\"C:\\Program Files\\PowerShell\\7\\pwsh.exe\" -NoLogo", @"C:\src", "\"C:\\Program Files\\PowerShell\\7\\pwsh.exe\" -NoLogo", @"C:\src")]
     [InlineData(@"C:\Program Files\Git\bin\bash.exe", "/c/Users/JDoe", @"C:\Program Files\Git\bin\bash.exe", @"C:\Users\JDoe")]
     [InlineData("bash.exe", "/d", "bash.exe", @"D:\")]
+    // wsl.exe translates a folder on a Windows drive. The folder is also the working directory, so callers check that it exists.
+    [InlineData("wsl.exe -d Fedora --cd ~", @"C:\Users", "wsl.exe --cd \"C:\\Users\" -d Fedora", @"C:\Users")]
+    [InlineData("wsl.exe", @"D:\", "wsl.exe --cd \"D:\\\"", @"D:\")]
     public void LaunchesInTheReportedDirectory(string command, string dir, string expectedCommand, string? expectedCwd) =>
         Assert.Equal((expectedCommand, expectedCwd), ShellDirectory.LaunchIn(command, dir));
 
     [Theory]
-    [InlineData("wsl.exe", @"C:\Users")]           // WSL reported a Windows path: use the tab's own start
+    [InlineData("wsl.exe", @"\\server\share")]     // WSL can't start in a share, so the tab starts where it usually does
+    [InlineData("wsl.exe", "C:")]                   // not a full path
     [InlineData("pwsh.exe", "/home/jdoe")]          // a POSIX path means nothing to pwsh
     public void UnusableDirectoriesFallBack(string command, string dir) => Assert.Null(ShellDirectory.LaunchIn(command, dir));
 }

@@ -136,6 +136,10 @@ public sealed unsafe partial class PosixPty : IPty
 
     public void Write(string text) => Write(Encoding.UTF8.GetBytes(text));
 
+    public void WriteInput(ReadOnlySpan<byte> data) => Write(data);
+
+    public void WriteReply(ReadOnlySpan<byte> data) => Write(data);
+
     public void Resize(short cols, short rows)
     {
         if (Volatile.Read(ref _closed) == 0)

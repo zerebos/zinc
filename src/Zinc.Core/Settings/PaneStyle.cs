@@ -14,7 +14,7 @@ public enum PaneStyleKind
 }
 
 /// <summary>
-/// Settings > Layout > Panes' "Pane style". Compact and Cards each set all five pane settings, and changing any one of
+/// Settings > Layout > Pane appearance > Pane style. Compact and Cards each set all five pane settings, and changing any one of
 /// them reads as Custom, except that Cards with headers on <c>auto</c> still reads as Cards. Cards' values are the
 /// defaults, so choosing Cards writes nothing.
 /// </summary>

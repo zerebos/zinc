@@ -7,6 +7,32 @@ namespace Zinc.Settings;
 public sealed record BackupContents(IReadOnlyList<string> Files, bool HasSession, string? Version, DateTimeOffset? Made)
 {
     public int Count(string folder) => Files.Count(f => f.StartsWith(folder + "/", StringComparison.OrdinalIgnoreCase));
+
+    public IEnumerable<string> ImportItems(bool keepsSessions)
+    {
+        var themes = Count("themes");
+        var shaders = Count("shaders");
+        var settings = Files.Count - themes - shaders;
+        if (settings > 0)
+        {
+            yield return settings == 1 ? "1 settings file" : $"{settings} settings files";
+        }
+
+        if (themes > 0)
+        {
+            yield return themes == 1 ? "1 color scheme file" : $"{themes} color scheme files";
+        }
+
+        if (shaders > 0)
+        {
+            yield return shaders == 1 ? "1 shader file" : $"{shaders} shader files";
+        }
+
+        if (HasSession && keepsSessions)
+        {
+            yield return "Saved windows";
+        }
+    }
 }
 
 /// <summary>
@@ -25,7 +51,7 @@ public sealed class ImportFailedException(string entry, int written, string safe
 }
 
 /// <summary>
-/// Settings backup (Settings > About): one zip with config.toml (and other .toml files under its folder, for includes), the
+/// Settings backup (Settings > General): one zip with config.toml (and other .toml files under its folder, for includes), the
 /// user's color schemes (themes\) and shaders (shaders\), and the session (session.json). Paths inside are relative to
 /// the config folder, with forward slashes. An import first saves what's there into backups\, then writes the
 /// backup's files over it, and files the backup doesn't have stay. The backup's session waits next to session.json for

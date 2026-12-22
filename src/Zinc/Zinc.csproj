@@ -11,31 +11,35 @@
     <Platforms>x64;ARM64</Platforms>
     <Platform Condition="'$(Platform)' == '' or '$(Platform)' == 'AnyCPU'">x64</Platform>
     <RuntimeIdentifier Condition="'$(Platform)' == 'ARM64'">win-arm64</RuntimeIdentifier>
-    <!-- Also covers solution builds, which may pass Platform=AnyCPU globally (a global
-         property the Platform default above can't override); WinAppSDK then keys off the RID. -->
+    <!-- Also covers solution builds, which can pass Platform=AnyCPU as a global property that the Platform default
+         above can't override. The Windows App SDK then picks the architecture from the runtime identifier. -->
     <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == ''">win-x64</RuntimeIdentifier>
     <UseWinUI>true</UseWinUI>
     <WindowsPackageType>None</WindowsPackageType>
-    <!-- Needed so `dotnet publish` includes the .pri and compiled XAML (.xbf) of an
-         unpackaged app; without them WinUI crashes at startup (0xC000027B). -->
+    <!-- Makes `dotnet publish` include the .pri and compiled XAML (.xbf) of an unpackaged app. Without them, WinUI
+         crashes at startup (0xC000027B). -->
     <EnableMsixTooling>true</EnableMsixTooling>
     <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <!-- Embedded in the exe, where Explorer, the Start Menu shortcut and Raycast find it. The brand's icon, with
+    <!-- Embedded in the exe, where Explorer, the Start Menu shortcut, and Raycast find it. The brand's icon, with
          hand-placed frames. -->
     <ApplicationIcon>Assets\Zinc.ico</ApplicationIcon>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-    <!-- Program.cs is the entry point: it redirects second launches to the running instance. -->
+    <!-- Program.cs is the entry point, where it redirects second launches to the running instance. -->
     <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
-    <!-- Publishes drop the unused code of libraries marked trimmable (.NET, the Windows SDK projection: 25 MB -> 0.3);
-         ours, Tomlyn and Velopack stay whole. 200 -> 112 MB installed, 76 -> 44 MB download (2026-10-03 size audit). -->
+    <!-- Publishes drop the unused code of libraries marked trimmable (.NET and the Windows SDK projection). Zinc's own
+         assemblies, Tomlyn, and Velopack stay whole. -->
     <PublishTrimmed>true</PublishTrimmed>
     <TrimMode>partial</TrimMode>
-    <!-- Trimming turns built-in COM off; TaskbarProgress, FolderDialog, TerminalHandoff and ClearBackdrop use it. -->
+    <!-- Trimming drops the precompiled code of the assemblies it rewrites, so without this a publish JIT-compiles
+         everything it runs at startup, the framework included. -->
+    <PublishReadyToRun>true</PublishReadyToRun>
+    <!-- Trimming turns built-in COM off, and TaskbarProgress, FolderDialog, TerminalHandoff, ClearBackdrop, and
+         ProfileDiscovery's Visual Studio search use it. -->
     <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
-    <!-- "COM interfaces might be trimmed": not ours, partial mode leaves this assembly whole. -->
+    <!-- IL2050 warns that COM interfaces might be trimmed. Zinc's aren't, because partial mode leaves this assembly whole. -->
     <NoWarn>$(NoWarn);IL2050</NoWarn>
   </PropertyGroup>
 
@@ -50,16 +54,16 @@
     <!-- Bundled color schemes (theme = "Name"), with their license. assets/themes/README.md says where they come from. -->
     <Content Include="..\..\assets\themes\*" Exclude="..\..\assets\themes\README.md" Link="Themes\%(Filename)%(Extension)"
              CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <!-- Zinc's own custom shaders, by name in [shaders] files (ShaderPaths): written for Zinc, so they ship. -->
+    <!-- Zinc's own custom shaders, which a config names in [shaders] files (ShaderPaths). They're written for Zinc, so they ship. -->
     <Content Include="..\..\assets\shaders\*.glsl" Link="Shaders\%(Filename)%(Extension)"
              CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <!-- The default font, Cascadia Mono NF (Microsoft's Nerd Font build), used without installing it. -->
     <Content Include="..\..\assets\fonts\*" Link="Fonts\%(Filename)%(Extension)"
              CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <!-- Brand artwork shown in the app: About's lockup, the welcome page's app tile. -->
+    <!-- Brand artwork shown in the app, which is About's lockup and the welcome page's app tile. -->
     <Content Include="Assets\Brand\*.svg" Link="Brand\%(Filename)%(Extension)"
              CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <!-- License texts of the open-source software Zinc ships (Settings > About; OpenSourceNotices.cs). -->
+    <!-- License texts of the open-source software Zinc ships, shown in Settings > About (OpenSourceNotices.cs). -->
     <Content Include="..\..\assets\licenses\*" Link="Licenses\%(Filename)%(Extension)"
              CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <!-- Zinc's own license -->
@@ -75,9 +79,9 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- Windows App SDK 2.5.1 component packages (the versions its metapackage pins).
-         The metapackage also drags in AI/ML/Search/Widgets (onnxruntime, DirectML, ...),
-         roughly doubling the install size for nothing a terminal uses. -->
+    <!-- The Windows App SDK 2.5.1 component packages, at the versions its metapackage pins. The metapackage also
+         brings in AI, ML, search, and widgets packages (onnxruntime and DirectML among them), which roughly doubles
+         the install size for nothing a terminal uses. -->
     <PackageReference Include="Microsoft.WindowsAppSDK.WinUI" Version="2.3.9" />
     <PackageReference Include="Microsoft.WindowsAppSDK.Foundation" Version="2.3.12" />
     <PackageReference Include="Microsoft.WindowsAppSDK.InteractiveExperiences" Version="2.1.9" />
@@ -87,7 +91,8 @@
     <PackageReference Include="System.Drawing.Common" Version="10.0.12" />
     <!-- Installer and updates (Program.cs, Updater.cs). Keep its version equal to vpk's in dotnet-tools.json. -->
     <PackageReference Include="Velopack" Version="1.2.161" />
-    <!-- Custom shaders (ShaderPass.cs): Direct3D 11 on Win2D's device, and D3DCompile. Trimmed: a few hundred KB. -->
+    <!-- For custom shaders (ShaderPass.cs), which use Direct3D 11 on Win2D's device and D3DCompile. Trimming leaves
+         a few hundred KB of these packages. -->
     <PackageReference Include="Vortice.Direct3D11" Version="3.8.3" />
     <PackageReference Include="Vortice.D3DCompiler" Version="3.8.3" />
   </ItemGroup>
@@ -98,9 +103,10 @@
     <AssemblyMetadata Include="ZincUpdateUrl" Value="$(ZincUpdateUrl)" />
   </ItemGroup>
 
-  <!-- zn, the command-line tool, in bin\ next to zinc.exe (a folder of its own, so putting it on PATH exposes nothing
-       else; terminals get it appended to theirs: CliServer). Builds copy its framework-dependent build (dev machines have .NET);
-       publishes (release.ps1's, for one) publish it ahead of time as one self-contained zn.exe. -->
+  <!-- zn, the command-line tool, goes in bin\ next to zinc.exe. It has a folder of its own, so putting that folder on
+       PATH exposes nothing else, and CliServer appends the folder to the PATH of the terminals Zinc starts. A build
+       copies zn's framework-dependent build, because dev machines have .NET. A publish (release.ps1's, for one)
+       compiles zn ahead of time as one self-contained zn.exe. -->
   <PropertyGroup>
     <ZnProject>$(MSBuildThisFileDirectory)..\Zinc.Cli\Zinc.Cli.csproj</ZnProject>
   </PropertyGroup>
@@ -121,15 +127,16 @@
     <Copy SourceFiles="@(_ZnFiles)" DestinationFolder="$(OutDir)bin" SkipUnchangedFiles="true" />
   </Target>
 
-  <!-- Left out of publishes: the .NET debugger's support files (only a debugger attaching uses them) and WebView2,
-       which WinUI brings along and nothing in Zinc shows (yet: tabs that aren't terminals may want it back). -->
+  <!-- Publishes leave out the .NET debugger's support files, which only an attaching debugger uses, and WebView2,
+       which WinUI brings along and nothing in Zinc shows. Tabs that aren't terminals may want WebView2 back. -->
   <Target Name="DropUnusedFromPublish" AfterTargets="ComputeResolvedFilesToPublishList">
     <ItemGroup>
       <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('%(Filename)', '^(mscordaccore.*|mscordbi|Microsoft\.DiaSymReader\.Native\..*|Microsoft\.Web\.WebView2\..*|WebView2Loader)$'))" />
     </ItemGroup>
   </Target>
 
-  <!-- Its own dotnet publish, with vswhere.exe's folder on PATH: Native AOT's link step finds MSVC through it. -->
+  <!-- zn gets its own `dotnet publish`, with vswhere.exe's folder on PATH, because Native AOT's link step finds MSVC
+       through vswhere. -->
   <Target Name="PublishZn" AfterTargets="Publish">
     <PropertyGroup>
       <_ZnPublishDir>$([MSBuild]::EnsureTrailingSlash('$(PublishDir)'))bin</_ZnPublishDir>

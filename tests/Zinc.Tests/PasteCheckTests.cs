@@ -40,6 +40,34 @@ public class PasteCheckTests
     public void PastesEndEachLineOnce(string text, bool bracketed, string expected) =>
         Assert.Equal(expected, System.Text.Encoding.UTF8.GetString(TerminalSession.EncodePaste(text, bracketed)));
 
+    [Theory]
+    [InlineData("\r")]
+    [InlineData("\n")]
+    [InlineData("\r\n")]
+    public void PreviewMarksOnlyOmittedLines(string separator)
+    {
+        var first = string.Join(separator, Enumerable.Repeat("x", 24));
+        Assert.Null(PasteCheck.Preview(first + separator, 24).Note);
+        var preview = PasteCheck.Preview(first + separator + "last", 24);
+        Assert.Equal("Showing the first 24 of 25 lines.", preview.Note);
+        Assert.Equal(string.Join('\n', Enumerable.Repeat("x", 24)), preview.Text);
+    }
+
+    [Fact]
+    public void ShortClipboardPreviewKeepsWholeCharacters()
+    {
+        var preview = PasteCheck.Preview("one\U0001F600two", 6, 4);
+        Assert.Equal("one", preview.Text);
+        Assert.NotNull(preview.Note);
+    }
+
+    [Fact]
+    public void LargeTitleShowsTheActualUtf8Size()
+    {
+        var text = new string('x', 5119) + "\u00e9";
+        Assert.Equal($"Paste {5121:N0} bytes?", PasteCheck.LargeTitle(text));
+    }
+
     [Fact]
     public void TheSettingsReadBack()
     {

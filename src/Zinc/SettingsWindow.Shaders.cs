@@ -16,6 +16,9 @@ namespace Zinc;
 // (SettingsWindow.ShadersPage.cs).
 internal sealed partial class SettingsWindow
 {
+    private static string ShadersDisabledMessage => ShaderProblem.DrawingDisabled.Message;
+    private const string AnimatedShaderTip = "\"Shader animation\" controls when this effect runs while the terminal is idle.";
+
     // The action that refreshes the rows on the shaders page when one of its files is saved, and whether the window
     // listens for those saves.
     private Action? _shaderRows;
@@ -44,7 +47,7 @@ internal sealed partial class SettingsWindow
         {
             if (error != null)
             {
-                Show(error, "config.toml has an error. Fix it first. The error is shown at the top of this page.");
+            Show(error, "Fix the config.toml error shown at the top of this page before changing shaders.");
             }
 
             return false;
@@ -65,14 +68,14 @@ internal sealed partial class SettingsWindow
     /// which opens their own page (the list, the library to choose from, folders). In a profile the card shows the
     /// inherited list until it's changed there, and the reset arrow makes the profile inherit again.
     /// </summary>
-    private Border ShaderFilesCard(SettingDef setting, string? profile)
+    private Border ShaderFilesCard(SettingDef setting, string? profile, bool grouped = false)
     {
         var reset = ResetArrow(setting.Label, profile == null ? "Back to the default: no shaders" : "Back to the shaders every profile inherits");
         var description = DescriptionText();
         var summary = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) };
         var state = DescriptionText();
         var edit = new Button { Content = "Edit shaders" };
-        AutomationProperties.SetName(edit, profile == null ? "Edit shaders" : $"Edit shaders of {profile}");
+        AutomationProperties.SetName(edit, profile == null ? "Edit shaders" : $"Edit shaders for {profile}");
         edit.Click += (_, _) => OpenShaders(profile);
         var check = 0;
 
@@ -87,13 +90,22 @@ internal sealed partial class SettingsWindow
             }
             else
             {
-                var inherited = InheritedShaders();
-                InheritedText(description, setting, [.. inherited.Select(ShaderName)], own != null);
+                var inherited = InheritedShaders().Select(ShaderName).ToArray();
+                if (own != null)
+                {
+                    ProfileReset(reset, setting, inherited.Length == 0 ? "no shaders" : JoinAnd(inherited));
+                }
+                if (!grouped)
+                {
+                    InheritedText(description, setting, inherited, own != null);
+                }
             }
 
-            summary.Text = files.Count == 0 ? "None" : string.Join(", ", files.Select(ShaderName));
+            summary.Text = files.Count > 0 ? string.Join(", ", files.Select(ShaderName))
+                : profile != null && own != null ? "No shaders in this profile." : "";
+            summary.Visibility = summary.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
             SetText(state, !_config.Global.LowLatencyDrawing && files.Count > 0
-                ? "Shaders need \"Low-latency drawing\", which is off in Terminal > Troubleshooting."
+                ? ShadersDisabledMessage
                 : "");
             if (files.Count > 0 && _config.Global.LowLatencyDrawing)
             {
@@ -110,7 +122,7 @@ internal sealed partial class SettingsWindow
                 var loaded = await ShaderLoader.Load(full);
                 if (current == check && loaded.Errors.Count > 0)
                 {
-                    SetText(state, loaded.Errors.Count == 1 ? $"One shader doesn't compile. {AsSentence(loaded.Errors[0])}" : $"{loaded.Errors.Count} shaders don't compile. \"Edit shaders\" shows why.");
+                    SetText(state, loaded.Errors.Count == 1 ? AsSentence(loaded.Errors[0].Message) : $"Couldn't load {loaded.Errors.Count} shaders. \"Edit shaders\" shows why.");
                     state.Foreground = (Brush)Application.Current.Resources["SystemFillColorCriticalBrush"];
                 }
             }
@@ -236,8 +248,8 @@ internal sealed partial class SettingsWindow
                 icon.Glyph = ""; // check mark
                 icon.Foreground = (Brush)Application.Current.Resources["SystemFillColorSuccessBrush"];
                 icon.Opacity = 1;
-                SetText(state, loaded.Shaders[0].UsesTime ? "Compiles. Animated." : "Compiles.");
-                ToolTipService.SetToolTip(state, loaded.Shaders[0].UsesTime ? "Keeps redrawing while the terminal is idle. The \"Animation\" setting decides when." : null);
+                SetText(state, loaded.Shaders[0].UsesTime ? "Compiled · Animated" : "Compiled");
+                ToolTipService.SetToolTip(state, loaded.Shaders[0].UsesTime ? AnimatedShaderTip : null);
             }
             else
             {
@@ -245,7 +257,7 @@ internal sealed partial class SettingsWindow
                 icon.Foreground = (Brush)Application.Current.Resources["SystemFillColorCriticalBrush"];
                 icon.Opacity = 1;
                 state.Foreground = (Brush)Application.Current.Resources["SystemFillColorCriticalBrush"];
-                var message = loaded.Errors[0];
+                var message = loaded.Errors[0].Message;
                 // The message names the shader first ("crt.glsl, line 3: ...", "nope: no shader..."). The row already
                 // shows the name, so it's cut from the message.
                 foreach (var name in new[] { Path.GetFileName(full), Path.GetFileNameWithoutExtension(full) })
@@ -284,12 +296,12 @@ internal sealed partial class SettingsWindow
             }
         });
         ShaderLoader.FileChanged += Changed;
-        Closed += (_, _) =>
+        this.OnClosed(() =>
         {
             closed = true; // a notice already queued, or a row's check still running, finds the window gone
             _shaderRows = null;
             ShaderLoader.FileChanged -= Changed;
-        };
+        });
     }
 
     // Folders added since config.toml was last read (the library lists them at once).
@@ -316,16 +328,22 @@ internal sealed partial class SettingsWindow
     /// <summary>
     /// Opens the file in the app .glsl files open with, or else in Notepad, because most PCs have no app for them.
     /// </summary>
-    private static void OpenShader(string file)
+    internal static void OpenShader(string file)
     {
         try
         {
-            Process.Start(new ProcessStartInfo(file) { UseShellExecute = true });
+            // A config can name any file. Only use the shell association for GLSL source.
+            if (Path.GetExtension(file).Equals(".glsl", StringComparison.OrdinalIgnoreCase))
+            {
+                Process.Start(new ProcessStartInfo(file) { UseShellExecute = true });
+                return;
+            }
         }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception)
         {
             Log.Write($"shader: no app for {Path.GetExtension(file)} ({ex.Message}); using notepad");
-            Process.Start("notepad.exe", $"\"{file}\"");
         }
+
+        Process.Start(new ProcessStartInfo("notepad.exe") { ArgumentList = { file } });
     }
 }

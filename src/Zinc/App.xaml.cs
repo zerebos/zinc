@@ -10,12 +10,55 @@ public partial class App : Application
 {
     private readonly List<MainWindow> _windows = []; // normal windows, most recently active last
 
-    /// <summary>Windows (the quick terminal included once it exists) and the terminals in them.</summary>
-    internal (int Windows, int Panes) Counts()
+    // Zinc's private memory just before the open Settings window was built, and null while Settings is closed. The
+    // memory text is read in Settings, so its reading includes that window. This figure shows how much the window adds.
+    private long? _memoryBeforeSettings;
+
+    /// <summary>
+    /// Measures where memory goes now (Settings > Advanced's memory row), with what only the app can read: every window's
+    /// size and scale (the quick terminal included once it exists), the display adapter, and the memory from before
+    /// Settings opened.
+    /// </summary>
+    internal Zinc.Pty.MemoryReport MeasureMemory() =>
+        Zinc.Pty.MemoryReport.Measure(WindowReadings(), GraphicsAdapterReader.Read(), _memoryBeforeSettings);
+
+    /// <summary>Every open window's size, scale, and panes: the main windows, then the quick terminal, then Settings.</summary>
+    private List<Zinc.Pty.WindowReading> WindowReadings()
     {
-        var all = _quick != null ? _windows.Append(_quick).ToList() : _windows;
-        return (all.Count, all.Sum(w => w.PaneCount));
+        var windows = _windows.Select(w => w.MemoryReading(Zinc.Pty.WindowKind.Main)).ToList();
+        if (_quick != null)
+        {
+            windows.Add(_quick.MemoryReading(Zinc.Pty.WindowKind.Quick));
+        }
+
+        if (_settings is { AppWindow: { } settings })
+        {
+            windows.Add(new Zinc.Pty.WindowReading(Zinc.Pty.WindowKind.Settings, settings.Size.Width, settings.Size.Height,
+                _settings.Content?.XamlRoot?.RasterizationScale ?? 1, Panes: 0, settings.IsVisible));
+        }
+
+        return windows;
     }
+
+    private MemoryLog? _memoryLog;
+
+    /// <summary>
+    /// Something that changes memory happened, like ("pane", "opened"). With the debug log on, a memory line follows
+    /// a few seconds later.
+    /// </summary>
+    internal void NoteMemory(string thing, string happened) => _memoryLog?.Note(thing, happened);
+
+    /// <summary>Writes a memory line to the debug log now.</summary>
+    internal void LogMemoryNow(string thing, string happened) => _memoryLog?.ReadNow(thing, happened);
+
+    /// <summary>Turns the debug log on or off, and tells the memory log, which writes only while the log is on.</summary>
+    private void SetLogging(bool isOn)
+    {
+        var wasEnabled = Log.Enabled;
+        Log.SetEnabled(isOn);
+        _memoryLog?.LoggingChanged(wasEnabled);
+    }
+
     private ConfigFile _config = null!;
 
     // One instance shared by every window and pane, and a reload copies the new bindings into it.
@@ -40,6 +83,7 @@ public partial class App : Application
         // constructor (WinUI throws later), and every window, menu, dialog and code-fetched brush follows it.
         WatchSystemScheme(); // before the first read, because a light/dark theme pair picks its side from it
         _config = ConfigFile.Load();
+        SystemFonts.WarmUp();
         // ZINC_TEST_APPEARANCE=light|dark forces either look for captures, whatever Windows and the config say.
         var appearance = Config.TryMode<ChromeAppearance>(Environment.GetEnvironmentVariable("ZINC_TEST_APPEARANCE") ?? "", out var forced)
             ? forced : _config.Global.Appearance;
@@ -99,6 +143,8 @@ public partial class App : Application
         // leave it running in the tray for the quick terminal.
         DispatcherShutdownMode = DispatcherShutdownMode.OnExplicitShutdown;
         Log.SetEnabled(_config.Global.Logging);
+        _memoryLog = new MemoryLog(Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread(), WindowReadings);
+        _memoryLog.Note("Zinc", "started");
         AttentionDot.SetColors(_config.Global);
         if (_config.Global.ZincAccent)
         {
@@ -115,6 +161,15 @@ public partial class App : Application
             Log.Write($"config: {warning}"); // shown in the window once settings reload on save
         }
         _messageWindow = new MessageWindow();
+        _messageWindow.Message += (msg, _, _) =>
+        {
+            if (msg == 0x001D /* WM_FONTCHANGE */)
+            {
+                SystemFonts.Forget();
+            }
+
+            return false;
+        };
         StartCliServer(); // before any terminal starts, because each gets the pipe's name
         var profile = _config.DefaultProfile;
         // A command given on our command line (or ZINC_SHELL) is asked for explicitly, so open
@@ -142,7 +197,7 @@ public partial class App : Application
                 if (_windows.Count == 0 && _quick?.IsQuickShown != true)
                 {
                     Log.Write("default terminal: no console arrived; quitting");
-                    Quit();
+                    AskQuit();
                 }
             });
             _handoffStartTimer.Start();
@@ -213,10 +268,13 @@ public partial class App : Application
             return;
         }
 
+        _memoryBeforeSettings = Zinc.Pty.MemoryReport.PrivateBytesNow();
         // It comes back where it was (saved with the session), or else over the window you're in.
         // During a run, it opens on the section it was left on.
         var settings = _settings = new SettingsWindow(_config, section ?? _settingsSection) { PreviewHidden = _settingsPreviewHidden };
         settings.PreviewHiddenChanged += hidden => _settingsPreviewHidden = hidden;
+        MemoryLog.AllWindows.Add(settings);
+        NoteMemory("Settings window", "opened");
         if (!WindowPlacement.Restore(settings, _settingsBounds))
         {
             if (_windows.LastOrDefault(w => w.AppWindow is { IsVisible: true }) is { } owner)
@@ -236,11 +294,14 @@ public partial class App : Application
                 _settingsBounds = bounds;
             }
         };
-        settings.Closed += (_, _) =>
+        settings.OnClosed(() =>
         {
             _settingsSection = settings.Section;
             _settings = null;
-        };
+            _memoryBeforeSettings = null;
+            MemoryLog.AllWindows.MarkClosed(settings);
+            NoteMemory("Settings window", "closed");
+        });
         // Its writes reach the windows through the config watcher (started if the folder is new).
         settings.Wrote += WatchConfig;
         settings.Activate();
@@ -286,7 +347,7 @@ public partial class App : Application
             if (firstRun)
             {
                 _config = ConfigFile.Load(path);
-                Log.SetEnabled(_config.Global.Logging);
+                SetLogging(_config.Global.Logging);
                 CanvasLifetime.SoftwareRendering = _config.Global.SoftwareRendering;
                 SwapChainSurface.Enabled = _config.Global.LowLatencyDrawing;
                 SwapChainSurface.FreeHiddenAfter = _config.Global.FreeHiddenMemory ? _config.Global.FreeHiddenAfter : null;
@@ -369,11 +430,11 @@ public partial class App : Application
     private MainWindow Track(MainWindow window)
     {
         _windows.Add(window);
-        window.Closed += (_, _) =>
+        window.OnClosed(() =>
         {
             _windows.Remove(window);
             OnWindowClosed();
-        };
+        });
         window.Activate();
         return window;
     }
@@ -404,7 +465,7 @@ public partial class App : Application
         Log.Write($"last window closed: {(stay ? "staying in the tray" : "quitting")}");
         if (!stay)
         {
-            Quit();
+            AskQuit();
         }
     }
 
@@ -418,12 +479,33 @@ public partial class App : Application
     /// </summary>
     internal async void AskQuit(bool fresh, bool restartForUpdate = false)
     {
-        if (_windows.LastOrDefault() is { } front && _windows.Any(w => w.RunningCommands().Any()))
+        if (_config.Global.ConfirmQuit)
         {
-            front.Activate();
-            if (!await front.ConfirmQuit(_windows.ToList(), restartForUpdate))
+            // The quick terminal owns a separate window, even when hidden in the tray.
+            var quick = _quick;
+            var prompt = ClosePrompt.ForQuit(_windows.SelectMany(w => w.RunningCommands()).Select(c => c.Text),
+                quick?.RunningCommands().Select(c => c.Text) ?? [], fresh, restartForUpdate);
+            if (prompt != null)
             {
-                return;
+                var front = quick is { IsQuickShown: true } ? quick : _windows.LastOrDefault() ?? quick;
+                if (front == null)
+                {
+                    return;
+                }
+
+                if (!front.IsQuickShown && front == quick)
+                {
+                    front.ShowQuick();
+                }
+                else
+                {
+                    front.Activate();
+                }
+
+                if (!await front.ShowClosePrompt(prompt))
+                {
+                    return;
+                }
             }
         }
 
@@ -754,7 +836,7 @@ public partial class App : Application
         var fresh = ConfigFile.Load(_config.Path);
         if (!fresh.HasErrors)
         {
-            Log.SetEnabled(fresh.Global.Logging); // first, so this reload is in a log just turned on
+            SetLogging(fresh.Global.Logging); // first, so this reload is in a log just turned on
         }
 
         Log.Write($"config: reloaded ({fresh.Warnings.Count} warning(s){(fresh.HasErrors ? ", not valid TOML: not applied" : "")})");
@@ -770,6 +852,8 @@ public partial class App : Application
             windows.ForEach(w => w.ShowConfigProblems(fresh, applied: false));
             return;
         }
+
+        SystemFonts.Forget(); // a font named in the config may have been installed since
 
         var hotkeyChanged = fresh.Global.QuickTerminal.Hotkey != _config.Global.QuickTerminal.Hotkey;
         _config = fresh;
@@ -874,9 +958,9 @@ public partial class App : Application
     private void LoadRecentCommands()
     {
         var saved = _sessionPath != null && _config.Global.SaveState ? SessionStore.Load(_sessionPath) : null;
-        if (saved?.RecentCommands is { } titles)
+        if (saved?.RecentCommandIds is { } ids)
         {
-            RecentCommands = new Zinc.Commands.RecentCommands(titles);
+            RecentCommands = new Zinc.Commands.RecentCommands(ids);
         }
 
         _settingsBounds = saved?.Settings;
@@ -996,7 +1080,7 @@ public partial class App : Application
         try
         {
             SessionStore.Save(_sessionPath, SessionStore.Serialize(
-                new SessionState(SessionState.CurrentVersion, [], [.. RecentCommands.Titles], _settingsBounds, _settingsPreviewHidden,
+                new SessionState(SessionState.CurrentVersion, [], [.. RecentCommands.Ids], _settingsBounds, _settingsPreviewHidden,
                     [.. RecentFolders.All], [.. ClosedWorkspaces.All], [.. ClosedWindows.All], [.. QuickTerminalSizes.All],
                     [.. RecentProfiles.All])));
             Log.Write("session: windows forgotten; the next start opens a new one");
@@ -1026,7 +1110,7 @@ public partial class App : Application
                 return;
             }
 
-            var json = SessionStore.Serialize(new SessionState(SessionState.CurrentVersion, windows, [.. RecentCommands.Titles], _settingsBounds,
+            var json = SessionStore.Serialize(new SessionState(SessionState.CurrentVersion, windows, [.. RecentCommands.Ids], _settingsBounds,
                 _settingsPreviewHidden, [.. RecentFolders.All], [.. ClosedWorkspaces.All], [.. ClosedWindows.All], [.. QuickTerminalSizes.All],
                 [.. RecentProfiles.All]));
             if (json != _savedSession)
@@ -1164,7 +1248,7 @@ public partial class App : Application
             var profile = _config.DefaultProfile;
             _quick = new MainWindow(_config, _keybindings, profile, ShellResolver.ForProfile(profile.Config), quick: true);
             var quick = _quick;
-            _quick.Closed += (_, _) =>
+            _quick.OnClosed(() =>
             {
                 if (_quick == quick)
                 {
@@ -1172,7 +1256,7 @@ public partial class App : Application
                 }
 
                 OnWindowClosed();
-            };
+            });
             _quick.ShowQuick();
         }
         else if (_quick.IsQuickShownAndActive)

@@ -73,7 +73,8 @@ public class ShellDirectoryTests
     [InlineData("~", Wsl, "/home/jdoe", "~")]
     [InlineData("/etc", Wsl, "/home/jdoe", "/etc")]
     [InlineData("src/../docs", Wsl, "/home/jdoe", "/home/jdoe/docs")]     // relative to where the shell is
-    [InlineData(@"C:\Users\JDoe\src", Wsl, "/home/jdoe", "/mnt/c/Users/JDoe/src")]
+    [InlineData(@"C:\Users\JDoe\src", Wsl, "/home/jdoe", @"C:\Users\JDoe\src")] // wsl.exe translates a Windows folder itself
+    [InlineData("c:/Users/JDoe/../Public", Wsl, "/home/jdoe", @"C:\Users\Public")]
     [InlineData("~", Pwsh, @"C:\x", Home)]
     [InlineData("~/src", Pwsh, @"C:\x", @"C:\Users\JDoe\src")]
     [InlineData(@"D:\work", Pwsh, @"C:\x", @"D:\work")]
@@ -94,6 +95,24 @@ public class ShellDirectoryTests
     [Fact]
     public void WslStartsInAHomeRelativeFolder() =>
         Assert.Equal("wsl.exe --cd \"~/src\" -d Fedora", ShellDirectory.LaunchIn(Wsl, "~/src")?.Command);
+
+    [Theory]
+    [InlineData("~/code", "wsl.exe --cd \"~/code\" -d Fedora")]
+    [InlineData("/srv/app", "wsl.exe --cd \"/srv/app\" -d Fedora")]
+    [InlineData("home", "wsl.exe --cd \"~\" -d Fedora")]
+    [InlineData(@"~\code\app", "wsl.exe --cd \"~/code/app\" -d Fedora")]
+    [InlineData(@"C:\src", "wsl.exe --cd \"C:\\src\" -d Fedora")] // wsl.exe translates a Windows path itself
+    public void AWslProfileStartsInItsOwnFolder(string folder, string expected) =>
+        Assert.Equal(expected, ShellDirectory.WslStartIn(Wsl, folder));
+
+    [Fact]
+    public void AWslProfilesFolderReplacesTheCommandsOwnAndExpandsVariables()
+    {
+        const string found = "wsl.exe --distribution-id {1} --cd ~";
+        Assert.Equal("wsl.exe --cd \"/srv/app\" --distribution-id {1}", ShellDirectory.WslStartIn(found, "/srv/app"));
+        Assert.Equal($"wsl.exe --cd \"{Environment.GetEnvironmentVariable("SystemRoot")}\" --distribution-id {{1}}",
+            ShellDirectory.WslStartIn(found, "%SystemRoot%"));
+    }
 
     [Fact]
     public void SessionKeepsWhatTheShellLastReported()

@@ -14,22 +14,21 @@ public static partial class SettingsCatalog
                 Unit = "pt", Minimum = 4, Maximum = 72, Step = 0.5,
                 Binding = Bind.Number(c => c.FontSize, (c, v) => c with { FontSize = (float)v }),
             },
-        new("appearance", "Font", "font.weight", "Weight",
-            "How heavy normal text is. A font without that weight shows its nearest one.", SettingKind.Choice)
+        new("appearance", "Font", "font.weight", "Regular weight", "", SettingKind.Choice)
             {
                 Choices = WeightChoices,
                 Binding = Weight((c, w) => c with { FontWeight = w }),
             },
-        new("appearance", "Font", "font.bold-weight", "Bold weight", "How heavy bold text is.", SettingKind.Choice)
+        new("appearance", "Font", "font.bold-weight", "Bold weight", "", SettingKind.Choice)
             {
                 Choices = WeightChoices,
                 Binding = Weight((c, w) => c with { BoldWeight = w }),
             },
         new("appearance", "Font", "font.ligatures", "Ligatures",
-            "Fonts that have them (Cascadia Code, JetBrains Mono, Fira Code) join `=>`, `!=`, `->`, and the like into one shape. Each character keeps its own cell, and the character under the cursor isn't joined.",
+            "Combine characters like `=>` and `!=` into a single symbol when the font supports it. Move the cursor over the symbol to see the character underneath.",
             SettingKind.Toggle) { Binding = Bind.Bool(c => c.FontLigatures, (c, v) => c with { FontLigatures = v }) },
         new("appearance", "Font", "font.fallback", "Fallback fonts",
-            "Zinc tries these fonts in order for characters your font lacks, before Windows picks one. Separate them with commas.",
+            "For missing characters, Zinc tries these fonts in order before asking Windows to pick one. Separate font names with commas.",
             SettingKind.Text)
             {
                 Placeholder = "Symbols Nerd Font, Noto Sans JP", PlaceholderIsExample = true, DefaultText = "None, so Windows picks",
@@ -37,7 +36,7 @@ public static partial class SettingsCatalog
                     [Accepts.Text(), Accepts.List([Accepts.Text()])], c => c.FontFallback is { Length: > 0 } fonts ? fonts : null),
             },
         new("appearance", "Font", "font.adjust-cell-height", "Line height",
-            "Adds room between lines, as a percentage (20%) or in pixels (2). A negative value gives less room. Text stays centered.", SettingKind.Text)
+            "Add space between lines in pixels (`2`) or as a percentage (`20%`). Use a negative value to bring lines closer together.", SettingKind.Text)
             {
                 Placeholder = "0", NumbersAsNumbers = true,
                 Binding = Adjustment((c, a) => c with { AdjustCellHeight = a }),
@@ -46,23 +45,23 @@ public static partial class SettingsCatalog
             "Zinc draws box lines, blocks, and Powerline shapes itself, so they join up in any font.",
             SettingKind.Toggle) { Binding = Bind.Bool(c => c.BuiltinGlyphs, (c, v) => c with { BuiltinGlyphs = v }) },
         new("appearance", "Font", "font.adjust-box-thickness", "Line thickness",
-            "Makes built-in lines thicker or thinner, in pixels (1, -1) or as a percentage (20%).", SettingKind.Text)
+            "Adjust built-in lines in pixels (`1` or `-1`) or as a percentage (`20%`).", SettingKind.Text)
             {
                 Placeholder = "0", NumbersAsNumbers = true,
                 Binding = Adjustment((c, a) => c with { AdjustBoxThickness = a }),
             },
         new("appearance", "Colors", "colors.theme", "Color scheme",
-            "About 650 schemes are included. Add your own to the themes folder next to config.toml.", SettingKind.Scheme, null)
+            "Add your own schemes to the themes folder next to config.toml.", SettingKind.Scheme, null)
             { DefaultText = $"{ThemeLibrary.ZincScheme}, or {ThemeLibrary.ZincLightScheme} in light mode" },
         new("appearance", "Colors", "colors.palette-generate", "Match 256 colors to the scheme",
-            "Programs that use the extended 256 colors (vim and htop themes) get shades made from the scheme's 16 colors instead of the standard ones.",
+            "Builds the rest of the 256-color palette from the scheme's 16 colors.",
             SettingKind.Toggle)
             {
                 Binding = Bind.Bool(c => c.PaletteGeneration.Generate,
                     (c, v) => c with { PaletteGeneration = c.PaletteGeneration with { Generate = v } }),
             },
-        new("appearance", "Colors", "colors.palette-harmonious", "Shades from background to text in light schemes",
-            "When off, shades run from dark to light, which is what programs expect.", SettingKind.Toggle)
+        new("appearance", "Colors", "colors.palette-harmonious", "Reverse shades in light schemes",
+            "Shades run from light to dark. Turn this off for programs that expect dark to light.", SettingKind.Toggle)
             {
                 Binding = Bind.Bool(c => c.PaletteGeneration.Harmonious,
                     (c, v) => c with { PaletteGeneration = c.PaletteGeneration with { Harmonious = v } }),
@@ -74,25 +73,25 @@ public static partial class SettingsCatalog
         new("appearance", "Colors", "colors.cursor", "Cursor", "", SettingKind.Color)
             { Binding = Bind.Color((c, v) => c with { Theme = c.Theme with { Cursor = v } }) },
         new("appearance", "Colors", "colors.cursor-text", "Cursor text",
-            "Colors the character under a block cursor. If the scheme doesn't set one either, it's the background color.", SettingKind.Color)
+            "If the scheme doesn't specify a color, the character under a block cursor uses the cell's background color.", SettingKind.Color)
             { Binding = Bind.Color((c, v) => c with { Theme = c.Theme with { CursorText = v } }) },
-        new("appearance", "Colors", "colors.selection-background", "Selection",
-            "Colors the background of selected text. If the scheme doesn't set one either, selection inverts the colors.", SettingKind.Color)
+        new("appearance", "Colors", "colors.selection-background", "Selection background",
+            "Without a selection background, Zinc swaps the text and background colors.", SettingKind.Color)
             { Binding = Bind.Color((c, v) => c with { Theme = c.Theme with { SelectionBackground = v } }) },
         new("appearance", "Colors", "colors.selection-foreground", "Selected text",
-            "If the scheme doesn't set one either, the text keeps its color, or inverts with the selection when \"Selection\" has no color either.",
+            "Overrides the text color even when the selection colors are reversed.",
             SettingKind.Color)
             { Binding = Bind.Color((c, v) => c with { Theme = c.Theme with { SelectionForeground = v } }) },
         // A color, or how far the made fill stands from the background (`HeaderLevel`). The window shows the
         // choices in a list with "Custom color" last.
-        new("appearance", "Colors", "colors.pane-header", "Pane headers",
-            "Colors the row behind pane titles and tabs. On cards, the border is a step stronger.", SettingKind.Color)
+        new("appearance", "Colors", "colors.pane-header", "Pane header background",
+            "Sets the background behind pane titles and tabs. Card borders use a stronger shade.", SettingKind.Color)
         {
             Placeholder = "From the background",
             NullLabel = "Same as the terminal",
             Choices =
             [
-                new("Same as the terminal", "terminal", "The row matches the terminal's background, and hidden tabs get a shade so the shown tab still stands out. Cards then have no border."),
+                new("Same as the terminal", "terminal", "Shades inactive tabs and hides the card border."),
                 new("Subtle", "subtle"),
                 new("Standard", "standard"),
                 new("Strong", "strong"),
@@ -106,34 +105,34 @@ public static partial class SettingsCatalog
             }, [Accepts.Choices, Accepts.Text("^auto$"), Accepts.Color]), // "auto" is the older name for "standard"
         },
         new("appearance", "Readability", "colors.minimum-contrast", "Minimum contrast",
-            "Text that reads poorly against its background turns black or white. 1 turns it off, 4.5 is the usual accessibility level, and 21 makes all text black or white.",
+            "Text turns black or white if its contrast falls below this ratio. A common accessibility target is 4.5. Set it to 1 to turn this off or 21 to make all text black or white.",
             SettingKind.Number)
             {
                 Minimum = 1, Maximum = 21, Step = 0.5,
                 Binding = Bind.Number(c => c.MinimumContrast, (c, v) => c with { MinimumContrast = v }),
             },
         new("appearance", "Readability", "colors.bold-is-bright", "Bold in bright colors",
-            "Bold text in the first eight colors shows their bright versions, as older terminals did.", SettingKind.Toggle)
+            "Uses the bright versions of the first eight colors for bold text.", SettingKind.Toggle)
             { Binding = Bind.Bool(c => c.BoldIsBright, (c, v) => c with { BoldIsBright = v }) },
-        new("appearance", "Readability", "colors.bold", "Bold text color", "Colors bold text that's in the default text color.", SettingKind.Color)
+        new("appearance", "Readability", "colors.bold", "Bold text color", "Applies only to bold text that uses the default text color.", SettingKind.Color)
             { Placeholder = "Same as the text", Binding = Bind.Color((c, v) => c with { BoldColor = v }) },
         new("appearance", "Readability", "colors.faint-opacity", "Faint text",
-            "How bright dim text is. At 1, dim text is as bright as other text.", SettingKind.Number)
+            "At 1, dim text is as bright as normal text.", SettingKind.Number)
             {
                 Minimum = 0.1, Maximum = 1, Step = 0.05,
                 Binding = Bind.Number(c => c.FaintOpacity, (c, v) => c with { FaintOpacity = v }),
             },
-        new("appearance", "Readability", "colors.find-highlight", "Find highlight", "Colors the background of each match of Find.", SettingKind.Color)
+        new("appearance", "Readability", "colors.find-highlight", "Find highlight", "", SettingKind.Color)
             { Placeholder = "Zinc's yellow", Binding = Bind.Color((c, v) => c with { SearchBackground = v }) },
-        new("appearance", "Readability", "colors.find-highlight-current", "Current match", "Colors the background of the match Find is on.", SettingKind.Color)
+        new("appearance", "Readability", "colors.find-highlight-current", "Current Find match", "", SettingKind.Color)
             { Placeholder = "Zinc's orange", Binding = Bind.Color((c, v) => c with { SearchSelectedBackground = v }) },
-        new("appearance", "Cursor", "terminal.cursor-style", "Cursor shape", "A program can pick its own shape, as vim's insert mode often does.",
+        new("appearance", "Cursor", "terminal.cursor-style", "Cursor shape", "Programs like Vim can change the cursor shape.",
             SettingKind.Choice)
             {
                 Choices = [new("Block", "block"), new("Bar", "bar"), new("Underline", "underline"), new("Hollow block", "block-hollow")],
                 Binding = Bind.Custom((c, v) => CursorStyle(v) is { } style ? c with { CursorStyle = style } : null, [Accepts.Choices]),
             },
-        new("appearance", "Cursor", "terminal.cursor-blink", "Blinking cursor", "A program can turn blinking on or off for itself.", SettingKind.Toggle)
+        new("appearance", "Cursor", "terminal.cursor-blink", "Blinking cursor", "Programs can turn blinking on or off.", SettingKind.Toggle)
             { Binding = Bind.Bool(c => c.CursorBlink, (c, v) => c with { CursorBlink = v }) },
         new("appearance", "Cursor", "colors.cursor-opacity", "Cursor opacity",
             "At 1, the cursor is solid. Lower values let the character under a block cursor show in its own color.", SettingKind.Number)
@@ -142,12 +141,12 @@ public static partial class SettingsCatalog
                 Binding = Bind.Number(c => c.CursorOpacity, (c, v) => c with { CursorOpacity = v }),
             },
         new("appearance", "Cursor", "terminal.cursor-style-at-prompt", "Cursor at the prompt",
-            "The cursor takes this shape while the shell waits for a command. A program's own cursor still wins. Needs shell integration.",
+            "Requires shell integration. Programs can still override the cursor shape.",
             SettingKind.Choice)
             {
                 Choices =
                 [
-                    new("Same as above", "same"), new("Bar", "bar", "A bar looks like the cursor in a text box."), new("Block", "block"),
+                    new("Same as cursor shape", "same"), new("Bar", "bar"), new("Block", "block"),
                     new("Underline", "underline"), new("Hollow block", "block-hollow"),
                 ],
                 Binding = Bind.Custom((c, v) => v switch
@@ -158,7 +157,7 @@ public static partial class SettingsCatalog
                 }, [Accepts.Choices]),
             },
         new("appearance", "Window", "window.appearance", "Light or dark",
-            "Sets the look of Zinc's windows, menus, and dialogs, and which scheme the terminal uses while \"Follow light and dark mode\" is on. The terminal changes right away, and the windows after you restart Zinc.", SettingKind.Choice)
+            "Restart Zinc to change the window theme. With \"Follow light and dark mode\" on, the terminal switches schemes right away.", SettingKind.Choice)
             {
                 Choices =
                 [
@@ -174,7 +173,7 @@ public static partial class SettingsCatalog
                 Choices =
                 [
                     new("Zinc green", "zinc"),
-                    new("Windows' accent", "windows", "Zinc uses the accent color from Windows Settings > Personalization > Colors."),
+                    new("Windows accent color", "windows", "Zinc uses the accent color from Windows Settings > Personalization > Colors."),
                 ],
                 Binding = Bind.Custom((c, v) => v switch
                 {
@@ -183,26 +182,26 @@ public static partial class SettingsCatalog
                     _ => null,
                 }, [Accepts.Choices]),
             },
-        new("appearance", "Background", "window.backdrop", "Window background", "What's behind everything in the window: tabs, sidebar, and terminal.",
+        new("appearance", "Background", "window.backdrop", "Window background", "",
             SettingKind.Choice)
             {
                 Choices =
                 [
-                    new("Mica", "mica", "Mica isn't see-through. It takes a tint from your wallpaper, as Windows apps do."),
-                    new("Acrylic (frosted)", "acrylic", "The windows behind show, blurred."),
-                    new("Clear", "none", "The windows behind show as they are."),
+                    new("Mica", "mica", "Uses your wallpaper for a tint and keeps the window opaque."),
+                    new("Acrylic (frosted)", "acrylic", "Blurs the windows behind Zinc."),
+                    new("Clear", "none", "Shows the windows behind Zinc without blurring them."),
                 ],
                 Binding = Bind.Enum<WindowBackdrop>((c, v) => c with { Backdrop = v }),
             },
         new("appearance", "Background", "window.backdrop-tint", "Window tint",
-            "How much color an acrylic or clear background carries. Lower is more see-through.",
+            "Lower values make acrylic and clear backgrounds more transparent.",
             SettingKind.Number)
             {
                 Minimum = 0, Maximum = 1, Step = 0.05,
                 Binding = Bind.Number(c => c.BackdropTint, (c, v) => c with { BackdropTint = v }),
             },
         new("appearance", "Background", "window.backdrop-color", "Window tint color",
-            "The color an acrylic or clear background is tinted with.", SettingKind.Color)
+            "Applies to acrylic and clear backgrounds.", SettingKind.Color)
             {
                 NullLabel = "Use the terminal's background", Placeholder = "The terminal's background",
                 Binding = Bind.Color((c, v) => c with { BackdropColor = v }),
@@ -215,20 +214,19 @@ public static partial class SettingsCatalog
                 Binding = Bind.Number(c => c.BackgroundOpacity, (c, v) => c with { BackgroundOpacity = v }),
             },
         new("appearance", "Shaders", "shaders.files", "Custom shaders",
-            "Effects drawn over the terminal, such as CRT screens, glow, and cursor trails. They're GLSL files written for Ghostty or Shadertoy, and they run in order.",
+            "Add effects like cursor trails or a CRT glow. GLSL shaders written for Ghostty or Shadertoy run in the order listed.",
             SettingKind.Files)
             {
                 Expected = "a file path or a list of them",
                 Binding = Bind.Paths(Shaders.ShaderPaths.Resolve, (c, v) => c with { ShaderFiles = v }),
             },
-        new("appearance", "Shaders", "shaders.animation", "Animation",
-            "Says when animated shaders move. The others redraw only when the terminal changes.", SettingKind.Choice)
+        new("appearance", "Shaders", "shaders.animation", "Shader animation", "", SettingKind.Choice)
         {
             Choices =
             [
-                new("While focused", true, "Shaders in unfocused terminals pause where they are. The text under them still updates."),
-                new("Always", "always", "Every terminal with shaders keeps redrawing, focused or not."),
-                new("Never", false, "Animated shaders hold still too, cursor effects included, and redraw only when the terminal changes."),
+                new("While focused", true, "Animations pause in unfocused terminals. The text still updates."),
+                new("Always", "always", "Animations keep running in unfocused terminals."),
+                new("Never", false, "Animated shaders, including cursor effects, only redraw when the terminal changes."),
             ],
             // true and false as booleans or as text, and "always" as text.
             Binding = Bind.Custom((c, v) => (v is string s ? s.Trim().ToLowerInvariant() : v) switch
@@ -239,18 +237,18 @@ public static partial class SettingsCatalog
                 _ => null,
             }, [Accepts.Choices]),
         },
-        new("appearance", "Spacing", "terminal.padding-x", "Padding left and right", "Adds space between the window's edge and the text.", SettingKind.Number)
+        new("appearance", "Terminal spacing", "terminal.padding-x", "Left and right padding", "", SettingKind.Number)
         {
             Unit = "pt", Maximum = 100,
             Binding = Padding(c => c.PaddingLeft, (c, a, b) => c with { PaddingLeft = a, PaddingRight = b }),
         },
-        new("appearance", "Spacing", "terminal.padding-y", "Padding top and bottom", "Adds space between the window's edge and the text.", SettingKind.Number)
+        new("appearance", "Terminal spacing", "terminal.padding-y", "Top and bottom padding", "", SettingKind.Number)
         {
             Unit = "pt", Maximum = 100,
             Binding = Padding(c => c.PaddingTop, (c, a, b) => c with { PaddingTop = a, PaddingBottom = b }),
         },
-        new("appearance", "Spacing", "terminal.padding-balance", "Even padding",
-            "Splits the leftover space between both sides. When off, all of it goes to the right and bottom.",
+        new("appearance", "Terminal spacing", "terminal.padding-balance", "Even padding",
+            "Splits extra space evenly between opposite sides. Turn this off to leave it on the right and bottom.",
             SettingKind.Toggle) { Binding = Bind.Bool(c => c.PaddingBalance, (c, v) => c with { PaddingBalance = v }) },
     ];
 

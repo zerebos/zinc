@@ -15,6 +15,8 @@ public sealed class ThemeLibraryTests : IDisposable
         Directory.CreateDirectory(bundled);
         File.WriteAllText(Path.Combine(bundled, "Dracula"), "background = #282a36\nforeground = #f8f8f2\n");
         File.WriteAllText(Path.Combine(bundled, "0x96f"), "background = #262427\n");
+        File.WriteAllText(Path.Combine(bundled, "LICENSE.txt"), "MIT License\n"); // beside the schemes, not one of them
+        File.WriteAllText(Path.Combine(user, "README.md"), "# My schemes\n");
         File.WriteAllText(Path.Combine(user, "dracula"), "background = #000000\n"); // the user's own, same name
         File.WriteAllText(Path.Combine(user, "Mine"), "# a comment\nbackground = #101010\nselection-background = #ffffff\n");
         _library = new ThemeLibrary(user, bundled);
@@ -44,6 +46,8 @@ public sealed class ThemeLibraryTests : IDisposable
         Assert.Null(_library.Apply(new Config(), "Nope"));
         Assert.Null(_library.Apply(new Config(), "../user/Mine"));
         Assert.Null(_library.Apply(new Config(), ""));
+        Assert.Null(_library.Apply(new Config(), "LICENSE.txt"));
+        Assert.Null(_library.Apply(new Config(), "readme.md"));
     }
 }
 
