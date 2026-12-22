@@ -105,7 +105,7 @@ Paths here are relative to [src/Zinc](../src/Zinc).
 | Startup and shutdown | `App*.cs` connects services including `TrayIcon.cs`, `Updater.cs`, `CliServer.cs`, and the jump list. |
 | Workspaces | `MainWindow*.cs` handles the sidebar, workspace tabs, dragging, menus, palette, start page, quick terminal, and title bar. `GroupView*.cs` handles the individual pane frames. |
 | Terminal input | `Terminal/TerminalControl*.cs` manages the session, keyboard, mouse, IME, scrollbar, Find, and menus. |
-| Rendering | `Terminal/TerminalRenderer*.cs`, `GlyphAtlas.cs`, `SwapChainSurface.cs`, and `ShaderPass.cs`. |
+| Rendering | `Terminal/TerminalRenderer*.cs`, `GlyphAtlas.cs`, `SwapChainSurface.cs`, `GraphicsDevice.cs`, and `ShaderPass.cs`. |
 | Settings and welcome | `SettingsWindow*.cs` builds Settings in code. `WelcomeWindow.cs` opens on first run and from the palette. |
 | Appearance | `Brand.cs` defines theme colors. `Assets/` holds images. `WindowIcon.cs` selects the right `.ico` frame for the window's DPI because `AppWindow.SetIcon` rescales a single frame and blurs the 16-pixel icon. |
 
@@ -304,6 +304,18 @@ During a maximize, restore, or move, [the layout animation](../src/Zinc/MainWind
 ## Drawing
 
 [TerminalControl](../src/Zinc/Terminal/TerminalControl.cs) uses `Surface` and `Redraw()` for both drawing paths. By default, [SwapChainSurface](../src/Zinc/Terminal/SwapChainSurface.cs) presents frames through a `CanvasSwapChain`. With `low-latency-drawing = false`, a `CanvasControl` waits for WinUI's next frame.
+
+### Which device draws a pane?
+
+Open a second pane with low-latency drawing enabled and it can share the first pane's Direct3D device. [GraphicsDevice](../src/Zinc/Terminal/GraphicsDevice.cs) creates up to two devices on demand, one for hardware rendering and one for software rendering (WARP). If the graphics card can't create a device, Zinc falls back to WARP.
+
+On the NVIDIA system we tested, the driver started about 65 worker threads the first time a device drew text. Zinc asks the driver to skip those threads with `D3D11_CREATE_DEVICE_PREVENT_INTERNAL_THREADING_OPTIMIZATIONS`. WARP uses worker threads to draw, so Zinc leaves that flag off for software rendering.
+
+Use `GraphicsDevice.Get` for swap chains. Calling `CanvasDevice.GetSharedDevice` can create a second device and bring those threads back. `CanvasControl` still uses Win2D's shared device and lets Win2D handle device loss.
+
+When `Get` finds a lost device, it installs the replacement before raising `DeviceLost` on the old one. That way every pane that asks again gets the same replacement. Several panes can report the same loss, so `SwapChainSurface.OnDeviceLost` checks that the pane still uses the device that raised the event before rebuilding its resources.
+
+A pane keeps the drawing path it started with even if you change Settings. [GraphicsAdapterReader](../src/Zinc/Terminal/GraphicsAdapterReader.cs) looks for a device already in use so opening a memory report doesn't create another one and inflate the measurement. Before the first pane opens, it uses the current settings to choose a device.
 
 ### When to draw
 
