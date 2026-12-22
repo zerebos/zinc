@@ -7,6 +7,12 @@ namespace Zinc.Cli;
 /// </summary>
 public static class CliPipe
 {
+    // Once connected, the command may already have run. Don't suggest submitting it again.
+    public static string ConnectionError(bool connected, Exception? error = null) =>
+        connected ? "The connection to Zinc closed before it replied."
+        : error is UnauthorizedAccessException ? "Couldn't connect to Zinc. Access was denied."
+        : $"Couldn't connect to Zinc.{Environment.NewLine}Make sure Zinc is running and try again.";
+
     /// <summary>The variable every terminal gets with its Zinc's pipe name.</summary>
     public const string PipeVariable = "ZINC_PIPE";
 

@@ -18,7 +18,7 @@ public sealed partial class TerminalControl
     /// Raised after each load with the pane's shaders that couldn't be used, a line each ("crt.glsl, line 12: ..."), for
     /// the window's notice. The list is empty when they all run, so a fixed file takes its line back.
     /// </summary>
-    public event Action<IReadOnlyList<string>>? ShaderProblems;
+    internal event Action<IReadOnlyList<ShaderProblem>>? ShaderProblems;
 
     private int _shaderLoads; // a newer load wins over one still running
 
@@ -65,11 +65,7 @@ public sealed partial class TerminalControl
         {
             if (_swap == null)
             {
-                if (config.ShaderFiles.Count > 0)
-                {
-                    ShaderProblems?.Invoke(["Custom shaders need low-latency drawing (Settings > Terminal > Troubleshooting, or [window] low-latency-drawing = true)."]);
-                }
-
+                ShaderProblems?.Invoke(ShaderProblem.WithoutSwapChain(config.ShaderFiles.Count > 0, SwapChainSurface.Enabled));
                 return;
             }
 

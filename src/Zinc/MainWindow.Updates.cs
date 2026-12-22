@@ -25,8 +25,7 @@ public sealed partial class MainWindow
         var show = !_quick && Updater.Status == UpdateStatus.Ready && !Updater.NoticeDismissed;
         if (show)
         {
-            UpdateNotice.Title = $"Zinc {Updater.NewVersion} is ready";
-            UpdateNotice.Message = "Restart to update now, or the update installs when you quit.";
+            UpdateNotice.Title = $"Zinc {Updater.NewVersion} is ready to install";
         }
 
         UpdateNotice.IsOpen = show;

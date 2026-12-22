@@ -11,6 +11,22 @@ public class SessionStateTests
     private static TabState Saved(T t) => new("Default", t.Name, null, null);
 
     [Fact]
+    public void RecentCommandIdsRoundTripAndOldTitlesDoNotReplaceThem()
+    {
+        var state = new SessionState(SessionState.CurrentVersion, [], ["split down", "new-tab wsl:Fedora", "welcome"]);
+        var json = SessionStore.Serialize(state);
+        Assert.Equal(state.RecentCommandIds, SessionStore.Deserialize(json)!.RecentCommandIds);
+
+        var old = SessionStore.Deserialize("""
+            {"version":1,"windows":[{"width":800,"height":600,"workspaces":[]}],"recentCommands":["Split down","Welcome"],"recentProfiles":["cmd"]}
+            """);
+        Assert.NotNull(old);
+        Assert.Null(old.RecentCommandIds);
+        Assert.Equal(800, Assert.Single(old.Windows).Width);
+        Assert.Equal("cmd", Assert.Single(old.RecentProfiles!));
+    }
+
+    [Fact]
     public void LayoutRoundTripsWithRatiosTabsAndFocus()
     {
         // [a b*] | ([c] over [d]), b shown in the first pane, d's pane focused, dividers moved.

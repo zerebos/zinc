@@ -395,10 +395,12 @@ internal sealed partial class SettingsWindow : Window
             {
                 AddGroup(group.Key, group);
                 AddCards(_section, group.Key);
-                if (group.Key == "Colors")
-                {
-                    _page.Children.Add(Note(SettingsCatalog.FileOnly["colors.palette"]));
-                }
+            }
+
+            if (_section == "general")
+            {
+                _page.Children.Add(GroupTitle("Configuration"));
+                AddCards("general", "Configuration");
             }
         }
 
@@ -506,18 +508,9 @@ internal sealed partial class SettingsWindow : Window
         AutomationProperties.SetName(image, "Zinc");
         _page.Children.Add(image);
         _page.Children.Add(Row(TerminalSession.Version.Replace("zinc", "Zinc"),
-            "Zinc is a precise, native terminal for Windows, organized around how you work and built on libghostty. Below is Zinc's own license, then the open-source software it includes, each with its license.",
+            "Zinc is a native Windows terminal built on libghostty.",
             null));
-        AddCards("about", null);
         UpdatesGroup();
-        AddGroup("Troubleshooting", ShownSettings.Where(s => s.Section == "about" && s.Group == "Troubleshooting"));
-        if (Log.FromEnvironment)
-        {
-            _page.Children.Add(Note("ZINC_LOG is set, so the log is always on, in the file it names."));
-        }
-
-        AddCards("about", "Troubleshooting");
-        BenchmarkRows();
         OpenSourceList();
     }
 
@@ -635,7 +628,7 @@ internal sealed partial class SettingsWindow : Window
         {
             var text = Log.ReadText();
             ClipboardText.Set($"Zinc debug log: {Log.About}{Environment.NewLine}{Environment.NewLine}" +
-                (text.Length > 0 ? text : "(The log is empty. Turn the debug log on, make the problem happen, then copy the log again.)"));
+                (text.Length > 0 ? text : "(The log is empty. Turn on the debug log, reproduce the problem, then copy the log again.)"));
             copy.Content = "Copied";
         });
 
@@ -656,7 +649,7 @@ internal sealed partial class SettingsWindow : Window
     }
 
     /// <summary>
-    /// Takes the memory card's reading later. A window that opens on About measures once the window has drawn, and
+    /// Takes the memory card's reading later. A window that opens on Advanced measures once the window has drawn, and
     /// search results measure once typing stops.
     /// </summary>
     private Microsoft.UI.Dispatching.DispatcherQueueTimer? _memoryTimer;
@@ -666,7 +659,7 @@ internal sealed partial class SettingsWindow : Window
 
     /// <summary>
     /// Where memory goes (<see cref="Zinc.Pty.MemoryReport"/>): Zinc's own, the .NET heap's share, and the programs it
-    /// started, which Task Manager counts in Zinc's row. Measured when About opens, when a search shows the card, and on
+    /// started, which Task Manager counts in Zinc's row. Measured when Advanced opens, when a search shows the card, and on
     /// "Measure again".
     /// </summary>
     private Border MemoryCard()
@@ -728,7 +721,7 @@ internal sealed partial class SettingsWindow : Window
         }
         else
         {
-            // The reading includes this window. A window that opens on About is still being built here, and it goes on
+            // The reading includes this window. A window that opens on Advanced is still being built here, and it goes on
             // taking memory through its first frames, so the first reading waits until the window has drawn.
             detail.Loaded += (_, _) => _memoryTimer.Start();
         }
@@ -784,7 +777,7 @@ internal sealed partial class SettingsWindow : Window
         header.Children.Add(new TextBlock { Text = "Profiles", FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center });
         header.Children.Add(add);
         _page.Children.Add(header);
-        _page.Children.Add(Note("The new-tab menu lists the profiles in this order. Drag a profile to move it."));
+        _page.Children.Add(Note("Drag profiles to reorder the new tab menu. The default profile stays the same."));
 
         // The rows are their own ListViewItems, so a drag moves them as they are.
         var list = new ListView
@@ -875,7 +868,7 @@ internal sealed partial class SettingsWindow : Window
             {
                 Spacing = 10,
                 MaxWidth = 300,
-                Children = { new TextBlock { Text = "Removes its section from config.toml, with your changes to it.", TextWrapping = TextWrapping.Wrap }, confirm },
+                Children = { new TextBlock { Text = $"This removes \"{profile.Name}\" and its saved settings from config.toml.", TextWrapping = TextWrapping.Wrap }, confirm },
             },
         };
         delete.Flyout = flyout;
@@ -919,16 +912,12 @@ internal sealed partial class SettingsWindow : Window
             var mine = _config.Profiles.Where(p => p.Source == source).ToList();
             var found = mine.Where(p => p.Found).Select(p => (p.Id, p.Name)).ToList();
             var kept = mine.Count(p => p.Missing == ProfileMissing.SearchOff);
-            if (found.Count > 0)
-            {
-                label.Text = "Found:";
-            }
-            else
-            {
-                label.Text = kept > 0
-                    ? $"Off. {kept} profile{(kept == 1 ? "" : "s")} you changed can't open until \"{SearchLabel(source)}\" is on again."
-                    : (_config.ValueOf($"discover.{source}") as bool? ?? SearchIsOnByDefault(source)) ? "Nothing found on this PC." : "Off.";
-            }
+            var enabled = _config.ValueOf($"discover.{source}") as bool? ?? SearchIsOnByDefault(source);
+            label.Text = found.Count > 0 ? "Found:"
+                : kept == 1 ? "Turn this back on to use the saved profile."
+                : kept > 1 ? $"Turn this back on to use {kept} saved profiles."
+                : enabled ? "None found." : "";
+            line.Visibility = label.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
 
             if (found.SequenceEqual(shown))
             {
@@ -974,18 +963,18 @@ internal sealed partial class SettingsWindow : Window
         var what = new List<string>();
         if (profile.Id == _config.DefaultProfile.Id)
         {
-            what.Add("default");
+            what.Add("Default");
         }
 
         what.Add(profile.Missing switch
         {
-            ProfileMissing.NotFound => "not found on this PC any more",
-            ProfileMissing.SearchOff => $"\"{SearchLabel(profile.Source)}\" is turned off",
-            _ => profile.Found ? profile.InFile ? "found on this PC, with your changes" : "found on this PC" : "yours",
+            ProfileMissing.NotFound => "Not found",
+            ProfileMissing.SearchOff => $"\"{SearchLabel(profile.Source)}\" is off",
+            _ => profile.Found ? profile.InFile ? "Detected and customized" : "Detected" : "Custom",
         });
         if (profile.Hidden && profile.Missing == ProfileMissing.None)
         {
-            what.Add("hidden");
+            what.Add("Hidden");
         }
 
         var edit = new Button { Content = "Edit profile", VerticalAlignment = VerticalAlignment.Center };
@@ -1038,8 +1027,8 @@ internal sealed partial class SettingsWindow : Window
                 },
             },
         };
-        ToolTipService.SetToolTip(more, "More");
-        AutomationProperties.SetName(more, $"More for {profile.Name}");
+        ToolTipService.SetToolTip(more, "More options");
+        AutomationProperties.SetName(more, $"More options for {profile.Name}");
 
         var grid = new Grid { ColumnSpacing = 14 };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -1160,20 +1149,14 @@ internal sealed partial class SettingsWindow : Window
                 IsOpen = true,
                 IsClosable = false,
                 Severity = InfoBarSeverity.Warning,
-                Title = "This profile can't open",
+                Title = "Profile unavailable",
                 Message = profile.Missing == ProfileMissing.SearchOff
-                    ? $"It was found by \"{SearchLabel(profile.Source)}\", which is turned off. Your changes to it are kept in config.toml."
-                    : "It was found on this PC, but isn't here any more. Your changes to it are kept in config.toml. Delete the profile if its shell is gone for good.",
+                    ? $"\"{SearchLabel(profile.Source)}\" is off. Your settings are still saved in config.toml."
+                    : "Zinc can no longer find this shell or SSH host. Your settings are still saved in config.toml.",
                 ActionButton = MissingFix(profile),
                 Margin = new Thickness(0, 0, 0, 8),
             };
             _page.Children.Add(why);
-        }
-        else
-        {
-            _page.Children.Add(Note(profile is { Found: true }
-                ? $"Found on this PC ({profile.FoundCommand}). What you change here is kept in its own section in config.toml."
-                : "Yours, in its own section in config.toml."));
         }
 
         _page.Children.Add(GroupTitle("General"));
@@ -1190,33 +1173,17 @@ internal sealed partial class SettingsWindow : Window
 
         _page.Children.Add(EnvironmentCard(id));
 
-        _page.Children.Add(Note("The settings below come from the defaults until you change them here. The reset arrow gives one back."));
-        foreach (var group in ShownSettings.Where(s => s.ProfileOverridable).GroupBy(s => s.Group))
+        _page.Children.Add(Note("Changes below apply only to this profile. Use the reset arrow to inherit a setting again."));
+        foreach (var group in ShownSettings.Where(s => s.ProfileOverridable).GroupBy(s => (s.Section, s.Group)))
         {
-            var rows = new List<FrameworkElement>();
-            foreach (var setting in group)
-            {
-                if (setting.Kind == SettingKind.Scheme)
-                {
-                    rows.Add(SchemeCard(setting, id));
-                }
-                else if (setting.Kind == SettingKind.Files)
-                {
-                    rows.Add(ShaderFilesCard(setting, id));
-                }
-                else
-                {
-                    rows.Add(OverrideCard(setting, id));
-                }
-            }
-
-            _page.Children.Add(ProfileGroupFold(group.Key, id, [.. group], rows));
+            _page.Children.Add(ProfileGroupFold(id, [.. group]));
         }
 
         // Found profiles go back to what was found, and your own can be deleted.
         var found = profile is { Found: true };
-        var remove = new Button { Content = found ? "Undo all changes to this profile" : "Delete this profile", Margin = new Thickness(0, 24, 0, 0) };
-        var confirm = new Button { Content = found ? "Undo all changes" : "Delete profile", Style = (Style)Application.Current.Resources["AccentButtonStyle"] };
+        var action = found ? "Reset profile" : "Delete profile";
+        var remove = new Button { Content = action, Margin = new Thickness(0, 24, 0, 0) };
+        var confirm = new Button { Content = action, Style = (Style)Application.Current.Resources["AccentButtonStyle"] };
         var flyout = new Flyout
         {
             Content = new StackPanel
@@ -1228,8 +1195,8 @@ internal sealed partial class SettingsWindow : Window
                     new TextBlock
                     {
                         Text = found
-                            ? "Removes its section from config.toml, so the profile goes back to what was found on this PC."
-                            : "Removes its section from config.toml.",
+                            ? $"This discards all changes to \"{profile?.Name ?? id}\" and restores the settings Zinc detected."
+                            : $"This removes \"{profile?.Name ?? id}\" and its saved settings from config.toml.",
                         TextWrapping = TextWrapping.Wrap,
                     },
                     confirm,
@@ -1237,8 +1204,6 @@ internal sealed partial class SettingsWindow : Window
             },
         };
         remove.Flyout = flyout;
-        AutomationProperties.SetName(remove, found ? "Undo all changes to this profile" : "Delete this profile");
-        AutomationProperties.SetName(confirm, found ? "Undo all changes" : "Delete profile");
         confirm.Click += (_, _) =>
         {
             flyout.Hide();
@@ -1259,23 +1224,47 @@ internal sealed partial class SettingsWindow : Window
         _page.Children.Add(remove);
     }
 
-    /// <summary>
-    /// A setting in a profile. The card shows the value in force for the profile, which is inherited
-    /// ("Inherited: 11 pt") until it's changed here. A change writes the value into the profile's section, and the
-    /// reset arrow removes it again.
-    /// </summary>
-    private Border OverrideCard(SettingDef setting, string id)
+    private Border ProfileSettingCard(SettingDef setting, string id, bool grouped) => setting.Kind switch
+    {
+        SettingKind.Scheme => SchemeCard(setting, id, grouped),
+        SettingKind.Files => ShaderFilesCard(setting, id, grouped),
+        _ => OverrideCard(setting, id, grouped),
+    };
+
+    /// <summary>The reset arrow identifies an override and previews the value it will restore.</summary>
+    private static void ProfileReset(Button reset, SettingDef setting, string inherited)
+    {
+        var tip = $"Reset to {inherited}";
+        ToolTipService.SetToolTip(reset, tip);
+        AutomationProperties.SetHelpText(reset, $"{tip} from {SectionTitle(setting.Section)}");
+    }
+
+    private void ProfileValue(SettingDef setting, Button reset, TextBlock description, object? inherited, bool own, bool grouped)
+    {
+        var value = Describe(setting, inherited);
+        if (own)
+        {
+            ProfileReset(reset, setting, value);
+        }
+        if (!grouped)
+        {
+            InheritedText(description, setting, value, own);
+        }
+    }
+
+    /// <summary>The control shows the effective value. Standalone cards also link to the source setting.</summary>
+    private Border OverrideCard(SettingDef setting, string id, bool grouped = false)
     {
         IReadOnlyList<string> path = ["profile", id, .. setting.Path];
         var error = ErrorText();
-        var reset = ResetArrow(setting.Label, "Back to the value every profile inherits");
+        var reset = ResetArrow(setting.Label, $"Back to the value in {SectionTitle(setting.Section)}");
         var description = DescriptionText();
         object? Inherited() => _config.ValueOf(setting.Key) ?? setting.Default;
 
         void State(object? own)
         {
             reset.Visibility = own != null ? Visibility.Visible : Visibility.Collapsed;
-            InheritedText(description, setting, Describe(setting, Inherited()), own != null);
+            ProfileValue(setting, reset, description, Inherited(), own != null, grouped);
         }
 
         void Commit(object? value)
@@ -1287,7 +1276,7 @@ internal sealed partial class SettingsWindow : Window
 
             if (_config.HasErrors)
             {
-                Show(error, "config.toml has an error. Fix it first. The error is shown at the top of this page.");
+                Show(error, "Fix the config.toml error shown at the top of this page before changing settings.");
                 return;
             }
 
@@ -1390,7 +1379,7 @@ internal sealed partial class SettingsWindow : Window
 
             if (_config.HasErrors)
             {
-                Show(error, "config.toml has an error. Fix it first. The error is shown at the top of this page.");
+                Show(error, "Fix the config.toml error shown at the top of this page before changing settings.");
                 return;
             }
 
@@ -1438,7 +1427,7 @@ internal sealed partial class SettingsWindow : Window
     /// schemes page (SettingsWindow.SchemesPage.cs). In a profile the scheme is inherited until it's changed there, and the
     /// reset arrow makes the profile inherit it again.
     /// </summary>
-    private Border SchemeCard(SettingDef setting, string? profile)
+    private Border SchemeCard(SettingDef setting, string? profile, bool grouped = false)
     {
         var reset = ResetArrow(setting.Label, profile == null ? $"Back to Zinc's own: {setting.DefaultText}" : "Back to the scheme every profile inherits");
         var description = DescriptionText();
@@ -1468,7 +1457,7 @@ internal sealed partial class SettingsWindow : Window
             }
             else
             {
-                InheritedText(description, setting, Describe(setting, InheritedScheme(profile)), own != null);
+                ProfileValue(setting, reset, description, InheritedScheme(profile), own != null, grouped);
             }
 
             // A pair's tiles show only the names, dark first, because "Dark: " and "Light: " cut most names short. The
@@ -1509,6 +1498,11 @@ internal sealed partial class SettingsWindow : Window
     /// <summary>A setting's description, and what its chosen option means.</summary>
     private static string Explain(SettingDef setting, object? value)
     {
+        if (setting.Key == "debug.logging" && Log.FromEnvironment)
+        {
+            return "`ZINC_LOG` keeps logging on even when this switch is off.";
+        }
+
         var detail = setting.Kind == SettingKind.Choice || setting.Choices.Count > 0
             ? setting.Choices.FirstOrDefault(c => SettingsCatalog.Same(c.Value, value ?? setting.Default))?.Detail
             : null;

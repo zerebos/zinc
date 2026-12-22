@@ -66,6 +66,9 @@ public sealed record SettingDef(string Section, string Group, string Key, string
 
     public IReadOnlyList<SettingChoice> Choices { get; init; } = [];
 
+    /// <summary>Alternate terms for Settings search only, such as "quake" for the quick terminal shortcut.</summary>
+    public string SearchTerms { get; init; } = "";
+
     /// <summary>Shown after a number, or as a Text setting's hint.</summary>
     public string? Unit { get; init; }
 
@@ -124,6 +127,7 @@ public static partial class SettingsCatalog
 {
     public static IReadOnlyList<SettingsSection> Sections { get; } =
     [
+        new("general", "General", "\uE80F"),
         new("appearance", "Appearance", ""),
         new("layout", "Layout", ""),
         new("profiles", "Profiles", ""),
@@ -131,6 +135,7 @@ public static partial class SettingsCatalog
         new("terminal", "Terminal", ""),
         new("notifications", "Notifications", ""),
         new("quick", "Quick terminal", ""),
+        new("advanced", "Advanced", "\uE713"),
         new("about", "About", ""),
     ];
 
@@ -140,23 +145,35 @@ public static partial class SettingsCatalog
     /// </summary>
     public static IReadOnlyList<SettingDef> All { get; } =
     [
+        .. GeneralSettings(),
         .. AppearanceSettings(),
         .. LayoutSettings(),
         .. TerminalSettings(),
         .. NotificationSettings(),
         .. QuickSettings(),
+        .. AdvancedSettings(),
         .. AboutSettings(),
     ];
 
     /// <summary>Settings the window leaves to config.toml, with what to tell people about them.</summary>
     public static IReadOnlyDictionary<string, string> FileOnly { get; } = new Dictionary<string, string>
     {
-        ["colors.palette"] = "Palette colors by number (palette.1 = \"#AC4242\") are set in config.toml.",
-        ["shaders.folders"] = "Zinc offers the shaders in these folders to choose from. Add and remove folders on the shaders page, in the library's … menu.",
+        ["colors.palette"] = "Set palette colors by number, as in palette.1 = \"#AC4242\".",
+        ["shaders.folders"] = "Add folders to the shader library. You can also manage them from the Folders and files menu.",
     };
 
     /// <summary>The setting with config.toml path <paramref name="key"/> ("font.size"), if <see cref="All"/> has one.</summary>
     public static SettingDef? Find(string key) => (_byKey ??= All.ToDictionary(s => s.Key)).GetValueOrDefault(key);
+
+    /// <summary>Search every choice so changing the selected value never hides a result.</summary>
+    public static bool MatchesSearch(SettingDef setting, IEnumerable<string> words)
+    {
+        var section = Sections.First(s => s.Id == setting.Section).Title;
+        var text = $"{section} {setting.Group} {setting.Label} {setting.Key} {CodeText.Plain(setting.Description)} {setting.SearchTerms}";
+        return words.All(word => text.Contains(word, StringComparison.OrdinalIgnoreCase) ||
+            setting.Choices.Any(choice => choice.Label.Contains(word, StringComparison.OrdinalIgnoreCase) ||
+                (choice.Detail != null && CodeText.Plain(choice.Detail).Contains(word, StringComparison.OrdinalIgnoreCase))));
+    }
 
     // Built on first use, so it doesn't depend on the order the static fields are initialized in. ToDictionary throws
     // on a key listed twice.
@@ -185,7 +202,7 @@ public static partial class SettingsCatalog
         new(null, null, "window.unfocused-pane-opacity", ["window.unfocused-pane-fill"]),
         new(null, null, "terminal.paste-warning", ["terminal.large-paste-warning"]),
         new(null, null, "colors.palette-generate", ["colors.palette-harmonious"]),
-        new("Programs using the clipboard", "Copying and reading with OSC 52, as tmux, Neovim, and remote shells do.", null,
+        new("Clipboard access for programs", "Control whether local and remote programs can read or write to your clipboard using OSC 52.", null,
             ["terminal.clipboard-write", "terminal.clipboard-read"]),
         new(null, null, "notify.command-finished", ["notify.command-finished-after", "notify.command-finished-sound"]),
         new(null, null, "window.free-hidden-memory", ["window.free-hidden-after"]),

@@ -88,7 +88,7 @@ public sealed class CliReply
 {
     public bool Ok { get; set; }
 
-    /// <summary>Why not, in one sentence for people.</summary>
+    /// <summary>What failed, with an optional second line explaining what to do next.</summary>
     public string? Error { get; set; }
 
     /// <summary>What kind of failure (<see cref="CliCodes"/>), for the exit code.</summary>
@@ -246,8 +246,8 @@ public static class CliProtocol
     }
 
     /// <summary>
-    /// zn's exit code for a reply: 0 done, 1 refused or failed, 2 wrong usage, 4 remote control off. zn sets 3 (no Zinc)
-    /// on its own.
+    /// A reply gives zn exit code 0 for success, 1 for failure, 2 for wrong usage or 4 for remote control off.
+    /// zn sets 3 itself when it can't connect or the connection closes without a reply.
     /// </summary>
     public static int ExitCodeFor(CliReply reply) => reply.Ok ? 0 : reply.Code switch
     {

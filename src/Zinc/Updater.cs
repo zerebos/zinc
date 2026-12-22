@@ -259,17 +259,17 @@ internal static class Updater
     /// <summary>One line for About's card.</summary>
     public static string Describe() => Status switch
     {
-        UpdateStatus.NotInstalled => "This copy wasn't installed with Zinc's installer, so it doesn't get updates.",
+        UpdateStatus.NotInstalled => "This copy of Zinc can't update itself. Use the Zinc installer to enable updates.",
         UpdateStatus.Idle => $"Version {CurrentVersion}.",
         UpdateStatus.Checking => "Checking for updates…",
         // No number until there is one, because a server that doesn't say how big a file is (compressed on the fly)
         // leaves Velopack at 0 until the end.
         UpdateStatus.Downloading => Progress > 0 ? $"Downloading Zinc {NewVersion}: {Progress}%" : $"Downloading Zinc {NewVersion}…",
-        UpdateStatus.Ready => $"Zinc {NewVersion} is ready. It installs when you restart Zinc, or the next time you quit.",
-        UpdateStatus.UpToDate => $"Up to date ({CurrentVersion}). Checked {LastChecked:t}.",
+        UpdateStatus.Ready => $"Zinc {NewVersion} is ready. Restart Zinc to install it now, or it will install when you quit.",
+        UpdateStatus.UpToDate => $"Zinc {CurrentVersion} is up to date. Last checked at {LastChecked:t}.",
         UpdateStatus.Failed => $"Couldn't check for updates. {SettingsWindow.AsSentence(Error)}",
         UpdateStatus.DownloadFailed => $"Couldn't download Zinc {NewVersion}. {SettingsWindow.AsSentence(Error)} " +
-            (_checksDaily ? "Zinc tries again at the next daily check." : "\"Check for updates\" tries again."),
+            (_checksDaily ? "Zinc will try again at the next daily check." : "Select \"Check for updates\" to try again."),
         _ => "",
     };
 

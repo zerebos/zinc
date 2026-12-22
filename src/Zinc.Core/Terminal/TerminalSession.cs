@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.RegularExpressions;
 using Zinc.Ghostty;
+using Zinc.Input;
 using Zinc.Pty;
 
 namespace Zinc.Terminal;
@@ -58,7 +59,7 @@ public sealed unsafe partial class TerminalSession : IDisposable
 
     /// <summary>
     /// Answers OSC 52 clipboard reads with the clipboard's text (null when it can't be read).
-    /// Called synchronously on the reader thread while the terminal is locked. Null denies.
+    /// With a prompt, capture the text before asking, outside the terminal lock. Null denies.
     /// </summary>
     public Func<string?>? ClipboardReader { get; set; }
 
@@ -67,10 +68,13 @@ public sealed unsafe partial class TerminalSession : IDisposable
     /// may block for the answer (the program's output waits, but the terminal isn't locked). It's called
     /// on the thread feeding output. When it's null, <see cref="ClipboardReader"/> alone decides.
     /// </summary>
-    public Func<bool>? ClipboardConsent { get; set; }
+    public Func<string, ClipboardReadAnswer>? ClipboardConsent { get; set; }
 
-    /// <summary>The read being fed now was allowed (set around its bytes by <see cref="Feed"/>).</summary>
-    private volatile bool _readConsented;
+    private volatile bool _clipboardReadsAllowed;
+
+    // No decision means no prompt applied to these bytes. A decision with no text means access was denied.
+    private readonly record struct ClipboardDecision(string? Text);
+    private ClipboardDecision? _clipboardDecision;
 
     /// <param name="generation">Whether colors 16-255 are made from the scheme's 16 (<c>palette-generate</c>).</param>
     public TerminalSession(ushort cols, ushort rows, TerminalTheme theme, PaletteGeneration generation = default)
@@ -269,41 +273,44 @@ public sealed unsafe partial class TerminalSession : IDisposable
 
     /// <summary>
     /// Feeds output from the program (or ours). With <see cref="ClipboardConsent"/> set, each clipboard read
-    /// waits for its answer and is then fed on its own, with that answer in <see cref="_readConsented"/>.
+    /// waits for its answer and is then fed on its own with the approved snapshot.
     /// </summary>
     private void Feed(ReadOnlySpan<byte> data)
     {
         while (ClipboardConsent is { } consent && ClipboardReadRequest.TryFind(data, out var start, out var end))
         {
             FeedFiltered(data[..start]);
-            var allowed = false;
+            string? approved = null;
             try
             {
-                allowed = consent();
+                if (ClipboardReader?.Invoke() is { } snapshot)
+                {
+                    var answer = _clipboardReadsAllowed ? ClipboardReadAnswer.Once : consent(snapshot);
+                    if (answer == ClipboardReadAnswer.InThisTab)
+                    {
+                        _clipboardReadsAllowed = true;
+                    }
+
+                    if (answer is ClipboardReadAnswer.Once or ClipboardReadAnswer.InThisTab)
+                    {
+                        approved = snapshot;
+                    }
+                }
             }
             catch (Exception ex)
             {
                 Log.Write($"clipboard read: asking failed: {ex.Message}");
             }
 
-            Log.Write($"clipboard read: {(allowed ? "allowed" : "denied")}");
-            _readConsented = allowed;
-            try
-            {
-                FeedFiltered(data[start..end]);
-            }
-            finally
-            {
-                _readConsented = false;
-            }
-
+            Log.Write($"clipboard read: {(approved != null ? "allowed" : "denied")}");
+            FeedFiltered(data[start..end], new ClipboardDecision(approved));
             data = data[end..];
         }
 
         FeedFiltered(data);
     }
 
-    private void FeedFiltered(ReadOnlySpan<byte> data)
+    private void FeedFiltered(ReadOnlySpan<byte> data, ClipboardDecision? decision = null)
     {
         lock (_flashLock)
         {
@@ -311,7 +318,7 @@ public sealed unsafe partial class TerminalSession : IDisposable
             // without copies.
             if (!_flash.Waiting && (!CatchScreenFlash || !ScreenFlashFilter.Concerns(data)))
             {
-                Process(data, flashBell: false);
+                Process(data, flashBell: false, decision);
                 return;
             }
 
@@ -319,7 +326,7 @@ public sealed unsafe partial class TerminalSession : IDisposable
             var flashes = 0;
             // (When the filter is turned off while something is held, the held bytes go first, then the data as usual.)
             var filtered = CatchScreenFlash ? _flash.Filter(data, now, out flashes) : [.. _flash.TakeExpired(long.MaxValue), .. data];
-            Process(filtered, flashBell: flashes > 0);
+            Process(filtered, flashBell: flashes > 0, decision);
             if (_flash.Waiting)
             {
                 _flashTimer ??= new Timer(_ => ExpireFlash());
@@ -358,7 +365,7 @@ public sealed unsafe partial class TerminalSession : IDisposable
     }
 
     /// <summary>Parses output, then acts on what it changed (title, directory, bell).</summary>
-    private void Process(ReadOnlySpan<byte> data, bool flashBell)
+    private void Process(ReadOnlySpan<byte> data, bool flashBell, ClipboardDecision? decision = null)
     {
         var titleChanged = false;
         var directoryChanged = false;
@@ -371,7 +378,24 @@ public sealed unsafe partial class TerminalSession : IDisposable
                 return;
             }
 
-            WriteWithMarks(data);
+            _pty?.UpdateInputMode(data);
+            if (decision == null)
+            {
+                WriteWithMarks(data);
+            }
+            else
+            {
+                _clipboardDecision = decision;
+                try
+                {
+                    WriteWithMarks(data);
+                }
+                finally
+                {
+                    _clipboardDecision = null;
+                }
+            }
+
             commandsChanged = _commandsChanged;
             _commandsChanged = false;
 
@@ -967,13 +991,113 @@ public sealed unsafe partial class TerminalSession : IDisposable
         }
     }
 
+    /// <summary>Returns false when the character path should handle the key or the encoder produced no input.</summary>
+    public bool SendKeyPress(in KeyPress press, GhosttyKeyEventWin32 win32) =>
+        SendEncodedKey(EncodeKeyPress(press, win32));
+
+    public bool SendKeyRelease(GhosttyKey key, GhosttyMods mods) => SendEncodedKey(EncodeKeyRelease(key, mods));
+
+    private bool SendEncodedKey(byte[] bytes)
+    {
+        if (bytes.Length == 0)
+        {
+            return false;
+        }
+
+        // The bytes already account for ConPTY's input mode. Write them outside the terminal lock.
+        _pty?.Write(bytes);
+        return true;
+    }
+
+    internal byte[] EncodeKeyPress(in KeyPress press, GhosttyKeyEventWin32 win32)
+    {
+        // Only keys that would need the encoder with Kitty off can need console records. Ask conhost outside the
+        // lock so the reader can drain its output. Mode 9001 can change either way before we take the lock.
+        var readsRecords = KeyDecision.Route(press, kittyKeyboard: false, out _) == KeyRoute.Encode &&
+            _pty?.ReadsConsoleRecords() == true;
+        lock (Lock)
+        {
+            ForgetKeyPress(press.Key);
+            if (_disposed)
+            {
+                return [];
+            }
+
+            var kitty = KittyKeyboardFlags != 0;
+            if (KeyDecision.Route(press, kitty, out var request) == KeyRoute.Character)
+            {
+                return [];
+            }
+
+            var record = !kitty && readsRecords && _pty?.Win32Input == true;
+            var bytes = EncodeKey(request.Action, request.Key, request.Mods, request.ConsumedMods, request.Text,
+                request.UnshiftedCodepoint, record ? win32 : null);
+            if ((record || kitty) && bytes.Length > 0)
+            {
+                _presses[request.Key] = (record ? win32 : null, request.UnshiftedCodepoint);
+                if (record && win32.HasUnicodeChar != 0 && win32.UnicodeChar == '\r')
+                {
+                    NoteEnter(); // a record has no CR in its bytes
+                }
+            }
+
+            return PrepareKey(bytes);
+        }
+    }
+
+    internal byte[] EncodeKeyRelease(GhosttyKey key, GhosttyMods mods)
+    {
+        lock (Lock)
+        {
+            if (!_presses.Remove(key, out var press) || _disposed)
+            {
+                return [];
+            }
+
+            const byte reportEvents = 1 << 1;
+            var flags = KittyKeyboardFlags;
+            if (press.Win32 is { } record)
+            {
+                return flags == 0 && _pty?.Win32Input == true
+                    ? PrepareKey(EncodeKey(KeyAction.Release, key, mods, GhosttyMods.None, null, 0, record))
+                    : [];
+            }
+
+            return (flags & reportEvents) != 0
+                ? PrepareKey(EncodeKey(KeyAction.Release, key, mods, GhosttyMods.None, null, press.Unshifted))
+                : [];
+        }
+    }
+
+    private byte[] PrepareKey(byte[] bytes)
+    {
+        if (bytes.Length == 0)
+        {
+            return [];
+        }
+
+        ScrollViewport(new GhosttyTerminalScrollViewport { Tag = ScrollViewportTag.Bottom });
+        NoteEnter(bytes);
+        return _pty?.InputRecords(bytes) ?? bytes;
+    }
+
+    /// <summary>
+    /// Drops a press whose release went to another window before a new press can go to a key binding.
+    /// </summary>
+    public void ForgetKeyPress(GhosttyKey key) => _presses.Remove(key);
+
+    // A console release needs the original record. A Kitty release needs the layout's unshifted code point.
+    private readonly Dictionary<GhosttyKey, (GhosttyKeyEventWin32? Win32, uint Unshifted)> _presses = [];
+
     /// <summary>
     /// Encodes a key event using the terminal's current keyboard modes
     /// (cursor key mode, kitty flags and the rest). Returns an empty array when the
     /// key produces no input.
     /// </summary>
+    /// <param name="win32">The key as Windows reported it, to encode the key as a win32 input record, or null for VT
+    /// input.</param>
     public byte[] EncodeKey(KeyAction action, GhosttyKey key, GhosttyMods mods, GhosttyMods consumedMods,
-        string? text, uint unshiftedCodepoint)
+        string? text, uint unshiftedCodepoint, GhosttyKeyEventWin32? win32 = null)
     {
         Span<byte> utf8 = stackalloc byte[32];
         var utf8Len = 0;
@@ -992,7 +1116,14 @@ public sealed unsafe partial class TerminalSession : IDisposable
                 return [];
             }
 
-            Native.KeyEncoderSetFromTerminal(_keyEncoder, _terminal);
+            Native.KeyEncoderSetFromTerminal(_keyEncoder, _terminal); // which turns win32 input records off
+            if (win32 is { } record)
+            {
+                var on = (byte)1;
+                Native.KeyEncoderSet(_keyEncoder, KeyEncoderOption.Win32Input, &on);
+                Native.KeyEventSetWin32(_keyEvent, record);
+            }
+
             Native.KeyEventSetAction(_keyEvent, action);
             Native.KeyEventSetKey(_keyEvent, key);
             Native.KeyEventSetMods(_keyEvent, mods);
@@ -1006,6 +1137,11 @@ public sealed unsafe partial class TerminalSession : IDisposable
                 Native.KeyEventSetUtf8(_keyEvent, new GhosttyString { Ptr = (nint)pText, Len = (nuint)utf8Len });
                 result = Native.KeyEncoderEncode(_keyEncoder, _keyEvent, pOut, (nuint)output.Length, out written);
                 Native.KeyEventSetUtf8(_keyEvent, default);
+            }
+
+            if (win32 != null)
+            {
+                Native.KeyEventSetWin32(_keyEvent, default);
             }
         }
 
@@ -1756,9 +1892,15 @@ public sealed unsafe partial class TerminalSession : IDisposable
             var session = FromUserdata(userdata);
             // When asking first, only a read the user just allowed goes through. Anything else (one split
             // across reads, for example, or OSC 5522) is denied.
-            if (session.ClipboardReader is { } reader && (session.ClipboardConsent == null || session._readConsented))
+            var decision = session._clipboardDecision;
+            if (session.ClipboardReader is { } reader &&
+                (decision.HasValue ? decision.Value.Text != null : session.ClipboardConsent == null))
             {
-                text = read->Location == ClipboardLocation.Standard ? reader() : null;
+                if (read->Location == ClipboardLocation.Standard)
+                {
+                    text = decision.HasValue ? decision.Value.Text : reader();
+                }
+
                 result = read->Location != ClipboardLocation.Standard ? ClipboardReadResult.Unsupported
                     : text == null ? ClipboardReadResult.Busy
                     : ClipboardReadResult.Success;

@@ -1,10 +1,10 @@
 # Zinc
 
-Zinc is a terminal for Windows, a WinUI 3 app in C# (.NET 10, Windows App SDK 2.5, unpackaged and self-contained) built on libghostty-vt, ConPTY, and Win2D. The README is for people who use it. [docs/development.md](docs/development.md) covers building, testing, and releasing, and [docs/architecture.md](docs/architecture.md) covers how Zinc works inside. Read both before changing code, because every rule in them applies to agents too.
+Zinc is a terminal for Windows, a WinUI 3 app in C# (.NET 10, Windows App SDK 2.5, unpackaged and self-contained) built on libghostty-vt, ConPTY, and Win2D. The README is for people who use it. [docs/development.md](docs/development.md) covers building and testing, and [docs/architecture.md](docs/architecture.md) covers how Zinc works inside. Read both before changing code, because every rule in them applies to agents too.
 
 ## Rules for agents
 
-- **Before changing an area, read its section of `docs/architecture.md`.** When your change makes that section wrong, fix it in the same commit. The same goes for `docs/development.md` when you change the build, the scripts, the tests, or the release.
+- **Before changing an area, read its section of `docs/architecture.md`.** When your change makes that section wrong, fix it in the same commit. The same goes for `docs/development.md` when you change the build, scripts, or tests. For packaging, updates, or publishing, read [docs/releasing.md](docs/releasing.md) and keep it current too.
 - **Keep logic out of windows and controls.** Code that can be tested without a window goes in `Zinc.Core` with a test, and Core never names a WinUI, `Windows.UI`, or Win2D type (`docs/architecture.md`, "What goes in Core").
 - **Before you say a change is done**, run `dotnet build Zinc.slnx --no-incremental` with 0 warnings, then `dotnet test`. `dotnet test` doesn't build the app, so it can pass with a compile error in `src/Zinc`. When you check the app itself, make sure the `zinc.exe` and `Zinc.Core.dll` you launched are fresh from that build.
 - **Set `ZINC_CONFIG` on every run of Zinc you start**, pointing at a scratch file. Without it, a dev build opens a window inside the installed Zinc instead of running, and it reads and writes the real config.
@@ -15,8 +15,8 @@ Zinc is a terminal for Windows, a WinUI 3 app in C# (.NET 10, Windows App SDK 2.
 - **Screenshots are downscaled when you look at them.** Before calling something a rendering defect (a gap, a misaligned line), crop and upscale it or scan the pixels.
 - **Ask a person about what you can't test**: hover, the pointer's shape (captures leave the pointer out), real mouse clicks, and real key presses with modifiers. The key-to-action map is unit-tested, but whether a key reaches Zinc needs someone at the keyboard.
 - **Say which settings combinations you tested.** When a change touches layout or the window's chrome, test the defaults and the settings that change the chrome (`docs/development.md`, "Testing").
-- **Text in the product follows `docs/ux-writing.md`**, so read it before writing any. Its punctuation rules are the ones most often missed: no semicolons, and a colon only before a list, between a label and its value, or in a reset arrow's tooltip ("Back to the default: no shaders").
-- **The README, the docs, the changelog, comments, and commit messages follow `docs/writing.md`**, which shares those punctuation rules and says how much voice each kind of text gets.
+- Before changing text in the app or `zn` output, read `docs/ux-writing.md`.
+- Before writing the README, documentation, release notes, code comments, or commit messages, read the relevant sections of `docs/writing.md`.
 
 ## Issues and pull requests
 

@@ -6,7 +6,9 @@ namespace Zinc.Pty;
 /// <summary>
 /// ConPTY's win32 input mode, which ConPTY asks the terminal for with <c>CSI ? 9001 h</c> when it starts. In this mode
 /// a terminal may send a key as a console input record, <c>CSI Vk ; Sc ; Uc ; Kd ; Cs ; Rc _</c>, instead of as VT
-/// input. Zinc sends ordinary VT input, and uses records only where ConPTY would misread that input otherwise.
+/// input. A program that reads console records gets its keys as records from libghostty's encoder
+/// (<c>TerminalSession.EncodeKeyPress</c>). Everything else goes as ordinary VT input, and this class turns it into
+/// records only where ConPTY would misread it otherwise.
 /// </summary>
 /// <remarks>
 /// <para>ConPTY reads a cursor position report (<c>CSI row ; col R</c>) as F3 with modifiers, because xterm encodes

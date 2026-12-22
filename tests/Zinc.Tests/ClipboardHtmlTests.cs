@@ -46,6 +46,21 @@ public class ClipboardHtmlTests
     }
 
     [Fact]
+    public void OnlyWebEmailAndFileLinksKeepTheirAddress()
+    {
+        static string Link(string uri, string text) => $"\e]8;;{uri}\e\\{text}\e]8;;\e\\";
+        var html = CopyAsHtml(
+            $"{Link("https://example.com/über", "web")} {Link("javascript:alert(1)", "js")} " +
+            $"{Link("mailto:me@example.com", "mail")} {Link("file:///C:/notes.txt", "file")}", 15, 0)!;
+
+        Assert.Contains("href=\"https://example.com/%C3%BCber\"", html);
+        Assert.Contains("href=\"mailto:me@example.com\"", html);
+        Assert.Contains("href=\"file:///C:/notes.txt\"", html);
+        Assert.DoesNotContain("javascript:", html);
+        Assert.Contains("js</a>", html); // the link's text stays, without its address
+    }
+
+    [Fact]
     public void TextIsEscapedAndNothingSelectedIsNull()
     {
         Assert.Contains("&lt;a&amp;b&gt;", CopyAsHtml("<a&b> end", 9, 0));

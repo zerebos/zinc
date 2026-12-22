@@ -5,7 +5,7 @@ namespace Zinc;
 /// <summary>The welcome page's two ways of working.</summary>
 public enum WorkStyle
 {
-    /// <summary>Tabs on top, one terminal per tab (like Windows Terminal).</summary>
+    /// <summary>Tabs on top, with splits but no tabs inside panes.</summary>
     Simple,
 
     /// <summary>Workspaces (in a sidebar, or on top), each with its own tabs and splits.</summary>
@@ -16,14 +16,25 @@ public enum WorkStyle
 /// <param name="Scheme">A color scheme's name, or null to keep Zinc's own colors.</param>
 /// <param name="FontFamily">Null keeps the default (the bundled Cascadia Mono NF).</param>
 /// <param name="DefaultProfile">A profile id, or null to keep the first one.</param>
-/// <param name="ToastWhenDone">A Windows notification (too) when a long command finishes out of view, or null when not asked.</param>
+/// <param name="Style">Null keeps a layout that neither preset represents.</param>
+/// <param name="ToastWhenDone">True for a Windows notification, false for a taskbar flash, or null to keep the current mode.</param>
 /// <param name="PaneStyle">Compact or Cards, or null to leave the pane settings as they are (a mix of your own).</param>
-public sealed record WelcomeChoices(WorkStyle Style, WorkspaceTabs WorkspacesOn, string? Scheme, string? FontFamily, string? DefaultProfile,
+public sealed record WelcomeChoices(WorkStyle? Style, WorkspaceTabs WorkspacesOn, string? Scheme, string? FontFamily, string? DefaultProfile,
     bool? ToastWhenDone = null, PaneStyleKind? PaneStyle = null);
 
 /// <summary>Writes the welcome page's choices into config.toml.</summary>
 public static class FirstRun
 {
+    public static WorkStyle? StyleFor(Config config) =>
+        config.PaneTabs ? WorkStyle.Workspaces : config.WorkspaceTabs == WorkspaceTabs.Top ? WorkStyle.Simple : null;
+
+    public static bool? ToastFor(NotifyMode mode) => mode switch
+    {
+        NotifyMode.Badge => false,
+        NotifyMode.Toast => true,
+        _ => null,
+    };
+
     /// <summary>
     /// What a new config file starts with (kept short, because the website's reference has every setting). The first
     /// line points editors that read <c>#:schema</c> (Taplo, in Even Better TOML) at the config schema, so they complete
@@ -31,8 +42,10 @@ public static class FirstRun
     /// </summary>
     public const string Template =
         "#:schema " + ConfigSchema.Url + "\n" +
-        "# Zinc's settings. Changes apply when you save, and zincterminal.dev/docs/config lists every setting.\n" +
-        "# To reopen the welcome page, run Welcome from the command palette (Ctrl+Shift+P).\n";
+        "# Zinc reloads this file whenever you save it.\n" +
+        "# Config reference: https://zincterminal.dev/docs/config\n" +
+        "#\n" +
+        "# To reopen the welcome page, press Ctrl+Shift+P and choose \"Welcome\".\n";
 
     /// <summary>
     /// <paramref name="text"/> (the current config, or null for a new one) with the choices set,
@@ -44,13 +57,18 @@ public static class FirstRun
         text ??= Template;
         var global = current?.Global;
         var workspaces = choices.Style == WorkStyle.Workspaces;
-        var tabs = workspaces && choices.WorkspacesOn == WorkspaceTabs.Left ? WorkspaceTabs.Left : WorkspaceTabs.Top;
-        if (global == null || global.WorkspaceTabs != tabs)
+        var tabs = choices.Style switch
+        {
+            WorkStyle.Simple => WorkspaceTabs.Top,
+            WorkStyle.Workspaces => choices.WorkspacesOn,
+            _ => global?.WorkspaceTabs ?? choices.WorkspacesOn,
+        };
+        if (choices.Style != null && (global == null || global.WorkspaceTabs != tabs))
         {
             text = ConfigEditor.Set(text, ["window", "workspace-tabs"], tabs == WorkspaceTabs.Left ? "left" : "top");
         }
 
-        if (global == null || global.PaneTabs != workspaces)
+        if (choices.Style != null && (global == null || global.PaneTabs != workspaces))
         {
             text = ConfigEditor.Set(text, ["window", "pane-tabs"], workspaces);
             text = ConfigEditor.Remove(text, ["window", "tab-groups"]); // its old name (ConfigFile.RenamedKeys) would be read too
@@ -70,18 +88,11 @@ public static class FirstRun
                 : ConfigEditor.Remove(text, ["font", "family"]);
         }
 
-        // Notifications: "toast" (a "toast-always" already there counts), else the default dot.
-        if (choices.ToastWhenDone is { } toast)
+        if (choices.ToastWhenDone is { } toast && (global == null || ToastFor(global.NotifyCommandFinished) != toast))
         {
-            var toasting = global?.NotifyCommandFinished is NotifyMode.Toast or NotifyMode.ToastAlways;
-            if (toast && !toasting)
-            {
-                text = ConfigEditor.Set(text, ["notify", "command-finished"], "toast");
-            }
-            else if (!toast && (toasting || global == null))
-            {
-                text = ConfigEditor.Remove(text, ["notify", "command-finished"]);
-            }
+            text = toast
+                ? ConfigEditor.Set(text, ["notify", "command-finished"], "toast")
+                : ConfigEditor.Remove(text, ["notify", "command-finished"]);
         }
 
         // A pane style sets its five settings. The default style's values are the defaults, so it removes them.

@@ -33,7 +33,11 @@ internal sealed partial class SettingsWindow
         _cards[(null, card.Key)] = (built, built); // going to it focuses the card's first control
         if (card.Id == SettingsCardId.SettingsBackup)
         {
-            BackupStatus(); // the last export or import's outcome goes under its card, on About and in search results
+            BackupStatus(); // the last export or import's outcome goes under its card, on General and in search results
+        }
+        else if (card.Id == SettingsCardId.Benchmark && _lastBenchmark is { } report)
+        {
+            _page.Children.Add(BenchmarkResults(report));
         }
         return built;
     }
@@ -52,6 +56,7 @@ internal sealed partial class SettingsWindow
         SettingsCardId.DebugLogFile => LogFileCard(),
         SettingsCardId.CrashLog => CrashLogCard(),
         SettingsCardId.Memory => MemoryCard(),
+        SettingsCardId.Benchmark => BenchmarkCard(),
     };
 #pragma warning restore CS8524
 

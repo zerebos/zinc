@@ -57,10 +57,39 @@ public static class PasteCheck
         return warnLarge && Encoding.UTF8.GetByteCount(text) > LargeBytes ? PasteConcern.Large : null;
     }
 
-    /// <summary>How many lines <paramref name="text"/> is (a final line break doesn't start another).</summary>
+    /// <summary>How many lines the paste contains. A final line break doesn't start another.</summary>
     public static int Lines(string text)
     {
-        var lines = text.Replace("\r\n", "\n").Split('\n', '\r');
-        return lines[^1].Length == 0 ? Math.Max(1, lines.Length - 1) : lines.Length;
+        var count = 1;
+        for (var i = 0; i < text.Length - 1; i++)
+        {
+            if (text[i] == '\n' || (text[i] == '\r' && text[i + 1] != '\n'))
+            {
+                count++;
+            }
+        }
+
+        return count;
+    }
+
+    public static string LargeTitle(string text) => $"Paste {Encoding.UTF8.GetByteCount(text):N0} bytes?";
+
+    /// <summary>Keep the preview separate from the text that will be pasted or sent.</summary>
+    public static (string Text, string? Note) Preview(string text, int maxLines, int maxChars = int.MaxValue)
+    {
+        var lines = Lines(text);
+        var shown = text.Replace("\r\n", "\n").Replace('\r', '\n');
+        if (lines > maxLines)
+        {
+            shown = string.Join('\n', shown.Split('\n', maxLines + 1).Take(maxLines));
+        }
+
+        if (shown.Length > maxChars)
+        {
+            var end = char.IsHighSurrogate(shown[maxChars - 1]) ? maxChars - 1 : maxChars;
+            return (shown[..end], "Only the beginning of the text is shown.");
+        }
+
+        return (shown, lines > maxLines ? $"Showing the first {maxLines} of {lines} lines." : null);
     }
 }

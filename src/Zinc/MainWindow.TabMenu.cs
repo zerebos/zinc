@@ -34,7 +34,7 @@ public sealed partial class MainWindow
         colors.Items.Add(new MenuFlyoutSeparator());
         colors.Items.Add(new MenuFlyoutItem { Text = "No color", Command = Run(() => SetTabColor(tab, null)) });
         menu.Items.Add(colors);
-        menu.Items.Add(Item("Workspace icon…", ((char)0xE8B9).ToString(), null, () => ShowIconPicker(tab)));
+        menu.Items.Add(Item("Change workspace icon…", ((char)0xE8B9).ToString(), null, () => ShowIconPicker(tab)));
 
         // The workspace's folder. What's set shows on the first line, and Clear is enabled only while there's one.
         var folder = new MenuFlyoutSubItem { Text = "Workspace folder", Icon = Glyph(((char)0xE8B7).ToString()) };
@@ -64,9 +64,17 @@ public sealed partial class MainWindow
         split.Items.Add(Item("Split down", null, Shortcut(new ActionInvocation(TerminalAction.SplitPane, Direction: PaneDirection.Down)), () => SplitFocused(tab, PaneDirection.Down)));
         split.Items.Add(Item("Duplicate pane", null, Shortcut(TerminalAction.DuplicatePane), () =>
             HandleAction(new ActionInvocation(TerminalAction.DuplicatePane), tab, tab.Active)));
-        split.Items.Add(new MenuFlyoutSeparator());
-        split.Items.Add(Item("Move pane to new workspace", null, null, () => MovePaneToNewTab(tab, tab.Active)));
-        split.Items.Add(Item("Move pane to new window", null, null, () => MovePaneToNewWindow(tab, tab.Active)));
+        var separator = new MenuFlyoutSeparator();
+        var moveToWorkspace = Item("Move pane to new workspace", null, null, () => MovePaneToNewTab(tab, tab.Active));
+        var moveToWindow = Item("Move pane to new window", null, null, () => MovePaneToNewWindow(tab, tab.Active));
+        split.Items.Add(separator);
+        split.Items.Add(moveToWorkspace);
+        split.Items.Add(moveToWindow);
+        menu.Opening += (_, _) =>
+        {
+            var visibility = tab.Workspace.Layout.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
+            separator.Visibility = moveToWorkspace.Visibility = moveToWindow.Visibility = visibility;
+        };
         menu.Items.Add(split);
 
         menu.Items.Add(Item("Save tab text…", "", null, () => _ = ExportText(tab)));
@@ -75,7 +83,7 @@ public sealed partial class MainWindow
 
         menu.Items.Add(new MenuFlyoutSeparator());
         menu.Items.Add(Item("Close other workspaces", null, null, () => CloseWorkspaces(AllTabs().Where(t => t != tab))));
-        menu.Items.Add(Item("Close workspaces to the right", null, null, () =>
+        menu.Items.Add(Item(Actions.CloseFollowingWorkspaces(_workspaceList != null), null, null, () =>
             CloseWorkspaces(AllTabs().SkipWhile(t => t != tab).Skip(1))));
         menu.Items.Add(Item("Close workspace", "", null, () => CloseWorkspace(tab)));
 
@@ -116,7 +124,7 @@ public sealed partial class MainWindow
     private async void CloseWorkspaces(IEnumerable<WorkspaceTab> tabs)
     {
         var list = tabs.ToList();
-        if (!await ConfirmClose(list.SelectMany(t => t.Workspace.Tabs).ToList(), list.Count == 1 ? "workspace" : "workspaces"))
+        if (!await ConfirmClose(list.SelectMany(t => t.Workspace.Tabs).ToList(), list.Count == 1 ? "workspace" : "workspaces", workspaces: list.Count))
         {
             return;
         }
@@ -282,26 +290,32 @@ public sealed partial class MainWindow
 
     // ---- export ----
 
-    private async Task ExportText(WorkspaceTab tab)
+    // Keep the original output for retries even if the active tab changes or closes.
+    private Task ExportText(WorkspaceTab tab) => SaveTabText(tab.Active.Control.ReadText());
+
+    private async Task SaveTabText(string text)
     {
-        var picker = new FileSavePicker { SuggestedFileName = "terminal", DefaultFileExtension = ".txt" };
-        picker.FileTypeChoices.Add("Text", [".txt"]);
-        // Unpackaged apps must tell the picker which window owns it.
-        WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(this));
+        SaveTextNotice.IsOpen = false;
+        RetrySaveTextButton.Command = null;
 
         try
         {
+            var picker = new FileSavePicker { SuggestedFileName = "terminal", DefaultFileExtension = ".txt" };
+            picker.FileTypeChoices.Add("Text", [".txt"]);
+            // Unpackaged apps must tell the picker which window owns it.
+            WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(this));
             var file = await picker.PickSaveFileAsync();
             if (file != null)
             {
-                await File.WriteAllTextAsync(file.Path, tab.Active.Control.ReadText());
+                await File.WriteAllTextAsync(file.Path, text);
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException)
         {
-            // A fire-and-forget task, so without this a failed save would vanish without a word.
-            Log.Crash("exporting text", ex);
-            ShowError(ex);
+            Log.Write($"couldn't save tab text: {ex.Message}");
+            SaveTextNotice.Message = ex.Message;
+            RetrySaveTextButton.Command = Run(() => _ = SaveTabText(text));
+            SaveTextNotice.IsOpen = true;
         }
     }
 }

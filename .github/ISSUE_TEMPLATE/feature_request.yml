@@ -1,24 +1,28 @@
 name: Feature request
-description: Something Zinc could do that it doesn't.
+description: Suggest a new feature or an improvement to Zinc.
 labels: [enhancement]
 body:
   - type: textarea
     id: problem
     attributes:
       label: What you're trying to do
-      description: The situation you're in and what gets in the way. This matters more than the solution, because there may be a better one.
+      description: What gets in the way today? A specific example helps me understand where Zinc falls short.
     validations:
       required: true
   - type: textarea
     id: idea
     attributes:
       label: What you'd like Zinc to do
-      description: How you picture it working. If another terminal does it well, say which one and how.
+      description: How would you like it to work? If another terminal handles this well, feel free to share an example.
     validations:
       required: true
   - type: checkboxes
     id: pr
     attributes:
-      label: Working on it
+      label: Contributing
       options:
-        - label: I'd like to build this myself, once it's agreed.
+        - label: I'd like to work on this once we've agreed on an approach.
+  - type: markdown
+    attributes:
+      value: |
+        If AI wrote or substantially shaped this issue, [mention the tool and what it did](https://github.com/zerebos/zinc/blob/main/AI_POLICY.md#say-when-you-used-ai) in your description.

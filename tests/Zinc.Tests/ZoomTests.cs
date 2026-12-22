@@ -30,9 +30,8 @@ public class ZoomTests
     public void ZoomActionsAreFoundByFontSizeToo()
     {
         var titles = new[] { TerminalAction.ZoomIn, TerminalAction.ZoomOut, TerminalAction.ZoomReset, TerminalAction.Find };
-        var commands = titles.Select(a => new PaletteCommand(Actions.Title(a), null, () => { },
-            SearchWords: Actions.SearchWords(a))).ToList();
-        commands.Add(new PaletteCommand("Set font size", null, () => { }));
+        var commands = titles.Select(a => PaletteCommand.ForAction(a, null, () => { })).ToList();
+        commands.Add(new PaletteCommand("set-font-size", "Set font size", null, () => { }));
 
         var found = CommandFilter.Filter(commands, "font size").Select(m => m.Command.Title).ToList();
         Assert.Equal("Set font size", found[0]); // title matches first

@@ -389,6 +389,20 @@ public struct GhosttySizeReportSize
     public uint CellHeight;
 }
 
+/// <summary>
+/// A key as Windows reported it, for <see cref="KeyEncoderOption.Win32Input"/>. The encoder works out any field left at
+/// zero. Passed by value, with no size field.
+/// </summary>
+[StructLayout(LayoutKind.Sequential)]
+public struct GhosttyKeyEventWin32
+{
+    public ushort VirtualKey;
+    public ushort ScanCode; // the low byte only, with Extended for keys that have the 0xE0 prefix
+    public byte Extended;
+    public byte HasUnicodeChar; // whether UnicodeChar is set, or 0 for the encoder to work out the character
+    public ushort UnicodeChar; // 0 means the key typed nothing
+}
+
 [StructLayout(LayoutKind.Sequential)]
 public struct GhosttyMousePosition
 {
@@ -676,6 +690,7 @@ public enum CellWide : int
 public enum KeyEncoderOption : int
 {
     KittyFlags = 6,
+    Win32Input = 9, // a bool, which ghostty_key_encoder_set_from_terminal turns off again
 }
 
 public enum MouseEncoderOption : int
@@ -877,6 +892,9 @@ public static unsafe partial class Native
     [LibraryImport(Lib, EntryPoint = "ghostty_key_encoder_free")]
     public static partial void KeyEncoderFree(nint encoder);
 
+    [LibraryImport(Lib, EntryPoint = "ghostty_key_encoder_set")]
+    public static partial GhosttyResult KeyEncoderSet(nint encoder, KeyEncoderOption option, void* value);
+
     [LibraryImport(Lib, EntryPoint = "ghostty_key_encoder_set_from_terminal")]
     public static partial GhosttyResult KeyEncoderSetFromTerminal(nint encoder, nint terminal);
 
@@ -906,6 +924,10 @@ public static unsafe partial class Native
 
     [LibraryImport(Lib, EntryPoint = "ghostty_key_event_set_unshifted_codepoint")]
     public static partial GhosttyResult KeyEventSetUnshiftedCodepoint(nint keyEvent, uint codepoint);
+
+    /// <summary>Copies <paramref name="win32"/> into the event. A zeroed struct clears what an earlier call set. New in 1.1.</summary>
+    [LibraryImport(Lib, EntryPoint = "ghostty_key_event_set_win32")]
+    public static partial GhosttyResult KeyEventSetWin32(nint keyEvent, GhosttyKeyEventWin32 win32);
 
     // ---- mouse encoding ----
     [LibraryImport(Lib, EntryPoint = "ghostty_mouse_encoder_new")]

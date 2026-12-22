@@ -17,7 +17,7 @@ namespace Zinc;
 /// <summary>
 /// The welcome page: shown instead of a terminal on first launch (no config file yet), and later
 /// from the palette (Welcome). Asks how you like to work (Simple puts tabs on top, and Workspaces puts them in a
-/// sidebar or on top), how panes look (Compact or Cards), colors and font (previewed), and the default shell. Then it
+/// sidebar or on top), how panes look (Compact or Cards), colors and font, the default profile, and notifications. Then it
 /// raises <see cref="Finished"/> with the answers (null if it was skipped or closed) for App to write into config.toml.
 /// It's a window of its own, because its layout choice decides how the main window is built.
 /// </summary>
@@ -26,18 +26,18 @@ internal sealed partial class WelcomeWindow : Window
     private const string BundledFontLabel = BundledFonts.Family + " (included)";
 
     private readonly ConfigFile _config;
-    private WorkStyle _style;
+    private WorkStyle? _style;
     private WorkspaceTabs _workspacesOn = WorkspaceTabs.Left;
     private string? _scheme;   // the scheme, or with _follow the dark side
     private bool _follow;      // follow light and dark mode, with _light in light mode and _scheme in dark
     private string? _light;
-    private bool _toast;       // a Windows notification when a long command finishes out of view
+    private bool? _toast;
     private string? _font;
     private string? _profile;
     private bool _finished;
 
     private PaneStyleKind? _paneStyle; // null means a mix of your own, which is left alone
-    private readonly Button _simpleCard, _workspacesCard, _compactCard, _cardsCard;
+    private readonly Border _simpleRing, _workspacesRing, _compactRing, _cardsRing;
     private readonly StackPanel _workspacesOnRow;
     private readonly Border _preview = new() { CornerRadius = new CornerRadius(8), Padding = new Thickness(14, 12, 14, 12) };
     private readonly RichTextBlock _previewText = new() { FontSize = 13, IsTextSelectionEnabled = false };
@@ -75,7 +75,7 @@ internal sealed partial class WelcomeWindow : Window
         // Start from what's in force. On first run, start with workspaces in the sidebar, because that's Zinc
         // at its most itself, and Simple is one click away.
         var global = config.Global;
-        _style = firstRun || global.PaneTabs || global.WorkspaceTabs == WorkspaceTabs.Left ? WorkStyle.Workspaces : WorkStyle.Simple;
+        _style = firstRun ? WorkStyle.Workspaces : FirstRun.StyleFor(global);
         _workspacesOn = firstRun || global.WorkspaceTabs == WorkspaceTabs.Left ? WorkspaceTabs.Left : WorkspaceTabs.Top;
         _font = global.FontFamily == BundledFonts.Family ? null : global.FontFamily;
         _scheme = config.SchemeName ?? ThemeLibrary.ZincPair; // no scheme means use Zinc's own pair, which follows light and dark mode
@@ -84,14 +84,14 @@ internal sealed partial class WelcomeWindow : Window
             (_follow, _light, _scheme) = (true, light, dark);
         }
 
-        _toast = !firstRun && global.NotifyCommandFinished is NotifyMode.Toast or NotifyMode.ToastAlways;
+        _toast = FirstRun.ToastFor(global.NotifyCommandFinished);
         _profile = config.DefaultProfile.Id;
         var paneStyle = firstRun ? PaneStyle.Default : PaneStyle.Of(config.ValueOf);
         _paneStyle = paneStyle == PaneStyleKind.Custom ? null : paneStyle;
 
         FrameworkElement style, panes;
-        (style, _simpleCard, _workspacesCard, _workspacesOnRow) = StylePage();
-        (panes, _compactCard, _cardsCard) = PanesPage();
+        (style, _simpleRing, _workspacesRing, _workspacesOnRow) = StylePage();
+        (panes, _compactRing, _cardsRing) = PanesPage();
         _pages = [style, panes, LookPage(), ShellPage()];
 
         // Header, the page (scrolls if the window is small), footer pinned at the bottom.
@@ -220,20 +220,15 @@ internal sealed partial class WelcomeWindow : Window
 
     // ------------------------------------------------------------ how you work
 
-    private (FrameworkElement Page, Button Simple, Button Workspaces, StackPanel OnRow) StylePage()
+    private (FrameworkElement Page, Border Simple, Border Workspaces, StackPanel OnRow) StylePage()
     {
-        var simple = Card("Simple", "Tabs along the top, one terminal each.", Mockup(sidebar: false, panes: false));
-        var workspaces = Card("Workspaces", "Workspaces in a sidebar, each with its own tabs and splits. Good for juggling projects.",
+        var simple = Card("Simple", "Tabs along the top. Split a tab to see multiple terminals side by side.", Mockup(sidebar: false, panes: false));
+        var workspaces = Card("Workspaces", "Group terminals by project. Each workspace can have multiple panes, each with its own tabs.",
             Mockup(sidebar: true, panes: true));
         simple.Click += (_, _) => { _style = WorkStyle.Simple; ShowStyle(); };
         workspaces.Click += (_, _) => { _style = WorkStyle.Workspaces; ShowStyle(); };
 
-        var cards = new Grid { ColumnSpacing = 16 };
-        cards.ColumnDefinitions.Add(new ColumnDefinition());
-        cards.ColumnDefinitions.Add(new ColumnDefinition());
-        Grid.SetColumn(workspaces, 1);
-        cards.Children.Add(simple);
-        cards.Children.Add(workspaces);
+        var (cards, simpleRing, workspacesRing) = CardRow(simple, workspaces);
 
         // Where the workspaces go, which is the sidebar by default, or tabs along the top.
         var left = new RadioButton { Content = "In a sidebar", GroupName = "on", IsChecked = _workspacesOn == WorkspaceTabs.Left };
@@ -252,19 +247,50 @@ internal sealed partial class WelcomeWindow : Window
             Spacing = 12,
             Children =
             {
-                Note("A few choices to start with. Change them any time in Settings, or come back here with Ctrl+Shift+P, then \"Welcome\"."),
+                Note(_firstRun
+                    ? "Let's get a few things set up. You can change these later in Settings or reopen Welcome from the command palette (Ctrl+Shift+P)."
+                    : "New windows use the layout you choose here. Colors and fonts update when you save. Changing the default profile won't affect running terminals."),
                 new Border { Height = 8 },
                 SectionTitle("How do you like to work?"),
                 cards,
                 onRow,
             },
         };
-        if (!_firstRun)
+        if (_style == null)
         {
-            page.Children.Add(Note("How you work applies to windows opened from now on. Colors, font, and shell apply right away."));
+            var custom = Note("Your workspaces are in the sidebar with tabs inside panes turned off. Leave both layouts unselected to keep this setup.");
+            simple.Click += (_, _) => custom.Visibility = Visibility.Collapsed;
+            workspaces.Click += (_, _) => custom.Visibility = Visibility.Collapsed;
+            page.Children.Add(custom);
         }
 
-        return (page, simple, workspaces, onRow);
+        return (page, simpleRing, workspacesRing, onRow);
+    }
+
+    // WinUI replaces the button's border on hover and press. Overlay the ring so selection never resizes the content.
+    private static (Grid Row, Border Left, Border Right) CardRow(Button left, Button right)
+    {
+        var row = new Grid { ColumnSpacing = 16 };
+        row.ColumnDefinitions.Add(new ColumnDefinition());
+        row.ColumnDefinitions.Add(new ColumnDefinition());
+
+        Border Add(Button card, int column)
+        {
+            var ring = new Border
+            {
+                BorderBrush = (Brush)Application.Current.Resources["AccentFillColorDefaultBrush"],
+                BorderThickness = new Thickness(2),
+                CornerRadius = card.CornerRadius,
+                IsHitTestVisible = false,
+            };
+            Grid.SetColumn(card, column);
+            Grid.SetColumn(ring, column);
+            row.Children.Add(card);
+            row.Children.Add(ring);
+            return ring;
+        }
+
+        return (row, Add(left, 0), Add(right, 1));
     }
 
     /// <summary>A layout choice, which is a button (for the keyboard and screen readers) drawn as a card.</summary>
@@ -273,6 +299,8 @@ internal sealed partial class WelcomeWindow : Window
         var card = new Button
         {
             Padding = new Thickness(16),
+            BorderThickness = new Thickness(1),
+            BorderBrush = (Brush)Application.Current.Resources["CardStrokeColorDefaultBrush"],
             CornerRadius = new CornerRadius(8),
             HorizontalAlignment = HorizontalAlignment.Stretch,
             VerticalAlignment = VerticalAlignment.Stretch,
@@ -291,6 +319,7 @@ internal sealed partial class WelcomeWindow : Window
             },
         };
         AutomationProperties.SetName(card, title);
+        AutomationProperties.SetHelpText(card, text);
         return card;
     }
 
@@ -348,30 +377,21 @@ internal sealed partial class WelcomeWindow : Window
 
     private void ShowStyle()
     {
-        foreach (var (card, chosen) in new[] { (_simpleCard, _style == WorkStyle.Simple), (_workspacesCard, _style == WorkStyle.Workspaces) })
-        {
-            card.BorderThickness = new Thickness(chosen ? 2 : 1);
-            card.BorderBrush = (Brush)Application.Current.Resources[chosen ? "AccentFillColorDefaultBrush" : "CardStrokeColorDefaultBrush"];
-        }
-
+        _simpleRing.Opacity = _style == WorkStyle.Simple ? 1 : 0;
+        _workspacesRing.Opacity = _style == WorkStyle.Workspaces ? 1 : 0;
         _workspacesOnRow.Visibility = _style == WorkStyle.Workspaces ? Visibility.Visible : Visibility.Collapsed;
     }
 
     // ------------------------------------------------------------ how panes look
 
-    private (FrameworkElement Page, Button Compact, Button Cards) PanesPage()
+    private (FrameworkElement Page, Border Compact, Border Cards) PanesPage()
     {
         var compact = Card("Compact", SettingsWindow.PaneStyleDetail(PaneStyleKind.Compact), PanesMockup(cards: false));
-        var cards = Card("Cards", SettingsWindow.PaneStyleDetail(PaneStyleKind.Cards), PanesMockup(cards: true));
+        var cards = Card("Cards", "Panes have rounded corners and space between them. A ring marks the focused pane.", PanesMockup(cards: true));
         compact.Click += (_, _) => { _paneStyle = PaneStyleKind.Compact; ShowPanes(); };
         cards.Click += (_, _) => { _paneStyle = PaneStyleKind.Cards; ShowPanes(); };
 
-        var row = new Grid { ColumnSpacing = 16 };
-        row.ColumnDefinitions.Add(new ColumnDefinition());
-        row.ColumnDefinitions.Add(new ColumnDefinition());
-        Grid.SetColumn(cards, 1);
-        row.Children.Add(compact);
-        row.Children.Add(cards);
+        var (row, compactRing, cardsRing) = CardRow(compact, cards);
 
         var page = new StackPanel
         {
@@ -379,12 +399,11 @@ internal sealed partial class WelcomeWindow : Window
             Children =
             {
                 SectionTitle("How should panes look?"),
-                Note("When you split a workspace, or put several tabs in one pane."),
                 row,
-                Note("Mix the two in Settings > Layout > Panes: the gap, headers, their buttons, and how focus shows."),
+                Note("You can customize either style in Settings > Layout > Pane appearance."),
             },
         };
-        return (page, compact, cards);
+        return (page, compactRing, cardsRing);
     }
 
     /// <summary>
@@ -461,11 +480,8 @@ internal sealed partial class WelcomeWindow : Window
 
     private void ShowPanes()
     {
-        foreach (var (card, chosen) in new[] { (_compactCard, _paneStyle == PaneStyleKind.Compact), (_cardsCard, _paneStyle == PaneStyleKind.Cards) })
-        {
-            card.BorderThickness = new Thickness(chosen ? 2 : 1);
-            card.BorderBrush = (Brush)Application.Current.Resources[chosen ? "AccentFillColorDefaultBrush" : "CardStrokeColorDefaultBrush"];
-        }
+        _compactRing.Opacity = _paneStyle == PaneStyleKind.Compact ? 1 : 0;
+        _cardsRing.Opacity = _paneStyle == PaneStyleKind.Cards ? 1 : 0;
     }
 
     // ------------------------------------------------------------ colors and font
@@ -666,7 +682,7 @@ internal sealed partial class WelcomeWindow : Window
     private FrameworkElement ShellPage()
     {
         var shells = new ListView { SelectionMode = ListViewSelectionMode.Single, MaxHeight = 440 };
-        AutomationProperties.SetName(shells, "Default shell");
+        AutomationProperties.SetName(shells, "Default profile");
         foreach (var profile in _config.VisibleProfiles)
         {
             var row = new StackPanel
@@ -687,35 +703,42 @@ internal sealed partial class WelcomeWindow : Window
         shells.SelectedItem = shells.Items.OfType<StackPanel>().FirstOrDefault(r => (string)r.Tag == _profile) ?? shells.Items.FirstOrDefault();
         shells.SelectionChanged += (_, _) => _profile = (shells.SelectedItem as StackPanel)?.Tag as string;
 
-        // A long command that finishes out of view puts a dot on its tab either way. When Zinc is in the
-        // background, the taskbar button also flashes, or (toast) a Windows notification shows.
-        var flash = new RadioButton { Content = "Flash the taskbar button", GroupName = "done", IsChecked = !_toast };
-        var toast = new RadioButton { Content = "Show a Windows notification", GroupName = "done", IsChecked = _toast };
-        AutomationProperties.SetName(toast, "Show a Windows notification");
-        flash.Checked += (_, _) => _toast = false;
-        toast.Checked += (_, _) => _toast = true;
+        RadioButton AlertChoice(string label, bool? value)
+        {
+            var option = new RadioButton { Content = label, GroupName = "done", IsChecked = _toast == value };
+            option.Checked += (_, _) => _toast = value;
+            return option;
+        }
         var left = new StackPanel
         {
             Spacing = 12,
             Children =
             {
-                SectionTitle("Default shell"),
-                Note("New tabs open with this shell. The others stay a click away in the ▾ menu."),
+                SectionTitle("Default profile"),
+                Note("New windows and workspaces start with this profile. You can open another from the dropdown menu."),
                 shells,
             },
         };
+        var seconds = _config.Global.NotifyCommandFinishedAfter.TotalSeconds;
         var right = new StackPanel
         {
             Spacing = 12,
             Children =
             {
-                SectionTitle("When a long command finishes"),
-                Note("A command that ran 10 seconds or more puts a dot on its tab if you weren't looking. " +
-                     "If Zinc is in the background, also:"),
-                flash,
-                toast,
+                SectionTitle("When a command finishes"),
+                Note("If you're working in another window, how should Zinc let you know?"),
+                AlertChoice("Flash the taskbar button", false),
+                AlertChoice("Show a Windows notification", true),
             },
         };
+        if (_toast == null)
+        {
+            right.Children.Add(AlertChoice(_config.Global.NotifyCommandFinished == NotifyMode.Never
+                ? "Keep notifications off" : "Keep \"Always notify\"", null));
+        }
+        right.Children.Add(Note(seconds == 0
+            ? "Alerts also mark the tab with a dot."
+            : $"Alerts apply to commands that run for at least {seconds} {(seconds == 1 ? "second" : "seconds")}. Each alert also marks the tab with a dot."));
         var columns = new Grid { ColumnSpacing = 32 };
         columns.ColumnDefinitions.Add(new ColumnDefinition());
         columns.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(300) });

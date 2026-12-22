@@ -115,9 +115,9 @@ public sealed partial class MainWindow
 
     private void RunPaletteCommand(PaletteCommand command)
     {
-        if (command.Remember && !command.IsTab && _argument == null)
+        if (command.Id is { } id && _argument == null)
         {
-            App.Instance.RecentCommands.Note(command.Title);
+            App.Instance.RecentCommands.Note(id);
         }
 
         if (command.AsksArgument)
@@ -244,7 +244,7 @@ public sealed partial class MainWindow
                 ? CommandFilter.Filter(choices, query)
                 : query.Trim().Length == 0
                     ? []
-                    : [new PaletteMatch(new PaletteCommand(query.Trim(), "Enter", () => argument.Submit?.Invoke(query.Trim())), 0, [])];
+                    : [new PaletteMatch(new PaletteCommand(null, query.Trim(), "Enter", () => argument.Submit?.Invoke(query.Trim())), 0, [])];
         }
         else
         {
@@ -359,8 +359,7 @@ public sealed partial class MainWindow
         var commands = new List<PaletteCommand>();
         string? Keys(ActionInvocation action) => _keybindings.ShortcutFor(action);
         void Action(ActionInvocation action) =>
-            commands.Add(new PaletteCommand(Actions.Title(action), Keys(action), () => HandlePageAction(action, page),
-                SearchWords: Actions.SearchWords(action)));
+            commands.Add(PaletteCommand.ForAction(action, Keys(action), () => HandlePageAction(action, page)));
 
         if (App.Instance.ClosedWorkspaces.All.Count > 0)
         {
@@ -373,16 +372,16 @@ public sealed partial class MainWindow
         }
 
         Action(TerminalAction.NewWindow);
-        commands.Add(new PaletteCommand("Close page", Keys(TerminalAction.CloseTab), () => HandlePageAction(TerminalAction.CloseTab, page)));
+        commands.Add(new PaletteCommand("close-page", "Close page", Keys(TerminalAction.CloseTab), () => HandlePageAction(TerminalAction.CloseTab, page)));
         if (Tabs.TabItems.Count > 1)
         {
             Action(TerminalAction.NextTab);
             Action(TerminalAction.PreviousTab);
-            commands.Add(new PaletteCommand(Actions.Title(TerminalAction.TabSwitcher), Keys(TerminalAction.TabSwitcher), () =>
+            commands.Add(PaletteCommand.ForAction(TerminalAction.TabSwitcher, Keys(TerminalAction.TabSwitcher), () =>
             {
                 PaletteQuery.Text = TabPrefix;
                 PaletteQuery.SelectionStart = TabPrefix.Length;
-            }, AsksArgument: true));
+            }, asksArgument: true));
             Action(TerminalAction.NextAttention);
         }
 
@@ -399,22 +398,22 @@ public sealed partial class MainWindow
         Action(TerminalAction.QuitFresh);
         Action(TerminalAction.ReloadConfig);
         Action(TerminalAction.OpenSettings);
-        commands.Add(new PaletteCommand("Welcome", null, () => App.Instance.ShowWelcome(firstRun: false)));
+        commands.Add(new PaletteCommand("welcome", "Welcome", null, () => App.Instance.ShowWelcome(firstRun: false)));
 
         // Profiles start a workspace in the page's place (as picking one on the page does), or a window.
         var profiles = _config.VisibleProfiles.ToList();
         foreach (var profile in profiles)
         {
-            commands.Add(new PaletteCommand($"New workspace: {profile.Name}", null,
-                () => StartWorkspace(page, new StartChoice(profile, null, null, StartLayout.One, null, null, false)), Icon: profile));
-            commands.Add(new PaletteCommand($"New window: {profile.Name}", null, () => App.Instance.OpenWindow(profile), Icon: profile));
+            commands.Add(PaletteCommand.ForProfile(TerminalAction.NewWorkspace, profile, null,
+                () => StartWorkspace(page, new StartChoice(profile, null, null, StartLayout.One, null, null, false))));
+            commands.Add(PaletteCommand.ForProfile(TerminalAction.NewWindow, profile, null, () => App.Instance.OpenWindow(profile)));
         }
 
         foreach (var t in AllTabs())
         {
             var target = t;
-            commands.Add(new PaletteCommand($"Go to workspace: {t.Header.Title}", null,
-                () => Tabs.SelectedItem = target.Item, Remember: false, Icon: target.Active.Profile));
+            commands.Add(new PaletteCommand(null, $"Go to workspace: {t.Header.Title}", null,
+                () => Tabs.SelectedItem = target.Item, Icon: target.Active.Profile));
         }
 
         commands.AddRange(TabSwitcherCommands());
@@ -430,17 +429,15 @@ public sealed partial class MainWindow
         string? Keys(ActionInvocation action) => _keybindings.ShortcutFor(action);
 
         // Titles come from the action registry, shortcuts from the current bindings.
-        void Action(ActionInvocation action)
+        void Action(ActionInvocation action, string? title = null)
         {
             if (!(_quick && NotInQuickTerminal(action.Action)))
             {
-                commands.Add(new PaletteCommand(Actions.Title(action, _config.Global.PaneTabs), Keys(action), () => pane.Invoke(action),
-                    SearchWords: Actions.SearchWords(action)));
+                commands.Add(PaletteCommand.ForAction(action, Keys(action), () => pane.Invoke(action), _config.Global.PaneTabs, title));
             }
         }
 
-        void Custom(string title, Action run, string? keys = null) =>
-            commands.Add(new PaletteCommand(title, keys, run));
+        void Custom(string id, string title, Action run) => commands.Add(new PaletteCommand(id, title, null, run));
 
         // Tabs (terminals), workspaces (title-bar tabs) and windows.
         if (_config.Global.PaneTabs)
@@ -458,44 +455,55 @@ public sealed partial class MainWindow
         {
             Action(TerminalAction.ReopenWindow);
         }
-        Action(TerminalAction.DuplicateTab);
-        Action(TerminalAction.CloseTab);
-        Custom("Close workspace", () => CloseWorkspace(tab));
-        Custom("Move workspace to new window", () => MoveToNewWindow(tab));
-        if (tab.Workspace.Tabs.Count() > 1)
+        if (!_quick)
         {
-            Custom("Move tab to new workspace", () => MoveTabToNewWorkspace(tab, tab.Active));
-            Custom("Move tab to new window", () => MoveTabToNewWindow(tab, tab.Active));
+            Action(TerminalAction.DuplicateTab);
+            Action(TerminalAction.CloseTab);
+            Custom("close-workspace", "Close workspace", () => CloseWorkspace(tab));
+            Custom("move-workspace-to-new-window", "Move workspace to new window", () => MoveToNewWindow(tab));
+            if (tab.Workspace.Tabs.Count() > 1)
+            {
+                Custom("move-tab-to-new-workspace", "Move tab to new workspace", () => MoveTabToNewWorkspace(tab, tab.Active));
+                Custom("move-tab-to-new-window", "Move tab to new window", () => MoveTabToNewWindow(tab, tab.Active));
+            }
         }
 
         if (tab.Workspace.Layout.Count > 1)
         {
-            Custom("Move pane to new workspace", () => MovePaneToNewTab(tab, tab.Active));
-            Custom("Move pane to new window", () => MovePaneToNewWindow(tab, tab.Active));
+            if (!_quick)
+            {
+                Custom("move-pane-to-new-workspace", "Move pane to new workspace", () => MovePaneToNewTab(tab, tab.Active));
+            }
+            Custom("move-pane-to-new-window", "Move pane to new window", () => MovePaneToNewWindow(tab, tab.Active));
         }
 
-        commands.Add(new PaletteCommand("Workspace icon…", null, () => AskWorkspaceIcon(tab), AsksArgument: true));
-        commands.Add(new PaletteCommand("Workspace folder…", null, () => AskWorkspaceFolder(tab), AsksArgument: true));
-        if (tab.Folder != null)
+        if (!_quick)
         {
-            Custom("Clear workspace folder", () => ClearWorkspaceFolder(tab));
+            commands.Add(new PaletteCommand("change-workspace-icon", "Change workspace icon…", null, () => AskWorkspaceIcon(tab), AsksArgument: true));
+            commands.Add(new PaletteCommand("set-workspace-folder", "Set workspace folder…", null, () => AskWorkspaceFolder(tab), AsksArgument: true));
+            if (tab.Folder != null)
+            {
+                Custom("clear-workspace-folder", "Clear workspace folder", () => ClearWorkspaceFolder(tab));
+            }
+
+            Custom("close-other-workspaces", "Close other workspaces", () => CloseWorkspaces(AllTabs().Where(t => t != tab)));
+            Custom("close-following-workspaces", Actions.CloseFollowingWorkspaces(_workspaceList != null),
+                () => CloseWorkspaces(AllTabs().SkipWhile(t => t != tab).Skip(1)));
+            Action(TerminalAction.NextTab);
+            Action(TerminalAction.PreviousTab);
+            // From the palette, "Go to tab…" turns the palette itself into the tab switcher ("@"). Run
+            // as an action, it would close the palette, and reopening the palette would lose to the focus going back.
+            commands.Add(PaletteCommand.ForAction(TerminalAction.TabSwitcher, Keys(TerminalAction.TabSwitcher), () =>
+            {
+                PaletteQuery.Text = TabPrefix;
+                PaletteQuery.SelectionStart = TabPrefix.Length;
+            }, asksArgument: true));
+            Action(TerminalAction.NextAttention);
+            Custom("rename-workspace", "Rename workspace…", () => ShowRename(tab));
+            Custom("rename-tab", "Rename tab…", () => ShowRenameTab(tab, tab.Active, TabAnchor(tab, tab.Active)));
+            Custom("save-tab-text", "Save tab text…", () => _ = ExportText(tab));
         }
 
-        Custom("Close other workspaces", () => CloseWorkspaces(AllTabs().Where(t => t != tab)));
-        Custom("Close workspaces to the right", () => CloseWorkspaces(AllTabs().SkipWhile(t => t != tab).Skip(1)));
-        Action(TerminalAction.NextTab);
-        Action(TerminalAction.PreviousTab);
-        // From the palette, "Go to tab…" turns the palette itself into the tab switcher ("@"). Run
-        // as an action, it would close the palette, and reopening the palette would lose to the focus going back.
-        commands.Add(new PaletteCommand(Actions.Title(TerminalAction.TabSwitcher), Keys(TerminalAction.TabSwitcher), () =>
-        {
-            PaletteQuery.Text = TabPrefix;
-            PaletteQuery.SelectionStart = TabPrefix.Length;
-        }, AsksArgument: true));
-        Action(TerminalAction.NextAttention);
-        Custom("Rename workspace…", () => ShowRename(tab));
-        Custom("Rename tab…", () => ShowRenameTab(tab, tab.Active, TabAnchor(tab, tab.Active)));
-        Custom("Save tab text…", () => _ = ExportText(tab));
         commands.AddRange(ArgumentCommands(tab));
         Action(TerminalAction.NewWindow);
         if (_workspaceList != null)
@@ -511,10 +519,10 @@ public sealed partial class MainWindow
         Action(TerminalAction.QuitFresh);
         Action(TerminalAction.ReloadConfig);
         Action(TerminalAction.OpenSettings);
-        Custom("Welcome", () => App.Instance.ShowWelcome(firstRun: false));
+        Custom("welcome", "Welcome", () => App.Instance.ShowWelcome(firstRun: false));
         if (Log.Enabled && !PointerTrace.Running)
         {
-            Custom("Trace the pointer (15 s)", App.Instance.TracePointer); // diagnostics for a flickering pointer shape
+            Custom("trace-the-pointer", "Trace the pointer (15 s)", App.Instance.TracePointer); // diagnostics for a flickering pointer shape
         }
 
         // Panes.
@@ -523,12 +531,12 @@ public sealed partial class MainWindow
         Action(TerminalAction.DuplicatePane);
         if (tab.Workspace.Layout.Count > 1)
         {
-            Action(TerminalAction.MaximizePane);
+            Action(TerminalAction.MaximizePane, Actions.MaximizePaneTitle(tab.Workspace.Maximized == tab.Workspace.ActiveGroup));
         }
 
         if (tab.Workspace.Layout.Count > 1 || tab.Workspace.ActiveGroup.Tabs.Count > 1)
         {
-            Action(TerminalAction.CloseGroup); // (otherwise it's "Close tab")
+            Action(TerminalAction.CloseGroup, Actions.ClosePaneTitle(tab.Workspace.ActiveGroup.Tabs.Count));
         }
 
         foreach (var (name, direction) in new[]
@@ -563,21 +571,33 @@ public sealed partial class MainWindow
         for (var i = 0; i < profiles.Count; i++)
         {
             var profile = profiles[i];
-            void ForProfile(string title, Action run, string? keys = null) =>
-                commands.Add(new PaletteCommand(title, keys, run, Icon: profile));
+            void ForProfile(ActionInvocation action, Action run, string? keys = null) =>
+                commands.Add(PaletteCommand.ForProfile(action, profile, keys, run));
             var command = ShellResolver.ForProfile(profile.Config);
             var dir = profile.Config.ResolveWorkingDirectory();
-            if (group != null)
+            if (!_quick)
             {
-                ForProfile($"New tab: {profile.Name}", () => NewTabInGroup(tab, group, profile),
-                    ShortcutForProfile(profile, i));
+                if (group != null)
+                {
+                    ForProfile(TerminalAction.NewTab, () => NewTabInGroup(tab, group, profile), ShortcutForProfile(profile, i));
+                }
+
+                ForProfile(TerminalAction.NewWorkspace, () => OpenTab(profile, command, dir),
+                    group == null ? ShortcutForProfile(profile, i) : null);
+            }
+            ForProfile(new(TerminalAction.SplitPane, Direction: PaneDirection.Right), () => SplitWith(tab, PaneDirection.Right, profile));
+            ForProfile(new(TerminalAction.SplitPane, Direction: PaneDirection.Down), () => SplitWith(tab, PaneDirection.Down, profile));
+            ForProfile(TerminalAction.NewWindow, () => App.Instance.OpenWindow(profile));
+        }
+
+        if (_quick)
+        {
+            if (HasQuickSize())
+            {
+                Custom("reset-quick-terminal-size", "Reset quick terminal size", ResetQuickSize);
             }
 
-            ForProfile($"New workspace: {profile.Name}", () => OpenTab(profile, command, dir),
-                group == null ? ShortcutForProfile(profile, i) : null);
-            ForProfile($"Split right: {profile.Name}", () => SplitWith(tab, PaneDirection.Right, profile));
-            ForProfile($"Split down: {profile.Name}", () => SplitWith(tab, PaneDirection.Down, profile));
-            ForProfile($"New window: {profile.Name}", () => App.Instance.OpenWindow(profile));
+            return commands;
         }
 
         // Open workspaces, and the tabs of this one.
@@ -586,8 +606,8 @@ public sealed partial class MainWindow
         {
             var target = t;
             var switchKeys = index < 8 ? Keys(new ActionInvocation(TerminalAction.SwitchToTab, index)) : null;
-            commands.Add(new PaletteCommand($"Go to workspace: {t.Header.Title}", switchKeys,
-                () => Tabs.SelectedItem = target.Item, Remember: false, Icon: target.Active.Profile));
+            commands.Add(new PaletteCommand(null, $"Go to workspace: {t.Header.Title}", switchKeys,
+                () => Tabs.SelectedItem = target.Item, Icon: target.Active.Profile));
             index++;
         }
 
@@ -597,19 +617,10 @@ public sealed partial class MainWindow
         foreach (var (name, rgb) in WorkspaceColors.All)
         {
             var color = WorkspaceLookPickers.ToColor(rgb);
-            Custom($"Workspace color: {name}", () => SetTabColor(tab, color));
+            Custom($"workspace-color {rgb:X6}", $"Workspace color: {name}", () => SetTabColor(tab, color));
         }
 
-        Custom("Workspace color: None", () => SetTabColor(tab, null));
-        if (_quick)
-        {
-            commands.RemoveAll(c => AboutTabsOrWorkspaces(c.Title)); // one terminal, so no tabs and no workspaces
-            if (HasQuickSize())
-            {
-                Custom("Reset quick terminal size", ResetQuickSize);
-            }
-        }
-
+        Custom("workspace-color none", "Workspace color: None", () => SetTabColor(tab, null));
         return commands;
     }
 }

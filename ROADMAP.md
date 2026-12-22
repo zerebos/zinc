@@ -1,66 +1,114 @@
 # Roadmap
 
-This is what's planned for Zinc, with the soonest work first. It says where Zinc is headed, not when, so nothing here has a date. The order changes when a bug or a better idea turns up. [CHANGELOG.md](CHANGELOG.md) has what already shipped.
-
-If something you want isn't here, open an issue or start a discussion and say what you'd use it for. If you'd like to build one of these yourself, [CONTRIBUTING.md](CONTRIBUTING.md) asks you to bring it up first, because some of them are already being designed.
+I'm focusing on startup time, scrolling performance, and making Zinc easier to install. There's no fixed schedule for these changes. See the [changelog](https://zincterminal.dev/changelog) for what's shipped.
 
 ## Next
 
-The releases after 0.1.0 are mostly about speed, and about making Zinc easier to install and to trust.
+### Performance
 
-- Zinc starts faster, with the window on screen sooner and a restored shell's prompt ready sooner.
-- Moving and resizing a window gets smoother.
-- A program that writes tens of megabytes at once scrolls steadily, instead of pausing between batches.
-- Zinc uses less memory, starting with what the graphics driver takes on some PCs.
-- Zinc gets a winget package.
-- The installer and the updates are signed, so Windows stops warning that it "protected your PC".
-    - Signing waits until Zinc has more users, because SignPath's signing program for open-source projects only takes projects that people already use.
-- SSH gets closer to working like a local shell. This one is still being designed.
-    - Today Zinc finds your SSH hosts and opens them as profiles.
-    - Zinc sets up its shell integration on the host you connect to, so command marks and notifications work there too.
-    - A files button copies files to and from the host, like a small SFTP client.
-- Tabs and pane headers start showing the status a program reports (OSC 7501), as working, waiting for you, done, or failed.
-- Zinc starts drawing curly, dotted, and dashed underlines as the program asks for them, in the color the program picks.
+- Open the first window sooner and get back to a prompt faster when restoring a workspace.
+- Reduce stuttering when you move or resize a window.
+- Avoid pauses when a command prints thousands of lines at once.
+- Reduce memory use, starting with the extra memory some graphics drivers allocate for Zinc.
+
+### Installation and updates
+
+- Make Zinc available through `winget`.
+- Sign the installer and updates. Signing is on hold until Zinc has enough users to qualify for SignPath's open source program.
+
+### SSH
+
+Zinc already finds your SSH hosts and adds them as profiles. I'm exploring two ways to make remote sessions feel more like local ones.
+
+- Set up shell integration on the remote host so you get command marks and notifications over SSH.
+- Transfer files in either direction over SFTP without leaving Zinc.
+
+### Tabs and terminal output
+
+- Show when a program is working, needs input, finishes, or fails. Tabs and pane headers would show the status the program reports (OSC 7501).
+- Draw curly, dotted, and dashed underlines in the color the program requests.
 
 ## Before 1.0
 
-1.0 waits for these. Most of them are about using Zinc with a screen reader or without a mouse.
+I want all of these in place before releasing 1.0.
 
-- A screen reader can read the terminal's screen and scrollback, and it announces new output.
-    - Today a screen reader reaches the tabs, the menus, and Settings, but not the text in the terminal.
-- Selecting and copying text no longer needs a mouse.
-- The keyboard reaches the tabs, the sidebar, and the pane headers, not only the terminal.
-- Under a Windows contrast theme, the window around the terminal uses the system's colors.
-- Zinc offers to bring over your profiles, color schemes, and keys from Windows Terminal, and your font, theme, keys, and shaders from a Ghostty config.
-- The ARM64 build gets tested on real Windows on Arm PCs.
-    - If you have one, an issue that says how it went helps a lot.
-- Typing latency, throughput, and memory are measured against other terminals and published, with the tools to repeat the measurements.
+### Accessibility
+
+Screen readers can already reach Zinc's tabs, menus, and Settings. They can't read the terminal text yet.
+
+- Give screen readers access to terminal text and scrollback, including announcements of new output.
+- Support selecting and copying terminal text with the keyboard.
+- Make tabs, the sidebar, and pane headers reachable from the keyboard.
+- Use system colors for the window controls and pane borders when a Windows contrast theme is active.
+
+### Importing settings
+
+Offer to import settings the first time you open Zinc.
+
+- **Windows Terminal** profiles, color schemes, and keyboard shortcuts.
+- **Ghostty** font, theme, keyboard shortcuts, and shaders.
+
+### Testing and benchmarks
+
+- Test the ARM64 build on Windows on Arm hardware. If you've tried it, [let me know how it went](https://github.com/zerebos/zinc/discussions).
+- Compare typing latency, output speed, and memory use with other terminals. Publish the results and the tools to repeat the tests.
 
 ## Later
 
-These are wanted but not scheduled, and they're in no order.
+This is my wishlist. Some of these ideas may change or never make it into Zinc.
 
-- Scrollback comes back with its colors when Zinc reopens a workspace.
-- A key labels every link, path, and hash on screen, and typing a label copies or opens the text it marks.
-- What you type in one pane can go to every pane in the workspace.
-- Shells keep running after Zinc quits, and Zinc picks them up again the next time it starts.
-- tmux sessions show up as Zinc's own workspaces, panes, and tabs.
-- A layout and its commands can be saved as a file and opened again.
-- `zn` can wait for events, like a command finishing or a folder changing, so scripts can react.
-    - Triggers that act on the terminal's output, and plugins in some form, would build on those events.
-- Profiles get an option to run as administrator.
-- Default terminal mode works without Windows Terminal installed.
-- The window follows Windows' light and dark setting as it changes, not only at startup.
-    - The terminal's colors already do, so after a switch the window and the terminal can disagree until Zinc restarts.
-- Shell integration reaches the shells it misses today, which the README lists under [Known gaps](README.md#known-gaps).
-- A nightly channel has the newest builds, for people who want them.
-- Zinc is translated into other languages.
+### Keeping track of your work
+
+- **Workspace overview.** See the panes in each workspace and which ones need your attention. Jump to a pane or move a tab to another workspace.
+- **Activity center.** Look up a notification after its dot disappears. Filter by workspace or event and jump back to the command if it's still in scrollback.
+- **Search across terminals.** Search the scrollback of every open terminal. Group matches by workspace and tab so you can jump straight to the line you remember.
+- **One-time alerts.** Ask Zinc to let you know when a command finishes, a particular line appears, or a terminal goes quiet.
+
+### Organizing workspaces
+
+- Park a workspace to get it out of the way while its programs keep running. Bring it back from the workspace overview.
+- Open or create a Git worktree in its own workspace and see which branch you're on.
+- Bring up a scratch terminal in the project's folder without rearranging your panes. Hide it when you're done or keep it as a tab.
+- Save a layout and its startup commands in a file you can open again.
+- Give panes in a saved layout names like `tests` or `logs` so a shortcut or `zn` script can target the same pane across projects.
+
+### Sessions and shells
+
+- Restore scrollback, including colors, when you reopen a workspace.
+- Keep shells running when you quit Zinc and reconnect to them the next time you open it.
+- Restart a dev server that exited or reconnect to a dropped SSH session in the same tab.
+- Show tmux sessions as Zinc workspaces, panes, and tabs.
+- Add shell integration for [more shells and startup configurations](https://zincterminal.dev/docs#not-yet).
+
+### Keyboard and automation
+
+- Add a shortcut that labels links, file paths, and commit hashes on screen. Typing a label would open or copy the matching text.
+- Send what you type to every pane in a workspace at once.
+- Lock a terminal to prevent accidental input while you search, select, or copy text.
+- Let scripts use `zn` to wait for a command to finish or the current folder to change. Plugins and triggers based on terminal output could build on those events.
+
+### Windows integration
+
+- Let individual profiles run as administrator.
+- Allow Zinc to be the default terminal even if Windows Terminal isn't installed.
+- Switch the window between light and dark mode when Windows does. The terminal colors can already follow Windows, but the rest of the window needs a restart.
+- Move **Open in Zinc** out of **Show more options** and into the main Windows 11 right-click menu.
+- Publish Zinc in the Microsoft Store.
+
+The Windows 11 menu change and the Store listing both depend on code signing.
+
+### Releases and translations
+
+- Offer nightly builds for people who want to try changes before the next release.
+- Translate Zinc's interface into languages other than English.
 
 ## Not planned
 
-These come up often, so the reasons are written down. Any of them can change if its reason does.
+- **Linux and macOS versions.** Zinc's interface and renderer both depend on Windows. [Ghostty](https://ghostty.org), which provides Zinc's terminal engine, runs on both Linux and macOS.
+- **Sixel images.** Zinc supports inline images through the Kitty graphics protocol. I'd revisit Sixel if libghostty adds support.
+- **A built-in editor or AI chat.** You can already run both inside Zinc.
+- **Remote desktop, VNC, X11 forwarding, and serial ports.** I'd leave those connections to dedicated clients.
 
-- Zinc won't get a built-in editor or an AI chat. It's a terminal, and both of those run well inside one.
-- Sixel images aren't planned unless libghostty adds them. Kitty graphics already show images inline.
-- Remote desktop, VNC, X11 forwarding, and serial ports belong to a different kind of app.
-- Zinc is built for Windows, so no Linux or macOS version is planned. Ghostty, whose terminal core Zinc is built on, already runs on both.
+## Suggest a feature
+
+[Open an issue](https://github.com/zerebos/zinc/issues/new/choose) or [start a discussion](https://github.com/zerebos/zinc/discussions) and tell me what you'd use it for. If you'd like to build a feature yourself, [bring it up first](CONTRIBUTING.md#before-you-start). Someone may already be working on it.

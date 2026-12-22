@@ -117,6 +117,14 @@ public static class ConfigSchema
         {
             Describe(schema, s.Description);
         }
+        else if (s.Choices.Count > 0)
+        {
+            // Editors that only show the key's description still need the mapping from Settings to TOML.
+            var lines = s.Choices.Select(ChoiceLine);
+            Describe(schema, s.Choices.All(c => c.Detail == null && LabelMatchesValue(c))
+                ? string.Join(", ", lines)
+                : string.Join("\n", lines.Select(line => $"- {line}")));
+        }
 
         if (s.Default is { } value)
         {
@@ -128,11 +136,7 @@ public static class ConfigSchema
 
     private static JsonObject Form(Accepts form, SettingDef? s) => form switch
     {
-        Accepts.ChoiceForm when s!.Choices.Any(c => c.Value != null) => new JsonObject
-        {
-            ["enum"] = new JsonArray([.. s.Choices.Where(c => c.Value != null).Select(c => Value(c.Value!))]),
-        },
-        Accepts.ChoiceForm => throw new InvalidOperationException($"{s.Key} reads its choices but has none"),
+        Accepts.ChoiceForm => ChoiceForm(s!),
         Accepts.BoolForm => new JsonObject { ["type"] = "boolean" },
         Accepts.NumberForm n => Number(n, s!),
         Accepts.TextForm { Pattern: { } pattern } => new JsonObject { ["type"] = "string", ["pattern"] = pattern },
@@ -140,6 +144,44 @@ public static class ConfigSchema
         Accepts.ListForm l => List(l, s),
         _ => throw new InvalidOperationException($"no schema for {form}"),
     };
+
+    private static bool LabelMatchesValue(SettingChoice choice) =>
+        choice.Value is string value && value.Equals(choice.Label.Replace(' ', '-'), StringComparison.OrdinalIgnoreCase);
+
+    private static string ChoiceLine(SettingChoice choice)
+    {
+        var value = choice.Value == null ? "omit this key" : $"`{ConfigEditor.FormatValue(choice.Value)}`";
+        var line = LabelMatchesValue(choice) ? value : $"{choice.Label} ({value})";
+        return choice.Detail == null ? line : $"{line}. {choice.Detail}";
+    }
+
+    private static JsonObject ChoiceForm(SettingDef setting)
+    {
+        // Taplo matches completion hints to enum values by index. An omitted key has no entry in either list.
+        var values = new JsonArray();
+        var hints = new JsonArray();
+        foreach (var choice in setting.Choices)
+        {
+            if (choice.Value == null)
+            {
+                continue;
+            }
+
+            values.Add(Value(choice.Value));
+            hints.Add(choice.Detail == null ? choice.Label : $"{choice.Label}. {choice.Detail}");
+        }
+
+        if (values.Count == 0)
+        {
+            throw new InvalidOperationException($"{setting.Key} reads its choices but has none");
+        }
+
+        return new JsonObject
+        {
+            ["enum"] = values,
+            ["x-taplo"] = new JsonObject { ["docs"] = new JsonObject { ["enumValues"] = hints } },
+        };
+    }
 
     private static JsonObject Number(Accepts.NumberForm n, SettingDef s)
     {

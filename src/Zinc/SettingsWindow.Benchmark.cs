@@ -2,25 +2,26 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
+using Zinc.Settings;
 using Zinc.Terminal;
 
 namespace Zinc;
 
 /// <summary>
-/// About's drawing benchmark, which runs in a <see cref="BenchmarkWindow"/> and shows the last results with a button
+/// Advanced's drawing benchmark, which runs in a <see cref="BenchmarkWindow"/> and shows the last results with a button
 /// to copy them.
 /// </summary>
 internal sealed partial class SettingsWindow
 {
-    /// <summary>The last run's results, for the app's life (shown again whenever About is).</summary>
+    /// <summary>The last run's results stay with the card in Advanced and search.</summary>
     private static BenchmarkReport? _lastBenchmark;
 
     private static bool _benchmarkSoftware;
     private static bool _benchmarkRunning;
 
-    private void BenchmarkRows()
+    private Border BenchmarkCard()
     {
-        var software = new CheckBox { Content = "Also with software rendering", IsChecked = _benchmarkSoftware, MinWidth = 0 };
+        var software = new CheckBox { Content = "Compare with software rendering", IsChecked = _benchmarkSoftware, MinWidth = 0 };
         software.Checked += (_, _) => _benchmarkSoftware = true;
         software.Unchecked += (_, _) => _benchmarkSoftware = false;
 
@@ -29,15 +30,10 @@ internal sealed partial class SettingsWindow
         run.Click += (_, _) => RunBenchmark();
 
         var controls = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, Children = { software, run } };
-        _page.Children.Add(Row("Drawing benchmark",
-            $"Measures how fast Zinc draws on this computer, with {Enum.GetValues<BenchmarkWorkload>().Length} tests of {BenchmarkWindow.Seconds:0} seconds each " +
-            "in a window of their own. Software rendering draws without the graphics card, which shows how a slower computer would do.",
-            controls));
-
-        if (_lastBenchmark is { } report)
-        {
-            _page.Children.Add(BenchmarkResults(report));
-        }
+        var card = SettingsCatalog.Card(SettingsCardId.Benchmark);
+        return Row(card.Label,
+            $"Runs {Enum.GetValues<BenchmarkWorkload>().Length} tests in a separate window for {BenchmarkWindow.Seconds:0} seconds each. " +
+            card.Description, controls);
     }
 
     private async void RunBenchmark()
@@ -145,8 +141,8 @@ internal sealed partial class SettingsWindow
                 table,
                 new TextBlock
                 {
-                    Text = "\"Program output\" is how fast Zinc read a busy program's output. \"Drawn\" is how many frames a second Zinc showed. " +
-                        "\"Frame time\" is how long one frame took to draw. \"Copy results\" has the details.",
+                    Text = "\"Program output\" measures how fast Zinc reads data. \"Drawn\" shows frames per second. " +
+                        "Zinc drew 95% of frames in the p95 time or less.",
                     FontSize = 12,
                     Foreground = secondary,
                     TextWrapping = TextWrapping.Wrap,

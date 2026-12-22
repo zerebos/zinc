@@ -8,7 +8,7 @@ namespace Zinc.Terminal;
 internal sealed record CompiledShader(string File, byte[] Bytecode, bool UsesTime);
 
 /// <summary>A pane's shaders as loaded: those that compiled, in order, and what went wrong with the others.</summary>
-internal sealed record LoadedShaders(IReadOnlyList<CompiledShader> Shaders, IReadOnlyList<string> Errors);
+internal sealed record LoadedShaders(IReadOnlyList<CompiledShader> Shaders, IReadOnlyList<ShaderProblem> Errors);
 
 /// <summary>
 /// Reads, translates (GLSL to HLSL: <see cref="ShaderTranslator"/>) and compiles (D3DCompile) custom shaders off the UI
@@ -18,7 +18,7 @@ internal sealed record LoadedShaders(IReadOnlyList<CompiledShader> Shaders, IRea
 internal static class ShaderLoader
 {
     private static readonly Lock Gate = new();
-    private static readonly Dictionary<string, (DateTime Written, long Length, Task<(CompiledShader? Shader, string? Error)> Load)> Cache =
+    private static readonly Dictionary<string, (DateTime Written, long Length, Task<(CompiledShader? Shader, ShaderProblem? Error)> Load)> Cache =
         new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>The full-screen triangle every shader pass draws (no vertex buffer).</summary>
@@ -123,7 +123,7 @@ internal static class ShaderLoader
         return new([.. results.Where(r => r.Shader != null).Select(r => r.Shader!)], [.. results.Where(r => r.Error != null).Select(r => r.Error!)]);
     }
 
-    private static Task<(CompiledShader? Shader, string? Error)> LoadOne(string file)
+    private static Task<(CompiledShader? Shader, ShaderProblem? Error)> LoadOne(string file)
     {
         var info = new FileInfo(file);
         var (written, length) = info.Exists ? (info.LastWriteTimeUtc, info.Length) : (DateTime.MinValue, -1L);
@@ -141,7 +141,7 @@ internal static class ShaderLoader
         }
     }
 
-    private static (CompiledShader? Shader, string? Error) Build(string file)
+    private static (CompiledShader? Shader, ShaderProblem? Error) Build(string file)
     {
         var name = Path.GetFileName(file);
         string glsl;
@@ -151,21 +151,9 @@ internal static class ShaderLoader
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            if (ex is FileNotFoundException or DirectoryNotFoundException && ShaderPaths.IsBundled(file))
-            {
-                // A name that's neither yours (shaders\ next to the config) nor Zinc's.
-                var names = ShaderPaths.Bundled().Select(s => $"\"{s.Name}\"").ToList();
-                var known = names.Count switch
-                {
-                    0 => "",
-                    1 => $" Zinc's own is {names[0]}.",
-                    2 => $" Zinc's own are {names[0]} and {names[1]}.",
-                    _ => $" Zinc's own are {string.Join(", ", names[..^1])}, and {names[^1]}.",
-                };
-                return (null, $"\"{Path.GetFileNameWithoutExtension(file)}\": no shader by that name.{known} Yours go in a shaders folder next to config.toml.");
-            }
-
-            return (null, ex is FileNotFoundException or DirectoryNotFoundException ? $"{name}: no such file ({file})" : $"{name}: couldn't read the file ({ex.Message})");
+            return (null, ex is FileNotFoundException or DirectoryNotFoundException
+                ? ShaderProblem.Missing(file)
+                : new ShaderProblem($"{name}: couldn't read the file ({ex.Message})"));
         }
 
         try
@@ -174,7 +162,7 @@ internal static class ShaderLoader
             if (!ShaderTranslator.TryTranslate(glsl, file, out var hlsl, out var problem))
             {
                 Log.Write($"shader: {name} doesn't compile: {problem.Replace('\n', ' ')}");
-                return (null, problem);
+                return (null, new ShaderProblem(problem, file));
             }
 
             var translated = watch.Elapsed.TotalMilliseconds;
@@ -183,7 +171,7 @@ internal static class ShaderLoader
                 // Direct3D refused the translated HLSL. That isn't the fault of the shader as written, so the error's
                 // line numbers mean nothing to its author.
                 Log.Write($"shader: {name}: Direct3D refused the translation: {error}");
-                return (null, $"{name}: couldn't be compiled for Direct3D ({FirstLine(error)})");
+                return (null, new ShaderProblem($"{name}: couldn't be compiled for Direct3D ({FirstLine(error)})"));
             }
 
             Log.Write($"shader: {name} ready (translated in {translated:0} ms, compiled in {watch.Elapsed.TotalMilliseconds - translated:0} ms)");
@@ -192,14 +180,14 @@ internal static class ShaderLoader
         catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException or BadImageFormatException)
         {
             Log.Write($"shader: no translator: {ex.Message}");
-            return (null, $"{name}: Zinc's shader translator (zinc-shader.dll) is missing or broken. Reinstall Zinc to bring it back.");
+            return (null, new ShaderProblem($"{name}: Zinc's shader translator (zinc-shader.dll) is missing or broken. Reinstall Zinc to bring it back."));
         }
         catch (Exception ex)
         {
             // Anything else is this file's problem, not every pane's, because a faulted task cached here would reach
             // each new pane and each reload as a "something went wrong" notice.
             Log.Crash($"shader {name}", ex);
-            return (null, $"{name}: couldn't be compiled ({ex.Message})");
+            return (null, new ShaderProblem($"{name}: couldn't be compiled ({ex.Message})"));
         }
     }
 
