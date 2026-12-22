@@ -43,20 +43,20 @@ internal static class Program
         }
 
         var version = typeof(Program).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "?";
-        if (Send(request) is not { } reply)
+        if (Send(request, out var connectionError) is not { } reply)
         {
             if (request.Cmd == "version")
             {
                 Console.Out.WriteLine($"zn {version}");
             }
 
-            Console.Error.WriteLine("Zinc isn't running. Start Zinc, then try again.");
+            Console.Error.WriteLine(connectionError);
             return CliExit.NotRunning;
         }
 
         if (!reply.Ok)
         {
-            Console.Error.WriteLine(reply.Error ?? "Zinc gave no reason. Its log (Settings > Advanced > Troubleshooting) may say more.");
+            Console.Error.WriteLine(reply.Error ?? "Zinc couldn't run the command. Check the debug log in Settings > Advanced > Troubleshooting.");
             return CliProtocol.ExitCodeFor(reply);
         }
 
@@ -99,10 +99,13 @@ internal static class Program
     }
 
     /// <summary>The request's answer, or null when no Zinc answers.</summary>
-    private static CliReply? Send(CliRequest request)
+    private static CliReply? Send(CliRequest request, out string? connectionError)
     {
+        connectionError = null;
+        var connected = false;
         if (CliPipe.Find() is not { } name)
         {
+            connectionError = CliPipe.ConnectionError(connected);
             return null;
         }
 
@@ -110,18 +113,26 @@ internal static class Program
         {
             using var pipe = new NamedPipeClientStream(".", name, PipeDirection.InOut, PipeOptions.CurrentUserOnly);
             pipe.Connect(2000);
+            connected = true;
             var utf8 = new UTF8Encoding(false);
             using var writer = new StreamWriter(pipe, utf8, leaveOpen: true) { AutoFlush = true, NewLine = "\n" };
             using var reader = new StreamReader(pipe, utf8, false, leaveOpen: true);
             writer.WriteLine(CliProtocol.Write(request));
             // No time limit, because a close may wait on your answer to "a command is still running".
-            return reader.ReadLine() is { } line ? CliProtocol.ReadReply(line) ?? Garbled() : null;
+            if (reader.ReadLine() is { } line)
+            {
+                return CliProtocol.ReadReply(line) ?? Garbled();
+            }
+
+            connectionError = CliPipe.ConnectionError(connected);
+            return null;
         }
         catch (Exception ex) when (ex is TimeoutException or IOException or UnauthorizedAccessException)
         {
+            connectionError = CliPipe.ConnectionError(connected, ex);
             return null;
         }
     }
 
-    private static CliReply Garbled() => CliReply.Fail(CliCodes.Failed, "Zinc's answer couldn't be read, which can happen when zn is older than Zinc.");
+    private static CliReply Garbled() => CliReply.Fail(CliCodes.Failed, $"Couldn't read the response from Zinc.{Environment.NewLine}Check that zn and Zinc are up to date.");
 }

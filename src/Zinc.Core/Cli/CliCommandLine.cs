@@ -103,6 +103,11 @@ public static class CliCommandLine
     // Outermost to innermost. TargetHelp uses this order to describe containment.
     private static readonly string[] Things = ["window", "workspace", "pane", "terminal"];
 
+    private static readonly HashSet<string> KnownOptions = Verbs
+        .SelectMany(v => v.Options.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+        .Where(option => option != "command")
+        .ToHashSet(StringComparer.Ordinal);
+
     public static readonly string[] Directions = ["right", "left", "down", "up"];
 
     /// <summary>Reads zn's arguments.</summary>
@@ -124,8 +129,8 @@ public static class CliCommandLine
         if (Verbs.FirstOrDefault(v => v.Thing == thing && v.Name == verbName) is not { } verb)
         {
             return thing.Length > 0
-                ? Usage($"zn {thing} has no command \"{verbName}\". zn {thing} --help lists its commands.")
-                : Usage($"Unknown command \"{verbName}\". zn --help lists them.");
+                ? Usage($"Unknown {thing} command \"{verbName}\".{Environment.NewLine}Run zn {thing} --help to see available commands.")
+                : Usage($"Unknown command \"{verbName}\".{Environment.NewLine}Run zn --help to see available commands.");
         }
 
         var request = new CliRequest { Cmd = thing.Length > 0 ? $"{thing} {verb.Name}" : verb.Name };
@@ -153,12 +158,12 @@ public static class CliCommandLine
 
                 if (!allowed.Contains("command"))
                 {
-                    return Usage($"{Name(verb)} doesn't run a command.");
+                    return Usage($"{Name(verb)} doesn't accept a program after --.");
                 }
 
                 if (i + 1 >= args.Count)
                 {
-                    return Usage("-- needs the program to run after it.");
+                    return Usage("Specify a program after --.");
                 }
 
                 request.CommandLine = Join(args.Skip(i + 1));
@@ -176,9 +181,10 @@ public static class CliCommandLine
 
                 if (!allowed.Contains(name) || name == "command")
                 {
-                    return Usage(OptionHelp.ContainsKey(name) && name != "command"
-                        ? $"{Name(verb)} doesn't take --{name}."
-                        : $"Unknown option {arg}. {Name(verb)} --help lists its options.");
+                    var problem = KnownOptions.Contains(name)
+                        ? $"{Name(verb)} doesn't accept --{name}."
+                        : $"Unknown option --{name}.";
+                    return Usage($"{problem}{Environment.NewLine}Run {Name(verb)} --help to see available options.");
                 }
 
                 if (Switches.Contains(name))
@@ -215,9 +221,9 @@ public static class CliCommandLine
                     {
                         return Usage(name switch
                         {
-                            "lines" => $"--lines takes a number of lines, not \"{value}\".",
-                            "to-window" => $"--to-window takes a window's number from zn list, or new, not \"{value}\".",
-                            _ => $"--{name} takes a number from zn list, not \"{value}\".",
+                            "lines" => "--lines must be a positive integer.",
+                            "to-window" => "--to-window requires a window ID or \"new\".",
+                            _ => $"--{name} requires a positive integer ID. Run zn list to find IDs.",
                         });
                     }
 
@@ -261,7 +267,7 @@ public static class CliCommandLine
                     case "size":
                         if (ParseSize(value) == null)
                         {
-                            return Usage($"--size takes a share like 30% or 0.3, not \"{value}\".");
+                            return Usage($"Invalid size \"{value}\". Use a value between 10% and 90% (or 0.1 and 0.9).");
                         }
 
                         request.Size = value;
@@ -273,7 +279,7 @@ public static class CliCommandLine
 
             if (verb.Positional == null || positional != null)
             {
-                return Usage($"Unexpected \"{arg}\". {Name(verb)} --help shows how to use it.");
+                return Usage($"Unexpected argument \"{arg}\".{Environment.NewLine}Run {Name(verb)} --help for usage.");
             }
 
             positional = arg;
@@ -283,23 +289,25 @@ public static class CliCommandLine
         {
             case "direction" when positional == null || !Directions.Contains(positional):
                 return Usage(positional == null
-                    ? "Which side? zn pane split right, left, down, or up."
-                    : $"\"{positional}\" isn't a side: right, left, down, or up.");
+                    ? "Missing split direction. Choose right, left, down, or up."
+                    : $"Invalid split direction \"{positional}\". Choose right, left, down, or up.");
             case "direction":
                 request.Direction = positional;
                 break;
             case "action" when string.IsNullOrWhiteSpace(positional):
-                return Usage("Which action? For example: zn action \"zoom-in\".");
+                return Usage("Missing action name. Try zn action \"zoom-in\".");
             case "action":
                 request.Action = positional;
                 break;
             case "text" when string.IsNullOrEmpty(positional):
-                return Usage("What to send? For example: zn terminal send \"ls\\r\" (or - to read it from stdin).");
+                return Usage("Missing text. Provide text to send or use - to read from stdin.");
             case "text":
                 request.Text = positional == "-" && !literal ? null : Unescape(positional); // "-" means zn reads stdin
                 break;
             case "title" or "name" when positional == null:
-                return Usage($"Which {verb.Positional}? \"\" goes back to the program's title.");
+                return Usage(verb.Positional == "name"
+                    ? "Missing workspace name. Use \"\" to restore the program's title."
+                    : "Missing tab title. Use \"\" to restore the program's title.");
             case "title":
                 request.Title = positional;
                 break;
@@ -308,8 +316,8 @@ public static class CliCommandLine
                 break;
             case "color" or "icon" when string.IsNullOrWhiteSpace(positional):
                 return Usage(verb.Positional == "color"
-                    ? "Which color? red, orange, yellow, green, teal, blue, purple, pink, #RRGGBB, or none."
-                    : "Which icon? Give its name, or none for the profile's icon. An unknown name lists the icons.");
+                    ? "Missing workspace color. Run zn workspace color --help for available colors."
+                    : "Missing icon name. Use \"none\" to restore the profile's icon.");
             case "color":
                 request.Color = positional;
                 break;
@@ -320,7 +328,9 @@ public static class CliCommandLine
 
         if (verb.Name == "move" && request.ToPane == null && request.ToWindow == null)
         {
-            return Usage(thing == "terminal" ? "Where to? --to-pane N (zn list shows the ids)." : "Where to? --to-window N, or --to-window new.");
+            return Usage(thing == "terminal"
+                ? "Specify a destination with --to-pane N. Run zn pane list to find pane IDs."
+                : "Specify a destination with --to-window N or --to-window new.");
         }
 
         return new CliParse(request, json);
