@@ -6,7 +6,7 @@ using Zinc.Settings;
 namespace Zinc;
 
 /// <summary>
-/// Layout > Panes' "Pane style". Choosing Compact or Cards sets the five pane settings at once (Core's
+/// Layout > Pane appearance > Pane style. Choosing Compact or Cards sets the five pane settings at once (Core's
 /// <see cref="PaneStyle"/>), and the fold under the style holds the settings themselves. When they match neither
 /// style, the style reads Custom. Settings the app doesn't honor yet (<see cref="SettingDef.Unfinished"/>) stay out of
 /// the window, and the style with them.
@@ -26,11 +26,11 @@ internal sealed partial class SettingsWindow
 
     private static readonly (string Label, PaneStyleKind Style, string Detail)[] PaneStyles =
     [
-        ("Compact", PaneStyleKind.Compact, "Panes sit edge to edge, with a header only on panes with several tabs."),
-        ("Cards", PaneStyleKind.Cards, "Each pane is a rounded card with a header, with a gap between the cards and a ring around the focused one."),
+        ("Compact", PaneStyleKind.Compact, "Panes sit edge to edge. Headers appear when a pane has two or more tabs."),
+        ("Cards", PaneStyleKind.Cards, "Each pane has a header and space around it. A ring marks the focused pane."),
     ];
 
-    /// <summary>What a style is, in one sentence (the welcome page's cards say the same).</summary>
+    /// <summary>The style description shared by Settings and the welcome page.</summary>
     internal static string PaneStyleDetail(PaneStyleKind style) => PaneStyles.First(s => s.Style == style).Detail;
 
     /// <summary>The Pane style fold's header: the style in force, a dropdown that sets all five, and an arrow back to the default style.</summary>
@@ -81,7 +81,7 @@ internal sealed partial class SettingsWindow
             Quietly(() => box.SelectedIndex = index);
             box.PlaceholderText = index < 0 ? "Custom" : "";
             reset.Visibility = style == PaneStyle.Default ? Visibility.Collapsed : Visibility.Visible;
-            SetText(description, index < 0 ? "Your own mix of the settings below." : PaneStyles[index].Detail);
+            SetText(description, index < 0 ? "Choosing a preset replaces the settings below." : PaneStyles[index].Detail);
         }
 
         _refreshers.Add(Refresh);

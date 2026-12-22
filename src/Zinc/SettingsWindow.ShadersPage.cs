@@ -32,6 +32,8 @@ internal sealed partial class SettingsWindow
     private string? _shaderSource;
     private string _shaderQuery = "";
 
+    private sealed record ShaderCardParts(Button Card, Border Ring, Button Toggle, TextBlock InUse, TextBlock Error, ShaderEntry Entry);
+
     private void OpenShaders(string? profile)
     {
         // The page can be opened from anywhere, search results included, and it's a sub-page of Appearance or of the
@@ -63,7 +65,6 @@ internal sealed partial class SettingsWindow
     {
         var setting = SettingsCatalog.Find("shaders.files")!;
         var error = ErrorText();
-        _page.Children.Add(Note(setting.Description + " Click a shader in the library to preview it, and click it again to stop."));
 
         // ---- In use
         var description = DescriptionText();
@@ -87,14 +88,14 @@ internal sealed partial class SettingsWindow
             if (!_config.Global.LowLatencyDrawing)
             {
                 var off = ErrorText();
-                off.Text = "Shaders need \"Low-latency drawing\", which is off in Terminal > Troubleshooting.";
+                off.Text = ShadersDisabledMessage;
                 off.Visibility = Visibility.Visible;
                 rows.Children.Add(off);
             }
 
             if (files.Count == 0)
             {
-                rows.Children.Add(DescriptionText(profile != null && own != null ? "None in this profile." : "None yet. Add some from the library below."));
+                rows.Children.Add(DescriptionText(profile != null && own != null ? "No shaders in this profile." : "Add a shader from the library below."));
             }
 
             var load = ++current;
@@ -146,7 +147,7 @@ internal sealed partial class SettingsWindow
         var toolbar = new Grid
         {
             ColumnSpacing = 8,
-            Margin = new Thickness(0, 0, 0, 4),
+            Margin = new Thickness(0, 0, 0, 8),
             ColumnDefinitions = { new() { Width = new GridLength(1, GridUnitType.Star) }, new() { Width = GridLength.Auto }, new() { Width = GridLength.Auto } },
             Children = { pills, filter, more },
         };
@@ -158,17 +159,22 @@ internal sealed partial class SettingsWindow
         _stickLibrary = () => StickLibraryHeader(libraryHeader);
         var status = ErrorText(); // only when something went wrong (reading the folders)
         _page.Children.Add(status);
+        var previewHint = DescriptionText("Click a shader to preview it. Click it again to end the preview.");
+        previewHint.Style = TextStyle("BodyTextBlockStyle");
+        previewHint.Margin = new Thickness(0, 0, 0, 8);
+        previewHint.Visibility = Visibility.Collapsed;
+        _page.Children.Add(previewHint);
         var library = new StackPanel { Spacing = 4 };
         _page.Children.Add(library);
 
         // A card per shader. A click previews it and a second click stops, "In use" shows when the list has it, and the
         // card has Add or Remove and a menu.
-        var rowsByFile = new Dictionary<string, (Border Ring, Button Toggle, TextBlock InUse, TextBlock Detail, ShaderEntry Entry)>(StringComparer.OrdinalIgnoreCase);
-        var cards = new List<Button>();
+        var cards = new List<ShaderCardParts>();
+        string? previewError = null;
 
         bool InList(ShaderEntry entry) => ShownShaderFiles(profile).Contains(entry.File, StringComparer.OrdinalIgnoreCase);
 
-        void ShowToggle((Border Ring, Button Toggle, TextBlock InUse, TextBlock Detail, ShaderEntry Entry) row)
+        void ShowToggle(ShaderCardParts row)
         {
             var inList = InList(row.Entry);
             row.Toggle.Content = inList ? "Remove" : "Add";
@@ -178,14 +184,13 @@ internal sealed partial class SettingsWindow
 
         void ShowPreviewed()
         {
-            foreach (var row in rowsByFile.Values)
+            foreach (var row in cards)
             {
                 var on = row.Entry.File.Equals(_previewedShader, StringComparison.OrdinalIgnoreCase);
                 row.Ring.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
-                if (!on)
-                {
-                    row.Detail.Visibility = Visibility.Collapsed;
-                }
+                var message = on ? previewError : null;
+                SetText(row.Error, message ?? "");
+                AutomationProperties.SetItemStatus(row.Card, message ?? (on ? "Previewing" : ""));
             }
         }
 
@@ -204,6 +209,7 @@ internal sealed partial class SettingsWindow
 
         async void Preview(ShaderEntry entry)
         {
+            previewError = null;
             if (entry.File.Equals(_previewedShader, StringComparison.OrdinalIgnoreCase))
             {
                 _previewedShader = null; // the same one again goes back to the list as it is
@@ -215,30 +221,13 @@ internal sealed partial class SettingsWindow
             _previewedShader = entry.File;
             ShowPreviewed();
             ApplyShaderPreview();
-            if (!rowsByFile.TryGetValue(entry.File, out var row))
-            {
-                return;
-            }
-
-            row.Detail.Visibility = Visibility.Visible;
-            row.Detail.ClearValue(TextBlock.ForegroundProperty);
-            SetText(row.Detail, "Checking…");
             try
             {
                 var loaded = await ShaderLoader.Load([entry.File]);
-                if (!entry.File.Equals(_previewedShader, StringComparison.OrdinalIgnoreCase))
+                if (loaded.Errors.Count > 0 && entry.File.Equals(_previewedShader, StringComparison.OrdinalIgnoreCase))
                 {
-                    return;
-                }
-
-                if (loaded.Errors.Count == 0)
-                {
-                    SetText(row.Detail, "In the preview. Compiles.");
-                }
-                else
-                {
-                    row.Detail.Foreground = (Brush)Application.Current.Resources["SystemFillColorCriticalBrush"];
-                    SetText(row.Detail, loaded.Errors[0]);
+                    previewError = loaded.Errors[0].Message;
+                    ShowPreviewed();
                 }
             }
             catch (Exception ex)
@@ -260,27 +249,23 @@ internal sealed partial class SettingsWindow
             if (entry.UsesTime)
             {
                 var animated = new TextBlock { Text = "Animated", FontSize = 12, Opacity = 0.7, VerticalAlignment = VerticalAlignment.Center };
-                ToolTipService.SetToolTip(animated, "Keeps redrawing while the terminal is idle. The \"Animation\" setting decides when.");
+                ToolTipService.SetToolTip(animated, AnimatedShaderTip);
                 name.Children.Add(animated);
             }
 
             name.Children.Add(inUse);
-            var detail = DescriptionText();
-            detail.Visibility = Visibility.Collapsed;
+            var previewProblem = ErrorText();
             var text = new StackPanel
             {
                 Spacing = 2,
                 VerticalAlignment = VerticalAlignment.Center,
-                Children =
-                {
-                    name,
-                    // A line about the shader, or a note that there isn't one, so the cards keep one height.
-                    entry.Description is { } about
-                        ? new TextBlock { Text = about, FontSize = 12, Opacity = 0.75, TextWrapping = TextWrapping.Wrap }
-                        : new TextBlock { Text = "No description in the file.", FontSize = 12, Opacity = 0.5, FontStyle = Windows.UI.Text.FontStyle.Italic },
-                    detail,
-                },
+                Children = { name },
             };
+            if (!string.IsNullOrWhiteSpace(entry.Description))
+            {
+                text.Children.Add(new TextBlock { Text = entry.Description, FontSize = 12, Opacity = 0.75, TextWrapping = TextWrapping.Wrap });
+            }
+            text.Children.Add(previewProblem);
 
             var toggle = new Button { VerticalAlignment = VerticalAlignment.Center, MinWidth = 96 };
             toggle.Click += (_, _) => Toggle(entry);
@@ -300,13 +285,14 @@ internal sealed partial class SettingsWindow
                 Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
                 BorderThickness = new Thickness(0),
             };
-            ToolTipService.SetToolTip(options, "More");
-            AutomationProperties.SetName(options, $"More for {entry.Name}");
+            ToolTipService.SetToolTip(options, "More options");
+            AutomationProperties.SetName(options, $"More options for {entry.Name}");
 
             var ring = SelectionRing(new Thickness(16, 10, 8, 10)); // the card's padding
             Grid.SetColumnSpan(ring, 3);
             var grid = new Grid
             {
+                MinHeight = 38, // Room for a name and one line of description, even when the file has none.
                 ColumnSpacing = 8,
                 ColumnDefinitions = { new() { Width = new GridLength(1, GridUnitType.Star) }, new() { Width = GridLength.Auto }, new() { Width = GridLength.Auto } },
                 Children = { text, toggle, options, ring },
@@ -328,7 +314,7 @@ internal sealed partial class SettingsWindow
                 BorderThickness = new Thickness(1),
             };
             AutomationProperties.SetName(card, entry.Name);
-            AutomationProperties.SetHelpText(card, $"{entry.Description} Space previews it, and Enter adds or removes it.".Trim());
+            AutomationProperties.SetHelpText(card, $"{entry.Description} Press Space to preview or Enter to add or remove this shader.".Trim());
             ToolTipService.SetToolTip(card, entry.File);
             card.Click += (_, _) => Preview(entry);
             // Enter adds or removes, Space previews (it's a button's click), and arrows move between shaders.
@@ -339,7 +325,6 @@ internal sealed partial class SettingsWindow
                     return; // a key on the Add or menu button inside
                 }
 
-                var at = cards.IndexOf(card);
                 if (e.Key == Windows.System.VirtualKey.Enter)
                 {
                     Toggle(entry);
@@ -347,26 +332,26 @@ internal sealed partial class SettingsWindow
                 }
                 else if (e.Key is Windows.System.VirtualKey.Down or Windows.System.VirtualKey.Up)
                 {
+                    var at = cards.FindIndex(row => ReferenceEquals(row.Card, card));
                     var next = at + (e.Key == Windows.System.VirtualKey.Down ? 1 : -1);
                     if (next >= 0 && next < cards.Count)
                     {
-                        cards[next].Focus(FocusState.Keyboard);
-                        cards[next].StartBringIntoView();
+                        cards[next].Card.Focus(FocusState.Keyboard);
+                        cards[next].Card.StartBringIntoView();
                     }
 
                     e.Handled = true;
                 }
             }), handledEventsToo: true);
-            cards.Add(card);
-            rowsByFile[entry.File] = (ring, toggle, inUse, detail, entry);
-            ShowToggle(rowsByFile[entry.File]);
+            var parts = new ShaderCardParts(card, ring, toggle, inUse, previewProblem, entry);
+            cards.Add(parts);
+            ShowToggle(parts);
             return card;
         }
 
         void FillLibrary()
         {
             library.Children.Clear();
-            rowsByFile.Clear();
             cards.Clear();
             var query = _shaderQuery.Trim();
             var shown = 0;
@@ -393,7 +378,7 @@ internal sealed partial class SettingsWindow
                     var heading = GroupTitle($"{section.Title} · {section.Shaders.Count}");
                     if (library.Children.Count == 0)
                     {
-                        heading.Margin = new Thickness(0, 8, 0, 6);
+                        heading.Margin = new Thickness(0, 0, 0, 6);
                     }
 
                     library.Children.Add(heading);
@@ -417,6 +402,7 @@ internal sealed partial class SettingsWindow
             }
 
             libraryTitle.Text = query.Length > 0 ? $"Library · {shown} of {all} shaders" : all == 1 ? "Library · 1 shader" : $"Library · {all} shaders";
+            previewHint.Visibility = shown > 0 ? Visibility.Visible : Visibility.Collapsed;
             if (shown == 0 && _shaderLibrary.Count > 0)
             {
                 library.Children.Add(DescriptionText(query.Length > 0 ? $"Nothing matches \"{query}\"." : "No shaders here."));
@@ -557,7 +543,7 @@ internal sealed partial class SettingsWindow
         {
             if (e.Key == Windows.System.VirtualKey.Down && cards.Count > 0)
             {
-                cards[0].Focus(FocusState.Keyboard);
+                cards[0].Card.Focus(FocusState.Keyboard);
                 e.Handled = true;
             }
         };
@@ -565,7 +551,7 @@ internal sealed partial class SettingsWindow
         _refreshers.Add(() =>
         {
             RefreshList();
-            foreach (var row in rowsByFile.Values)
+            foreach (var row in cards)
             {
                 ShowToggle(row);
             }

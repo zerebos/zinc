@@ -6,6 +6,15 @@ namespace Zinc.Tests;
 
 public sealed class SettingsBackupTests : IDisposable
 {
+    [Fact]
+    public void ImportListsOnlyFilesAndWindowsThatWillBeRestored()
+    {
+        var backup = new BackupContents(["config.toml", "other/settings.toml", "themes/a", "shaders/b"], true, null, null);
+        Assert.Equal(["2 settings files", "1 color scheme file", "1 shader file"], backup.ImportItems(false));
+        Assert.Equal("Saved windows", backup.ImportItems(true).Last());
+        Assert.Empty(new BackupContents([], true, null, null).ImportItems(false));
+    }
+
     // TODO: should probably use a better eye-catcher style date
     private static readonly DateTimeOffset Now = new(2026, 10, 7, 15, 30, 0, TimeSpan.Zero);
     private readonly string _root = Path.Combine(Path.GetTempPath(), "zinc-backup-" + Guid.NewGuid().ToString("N"));

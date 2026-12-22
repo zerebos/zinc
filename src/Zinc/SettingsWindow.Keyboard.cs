@@ -13,7 +13,7 @@ namespace Zinc;
 
 // The Keyboard page lists every action with its keys. Pressing a key adds it, clicking a key takes it away, and the
 // reset arrow puts an action back to its default keys. An action that takes an argument (a direction for split, a
-// profile for new tab) is one card listing its variants that have keys, and "Add a key for another …" binds any other
+// profile for new tab) lists the variants with shortcuts on one card. "Add shortcut" lets you pick any
 // variant. `KeyBindingEditor` writes the changes to `[keys]`.
 internal sealed partial class SettingsWindow
 {
@@ -25,9 +25,9 @@ internal sealed partial class SettingsWindow
 
     private void KeyboardPage()
     {
-        _page.Children.Add(Note("Click a key to remove it. Key sequences (Ctrl+A > C) show here too. Add them in config.toml."));
-        var filter = new TextBox { PlaceholderText = "Search actions or keys", Text = _keyFilter, Margin = new Thickness(0, 12, 0, 8), Width = 360, HorizontalAlignment = HorizontalAlignment.Left };
-        AutomationProperties.SetName(filter, "Search actions or keys");
+        _page.Children.Add(Note("Click a shortcut to remove it. To add a key sequence like Ctrl+A > C, edit config.toml."));
+        var filter = new TextBox { PlaceholderText = "Search actions or shortcuts", Text = _keyFilter, Margin = new Thickness(0, 12, 0, 8), Width = 360, HorizontalAlignment = HorizontalAlignment.Left };
+        AutomationProperties.SetName(filter, filter.PlaceholderText);
         filter.TextChanged += (_, _) =>
         {
             _keyFilter = filter.Text;
@@ -84,7 +84,7 @@ internal sealed partial class SettingsWindow
             {
                 var actions = family.ToList();
                 var text = string.Join(' ', actions.Select(a =>
-                    $"{Actions.Title(a, PaneTabs)} {Actions.Format(a)} {Actions.VariantLabel(a, profiles)} {string.Join(' ', ChordsOf(a))} {string.Join(' ', SequencesOf(a))}"));
+                    $"{Actions.Title(a, PaneTabs)} {Actions.Format(a)} {Actions.VariantLabel(a, profiles, _config.Global)} {string.Join(' ', ChordsOf(a))} {string.Join(' ', SequencesOf(a))}"));
                 if (!Matches($"{group.Key} {Actions.FamilyTitle(family.Key, PaneTabs)} {text}"))
                 {
                     continue;
@@ -126,7 +126,7 @@ internal sealed partial class SettingsWindow
         };
         if (reset.Count > 0)
         {
-            var arrow = ResetArrow(title, "Back to its default keys");
+            var arrow = ResetArrow(title, "Restore default shortcuts. This leaves key sequences unchanged.");
             arrow.Visibility = Visibility.Visible;
             arrow.Click += (_, _) => ApplyKeys(reset);
             name.Children.Add(arrow);
@@ -170,19 +170,16 @@ internal sealed partial class SettingsWindow
 
     /// <summary>
     /// An action that takes an argument, as one card: its variants that have keys ("Right",
-    /// "Down"…), each with its keys, and "Add a key for another direction" to bind any other.
+    /// "Down"), each with its shortcuts, and a button to bind any variant.
     /// </summary>
     private Border FamilyCard(string family, List<ActionInvocation> actions, IReadOnlyDictionary<string, string> lines,
         List<(string Id, string Name)> profiles)
     {
         var title = Actions.FamilyTitle(family, PaneTabs);
         var argument = Actions.ArgumentName(family);
-        var variants = Actions.Variants(family, profiles);
+        var variants = Actions.Variants(family, profiles, _config.Global);
 
-        // "Another way" alone doesn't say what for, so copy's ways say "another way to copy".
-        var (one, many) = argument == "way"
-            ? ($"way to {title.ToLowerInvariant()}", $"ways to {title.ToLowerInvariant()}")
-            : (argument, argument + "s");
+        var many = argument == "way" ? $"ways to {title.ToLowerInvariant()}" : argument + "s";
 
         // Sorted in the variants' own order (Right, Down, Left, Up, or 1-9 and then the last), with others after them.
         int Rank(ActionInvocation a) => variants.ToList().FindIndex(v => v.Invocation == a) is var i and >= 0 ? i : int.MaxValue;
@@ -196,7 +193,7 @@ internal sealed partial class SettingsWindow
         {
             var label = new TextBlock
             {
-                Text = Actions.VariantLabel(action, profiles),
+                Text = Actions.VariantLabel(action, profiles, _config.Global),
                 TextWrapping = TextWrapping.Wrap,
                 VerticalAlignment = VerticalAlignment.Center,
                 Margin = new Thickness(indent, 0, 0, 0),
@@ -213,7 +210,7 @@ internal sealed partial class SettingsWindow
             {
                 Orientation = Orientation.Horizontal,
                 Spacing = 8,
-                Children = { new FontIcon { Glyph = AddGlyph, FontSize = 12 }, new TextBlock { Text = $"Add a key for another {one}" } },
+                Children = { new FontIcon { Glyph = AddGlyph, FontSize = 12 }, new TextBlock { Text = "Add shortcut" } },
             },
             Margin = new Thickness(folded ? -8 : 16, 2, 0, 0), // in a fold, the icon sits under the labels
             Padding = new Thickness(8, 4, 10, 4),
@@ -221,7 +218,7 @@ internal sealed partial class SettingsWindow
             BorderThickness = new Thickness(0),
             Flyout = CaptureFlyout(first, title, lines, variants),
         };
-        AutomationProperties.SetName(another, argument == "way" ? $"Add a key for another {one}" : $"Add a key to {title} for another {one}");
+        AutomationProperties.SetName(another, $"Add shortcut for {title}");
         body.Children.Add(another);
         if (!folded)
         {
@@ -230,7 +227,7 @@ internal sealed partial class SettingsWindow
         }
 
         // A long family folds, saying how many it has keys for (open while filtering).
-        name.Children.Insert(1, DescriptionText($"Keys for {actions.Count} {many}"));
+        name.Children.Insert(1, DescriptionText($"Shortcuts for {actions.Count} {many}"));
         return Fold($"keys:{family}", title, name, [new Border { Child = body }], open: _keyFilter.Trim().Length > 0);
     }
 
@@ -253,8 +250,8 @@ internal sealed partial class SettingsWindow
         }
 
         var add = new Button { Content = new FontIcon { Glyph = AddGlyph, FontSize = 12 }, Padding = new Thickness(8, 6, 8, 6) };
-        ToolTipService.SetToolTip(add, "Add a key");
-        AutomationProperties.SetName(add, $"Add a key to {title}");
+        ToolTipService.SetToolTip(add, "Add shortcut");
+        AutomationProperties.SetName(add, $"Add shortcut for {title}");
         add.Flyout = CaptureFlyout(action, title, lines);
         keys.Children.Add(add);
         return keys;
@@ -317,7 +314,7 @@ internal sealed partial class SettingsWindow
     }
 
     /// <summary>
-    /// The "Press the keys" flyout captures a chord (modifiers held, then a key), says what it would do
+    /// The shortcut flyout captures a chord, says what it would do
     /// (taken from another action, starts sequences, can't be written), and adds it on confirm.
     /// With <paramref name="variants"/>, it first asks which one (which direction, for split).
     /// </summary>
@@ -325,7 +322,7 @@ internal sealed partial class SettingsWindow
         IReadOnlyList<ActionVariant>? variants = null)
     {
         var current = action;
-        var shown = new TextBlock { Text = "Press the keys", FontSize = 18, HorizontalAlignment = HorizontalAlignment.Center };
+        var shown = new TextBlock { FontSize = 18, HorizontalAlignment = HorizontalAlignment.Center };
         var capture = new Button
         {
             Content = shown,
@@ -334,11 +331,11 @@ internal sealed partial class SettingsWindow
             HorizontalAlignment = HorizontalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Center,
         };
-        AutomationProperties.SetName(capture, $"Press the new key for {title}");
+        AutomationProperties.SetName(capture, $"Press a shortcut for {title}");
         var problem = new TextBlock { TextWrapping = TextWrapping.Wrap, MaxWidth = 280, Opacity = 0.8 };
         var confirm = new Button { Content = "Add", IsEnabled = false, Style = (Style)Application.Current.Resources["AccentButtonStyle"] };
-        AutomationProperties.SetName(confirm, "Add the key");
-        var panel = new StackPanel { Spacing = 10, Children = { new TextBlock { Text = $"A key for {title}", FontWeight = FontWeights.SemiBold } } };
+
+        var panel = new StackPanel { Spacing = 10, Children = { new TextBlock { Text = title, FontWeight = FontWeights.SemiBold } } };
 
         KeyChord? pending = null;
 
@@ -352,18 +349,20 @@ internal sealed partial class SettingsWindow
 
             var keys = _config.Keybindings;
             (problem.Text, confirm.IsEnabled, confirm.Content) =
-                chord.ToConfig() == null ? ("config.toml has no name for that key, so it can't be saved here.", false, "Add")
-                : keys.StartsSequence(chord) ? ($"{chord} starts key sequences, which you change in config.toml.", false, "Add")
-                : keys.TryGet(chord, out var other) && other == current ? ("Already one of its keys.", false, "Add")
-                : keys.TryGet(chord, out other) ? ($"Used by \"{Actions.Title(other, PaneTabs, KeyProfiles())}\". \"Replace\" moves the key here.", true, "Replace")
+                chord.ToConfig() == null ? ("This key can't be saved in config.toml. Try another key.", false, "Add")
+                : keys.StartsSequence(chord) ? ($"{chord} starts a key sequence. Edit key sequences in config.toml.", false, "Add")
+                : keys.TryGet(chord, out var other) && other == current ? ("This action already uses that shortcut.", false, "Add")
+                : keys.TryGet(chord, out other) ? ($"Reassign this shortcut from \"{Actions.Title(other, PaneTabs, KeyProfiles())}\"?", true, "Reassign")
                 : ("", true, (object)"Add");
         }
 
         ComboBox? which = null;
         if (variants != null)
         {
-            which = new ComboBox { Header = "For", HorizontalAlignment = HorizontalAlignment.Stretch };
-            AutomationProperties.SetName(which, $"Which {Actions.ArgumentName(Actions.Family(action))}");
+            var argument = Actions.ArgumentName(Actions.Family(action));
+            var label = argument switch { "way" => "Copy mode", "" => "For", _ => char.ToUpperInvariant(argument[0]) + argument[1..] };
+            which = new ComboBox { Header = label, HorizontalAlignment = HorizontalAlignment.Stretch };
+            AutomationProperties.SetName(which, label);
             foreach (var variant in variants)
             {
                 which.Items.Add(variant.Label);
@@ -393,8 +392,8 @@ internal sealed partial class SettingsWindow
                 which.SelectedIndex = Math.Max(0, variants.ToList().FindIndex(v => v.Invocation == action));
             }
 
-            shown.Text = "Press the keys";
-            problem.Text = "Hold Ctrl, Alt, or Shift, then press a key. Esc cancels.";
+            shown.Text = "Press a key or shortcut";
+            problem.Text = "Esc cancels.";
             confirm.IsEnabled = false;
             confirm.Content = "Add";
             capture.Focus(FocusState.Programmatic);

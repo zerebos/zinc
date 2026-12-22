@@ -15,7 +15,7 @@ public partial class App : Application
     private long? _memoryBeforeSettings;
 
     /// <summary>
-    /// Measures where memory goes now (Settings > About's memory row), with what only the app can read: every window's
+    /// Measures where memory goes now (Settings > Advanced's memory row), with what only the app can read: every window's
     /// size and scale (the quick terminal included once it exists), the display adapter, and the memory from before
     /// Settings opened.
     /// </summary>
@@ -197,7 +197,7 @@ public partial class App : Application
                 if (_windows.Count == 0 && _quick?.IsQuickShown != true)
                 {
                     Log.Write("default terminal: no console arrived; quitting");
-                    Quit();
+                    AskQuit();
                 }
             });
             _handoffStartTimer.Start();
@@ -465,7 +465,7 @@ public partial class App : Application
         Log.Write($"last window closed: {(stay ? "staying in the tray" : "quitting")}");
         if (!stay)
         {
-            Quit();
+            AskQuit();
         }
     }
 
@@ -479,12 +479,33 @@ public partial class App : Application
     /// </summary>
     internal async void AskQuit(bool fresh, bool restartForUpdate = false)
     {
-        if (_windows.LastOrDefault() is { } front && _windows.Any(w => w.RunningCommands().Any()))
+        if (_config.Global.ConfirmQuit)
         {
-            front.Activate();
-            if (!await front.ConfirmQuit(_windows.ToList(), restartForUpdate))
+            // The quick terminal owns a separate window, even when hidden in the tray.
+            var quick = _quick;
+            var prompt = ClosePrompt.ForQuit(_windows.SelectMany(w => w.RunningCommands()).Select(c => c.Text),
+                quick?.RunningCommands().Select(c => c.Text) ?? [], fresh, restartForUpdate);
+            if (prompt != null)
             {
-                return;
+                var front = quick is { IsQuickShown: true } ? quick : _windows.LastOrDefault() ?? quick;
+                if (front == null)
+                {
+                    return;
+                }
+
+                if (!front.IsQuickShown && front == quick)
+                {
+                    front.ShowQuick();
+                }
+                else
+                {
+                    front.Activate();
+                }
+
+                if (!await front.ShowClosePrompt(prompt))
+                {
+                    return;
+                }
             }
         }
 
@@ -937,9 +958,9 @@ public partial class App : Application
     private void LoadRecentCommands()
     {
         var saved = _sessionPath != null && _config.Global.SaveState ? SessionStore.Load(_sessionPath) : null;
-        if (saved?.RecentCommands is { } titles)
+        if (saved?.RecentCommandIds is { } ids)
         {
-            RecentCommands = new Zinc.Commands.RecentCommands(titles);
+            RecentCommands = new Zinc.Commands.RecentCommands(ids);
         }
 
         _settingsBounds = saved?.Settings;
@@ -1059,7 +1080,7 @@ public partial class App : Application
         try
         {
             SessionStore.Save(_sessionPath, SessionStore.Serialize(
-                new SessionState(SessionState.CurrentVersion, [], [.. RecentCommands.Titles], _settingsBounds, _settingsPreviewHidden,
+                new SessionState(SessionState.CurrentVersion, [], [.. RecentCommands.Ids], _settingsBounds, _settingsPreviewHidden,
                     [.. RecentFolders.All], [.. ClosedWorkspaces.All], [.. ClosedWindows.All], [.. QuickTerminalSizes.All],
                     [.. RecentProfiles.All])));
             Log.Write("session: windows forgotten; the next start opens a new one");
@@ -1089,7 +1110,7 @@ public partial class App : Application
                 return;
             }
 
-            var json = SessionStore.Serialize(new SessionState(SessionState.CurrentVersion, windows, [.. RecentCommands.Titles], _settingsBounds,
+            var json = SessionStore.Serialize(new SessionState(SessionState.CurrentVersion, windows, [.. RecentCommands.Ids], _settingsBounds,
                 _settingsPreviewHidden, [.. RecentFolders.All], [.. ClosedWorkspaces.All], [.. ClosedWindows.All], [.. QuickTerminalSizes.All],
                 [.. RecentProfiles.All]));
             if (json != _savedSession)

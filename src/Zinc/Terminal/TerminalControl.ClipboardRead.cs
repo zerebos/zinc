@@ -6,52 +6,26 @@ namespace Zinc.Terminal;
 /// </summary>
 public sealed partial class TerminalControl
 {
-    /// <summary>"Allow in this tab" was chosen, so this pane's programs read without asking.</summary>
-    private volatile bool _clipboardReadsAllowed;
-
     /// <summary>Cancelled when the pane closes, ending a question nobody will answer.</summary>
     private readonly CancellationTokenSource _closing = new();
 
     private static readonly TimeSpan ClipboardQuestionTimeout = TimeSpan.FromMinutes(5);
 
-    private bool AskToReadClipboard()
+    private ClipboardReadAnswer AskToReadClipboard(string snapshot)
     {
-        if (_clipboardReadsAllowed)
+        // The UI thread can't wait for its own dialog.
+        if (DispatcherQueue.HasThreadAccess || _closing.IsCancellationRequested)
         {
-            return true;
+            return ClipboardReadAnswer.Deny;
         }
 
-        // Only output from the program asks (on its reader thread), because the UI thread can't wait for itself.
-        if (DispatcherQueue.HasThreadAccess)
+        var question = new ClipboardReadQuestion();
+        // A child of the running command may have made the request.
+        if (!DispatcherQueue.SafeEnqueue(() => ClipboardText.AskToRead(XamlRoot, RunningCommand?.Text, snapshot, question)))
         {
-            return false;
+            return ClipboardReadAnswer.Deny;
         }
 
-        var answer = new TaskCompletionSource<ClipboardReadAnswer>(TaskCreationOptions.RunContinuationsAsynchronously);
-        // The running command names the program ("npm test in this tab asked…"). The tab's title often names a folder
-        // instead, so it isn't used.
-        if (!DispatcherQueue.SafeEnqueue(() => ClipboardText.AskToRead(XamlRoot, RunningCommand?.Text ?? "A program", answer)))
-        {
-            return false;
-        }
-
-        try
-        {
-            if (!answer.Task.Wait(ClipboardQuestionTimeout, _closing.Token))
-            {
-                return false;
-            }
-        }
-        catch (OperationCanceledException)
-        {
-            return false;
-        }
-
-        if (answer.Task.Result == ClipboardReadAnswer.InThisTab)
-        {
-            _clipboardReadsAllowed = true;
-        }
-
-        return answer.Task.Result != ClipboardReadAnswer.Deny;
+        return question.Wait(ClipboardQuestionTimeout, _closing.Token);
     }
 }

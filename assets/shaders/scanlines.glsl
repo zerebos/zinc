@@ -1,4 +1,4 @@
-// Zinc: scanlines. Soft dark lines across the picture, like a CRT's, and a light vignette.
+// Zinc: scanlines. Adds faint scanlines and darkens the edges of the screen.
 // Still: drawn only when the terminal changes. Settings to taste below.
 
 const float LINE_STRENGTH = 0.22;   // how dark the lines get (0: none, 1: black)

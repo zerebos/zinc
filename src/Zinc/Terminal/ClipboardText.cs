@@ -4,14 +4,6 @@ using Windows.ApplicationModel.DataTransfer;
 
 namespace Zinc.Terminal;
 
-/// <summary>The answer to "Let a program read the clipboard?".</summary>
-public enum ClipboardReadAnswer
-{
-    Deny,
-    Once,
-    InThisTab,
-}
-
 /// <summary>Clipboard helpers, kept out of the unsafe control class so they can await.</summary>
 public static partial class ClipboardText
 {
@@ -82,49 +74,32 @@ public static partial class ClipboardText
     private static async Task<bool> ConfirmPaste(string text, PasteConcern why, Microsoft.UI.Xaml.XamlRoot root)
     {
         var lines = PasteCheck.Lines(text);
-        var kb = Math.Max(1, System.Text.Encoding.UTF8.GetByteCount(text) / 1024);
+        var lineTitle = lines == 1 ? "Paste 1 line?" : $"Paste {lines} lines?";
         var (title, message) = why switch
         {
-            PasteConcern.CouldRunCommands => ($"Paste {lines} lines?",
-                "Each line runs as a command as soon as it's pasted."),
-            PasteConcern.MultipleLines => ($"Paste {lines} lines?", "The program receives them as one paste."),
-            _ => ($"Paste {kb} KB?", "That's a lot of text. Once the paste starts, it can't be stopped."),
+            PasteConcern.CouldRunCommands => (lineTitle,
+                "Line breaks act like pressing Enter, so commands may run immediately."),
+            PasteConcern.MultipleLines => (lineTitle, lines == 1
+                ? "The paste includes a line break at the end."
+                : $"The program will receive all {lines} lines as a single paste."),
+            _ => (PasteCheck.LargeTitle(text), "You can't cancel a paste once it starts."),
         };
 
-        // The first lines, as they'll arrive.
-        var shown = string.Join('\n', text.Replace("\r\n", "\n").Split('\n').Take(24));
-        var preview = new Microsoft.UI.Xaml.Controls.ScrollViewer
+        var (shown, note) = PasteCheck.Preview(text, 24);
+        var content = new Microsoft.UI.Xaml.Controls.StackPanel { Spacing = 12 };
+        content.Children.Add(Paragraph(message));
+        if (note != null)
         {
-            MaxHeight = 220,
-            HorizontalScrollBarVisibility = Microsoft.UI.Xaml.Controls.ScrollBarVisibility.Auto,
-            Content = new Microsoft.UI.Xaml.Controls.TextBlock
-            {
-                Text = shown,
-                FontFamily = new Microsoft.UI.Xaml.Media.FontFamily("Cascadia Mono, Consolas"),
-                FontSize = 12,
-                IsTextSelectionEnabled = true,
-            },
-        };
+            content.Children.Add(Paragraph(note));
+        }
+
+        content.Children.Add(Preview(shown));
         var dialog = new Microsoft.UI.Xaml.Controls.ContentDialog
         {
             XamlRoot = root,
             Title = title,
-            Content = new Microsoft.UI.Xaml.Controls.StackPanel
-            {
-                Spacing = 12,
-                Children =
-                {
-                    new Microsoft.UI.Xaml.Controls.TextBlock { Text = message, TextWrapping = Microsoft.UI.Xaml.TextWrapping.Wrap },
-                    new Microsoft.UI.Xaml.Controls.Border
-                    {
-                        Child = preview,
-                        Padding = new Microsoft.UI.Xaml.Thickness(10, 8, 10, 8),
-                        CornerRadius = new Microsoft.UI.Xaml.CornerRadius(4),
-                        Background = (Microsoft.UI.Xaml.Media.Brush)Microsoft.UI.Xaml.Application.Current.Resources["CardBackgroundFillColorDefaultBrush"],
-                    },
-                },
-            },
-            PrimaryButtonText = title.TrimEnd('?'),
+            Content = content,
+            PrimaryButtonText = why == PasteConcern.Large ? "Paste" : title.TrimEnd('?'),
             CloseButtonText = "Cancel",
             DefaultButton = why == PasteConcern.CouldRunCommands
                 ? Microsoft.UI.Xaml.Controls.ContentDialogButton.Close
@@ -138,46 +113,53 @@ public static partial class ClipboardText
     /// showing what it would get. Deny is the default. Any failure (no window, another question
     /// open) answers deny.
     /// </summary>
-    public static async void AskToRead(Microsoft.UI.Xaml.XamlRoot? root, string who, TaskCompletionSource<ClipboardReadAnswer> answer)
+    public static async void AskToRead(Microsoft.UI.Xaml.XamlRoot? root, string? command,
+        string snapshot, ClipboardReadQuestion question)
     {
         try
         {
-            if (root == null)
+            if (root == null || question.Answer.IsCompleted)
             {
-                answer.TrySetResult(ClipboardReadAnswer.Deny);
+                question.Respond(ClipboardReadAnswer.Deny);
                 return;
             }
 
-            var text = ReadNow() ?? "";
-            var lines = text.Replace("\r\n", "\n").Split('\n');
-            var shown = string.Join('\n', lines.Take(6));
-            if (shown.Length > 400)
+            var (shown, note) = PasteCheck.Preview(snapshot, 6, 400);
+            var content = new Microsoft.UI.Xaml.Controls.StackPanel { Spacing = 12 };
+            content.Children.Add(Paragraph("A program in this tab wants to read your clipboard."));
+            if (!string.IsNullOrWhiteSpace(command))
             {
-                shown = shown[..400] + "…";
+                var running = Paragraph($"Running command: {command}");
+                running.MaxLines = 3;
+                running.TextTrimming = Microsoft.UI.Xaml.TextTrimming.CharacterEllipsis;
+                content.Children.Add(running);
             }
 
-            var content = new Microsoft.UI.Xaml.Controls.StackPanel { Spacing = 12 };
-            content.Children.Add(new Microsoft.UI.Xaml.Controls.TextBlock
+            if (note != null)
             {
-                Text = $"{who} in this tab asked for what's on the clipboard. Anything running there could see it, " +
-                       "including a program on a remote host over ssh.",
-                TextWrapping = Microsoft.UI.Xaml.TextWrapping.Wrap,
-            });
-            content.Children.Add(text.Length == 0
-                ? new Microsoft.UI.Xaml.Controls.TextBlock { Text = "The clipboard holds no text now.", Opacity = 0.7 }
-                : Preview(shown + (lines.Length > 6 ? "\n…" : "")));
+                content.Children.Add(Paragraph(note));
+            }
+
+            content.Children.Add(snapshot.Length == 0 ? Paragraph("There's no text on your clipboard.") : Preview(shown));
+            content.Children.Add(Paragraph("Allowing access for this tab also lets other programs in it read your clipboard, including programs running over SSH."));
             var dialog = new Microsoft.UI.Xaml.Controls.ContentDialog
             {
                 XamlRoot = root,
-                Title = "Let a program read the clipboard?",
+                Title = "Allow access to your clipboard?",
                 Content = content,
                 PrimaryButtonText = "Allow once",
                 SecondaryButtonText = "Allow in this tab",
                 CloseButtonText = "Don't allow",
                 DefaultButton = Microsoft.UI.Xaml.Controls.ContentDialogButton.Close,
             };
-            var result = await dialog.ShowAsync();
-            answer.TrySetResult(result switch
+            var shownDialog = dialog.ShowAsync().AsTask();
+            if (await Task.WhenAny(shownDialog, question.Answer) == question.Answer)
+            {
+                dialog.Hide();
+            }
+
+            var result = await shownDialog;
+            question.Respond(result switch
             {
                 Microsoft.UI.Xaml.Controls.ContentDialogResult.Primary => ClipboardReadAnswer.Once,
                 Microsoft.UI.Xaml.Controls.ContentDialogResult.Secondary => ClipboardReadAnswer.InThisTab,
@@ -187,11 +169,16 @@ public static partial class ClipboardText
         catch (Exception ex)
         {
             Log.Write($"clipboard read question failed: {ex.Message}");
-            answer.TrySetResult(ClipboardReadAnswer.Deny);
+            question.Respond(ClipboardReadAnswer.Deny);
         }
     }
 
-    /// <summary>Text as it would arrive, in the terminal's font, on a card.</summary>
+    private static Microsoft.UI.Xaml.Controls.TextBlock Paragraph(string message) => new()
+    {
+        Text = message,
+        TextWrapping = Microsoft.UI.Xaml.TextWrapping.Wrap,
+    };
+
     private static Microsoft.UI.Xaml.Controls.Border Preview(string text) => new()
     {
         Child = new Microsoft.UI.Xaml.Controls.ScrollViewer

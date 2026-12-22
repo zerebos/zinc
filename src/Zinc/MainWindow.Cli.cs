@@ -67,7 +67,7 @@ public sealed partial class MainWindow
 
         if (tab == null || group == null || pane == null)
         {
-            return CliReply.Fail(CliCodes.Failed, $"Window {Id} shows the new-workspace page, which has no terminal.");
+            return CliReply.Fail(CliCodes.Failed, $"Window {Id} has no active terminal. Open a workspace first.");
         }
 
         switch (request.Cmd)
@@ -106,11 +106,11 @@ public sealed partial class MainWindow
             case "terminal send":
                 return pane.Control.SendText(request.Text ?? "", request.Paste)
                     ? CliReply.Done()
-                    : CliReply.Fail(CliCodes.Failed, $"Nothing runs in terminal {pane.Id} because its program ended.");
+                    : CliReply.Fail(CliCodes.Failed, $"Terminal {pane.Id} isn't running a program.");
             case "terminal read":
                 return pane.Control.ReadText(request.Lines, request.Ansi) is { } text
                     ? new CliReply { Ok = true, Text = text }
-                    : CliReply.Fail(CliCodes.Failed, $"Terminal {pane.Id} hasn't started yet. It starts once it's shown.");
+                    : CliReply.Fail(CliCodes.Failed, $"Terminal {pane.Id} hasn't started yet. Focus the tab to start it.");
             case "terminal title":
                 pane.CustomTitle = string.IsNullOrEmpty(request.Title) ? null : request.Title;
                 UpdateTitle(tab);
@@ -126,7 +126,7 @@ public sealed partial class MainWindow
             case "workspace color":
                 if (!TryWorkspaceColor(request.Color!, out var color))
                 {
-                    return CliReply.Fail(CliCodes.Usage, $"No color \"{request.Color}\". Choose " +
+                    return CliReply.Fail(CliCodes.Usage, $"Invalid workspace color \"{request.Color}\".{Environment.NewLine}Choose " +
                         string.Join(", ", WorkspaceColors.All.Select(c => c.Name.ToLowerInvariant())) + ", #RRGGBB, or none.");
                 }
 
@@ -137,7 +137,7 @@ public sealed partial class MainWindow
                     : WorkspaceIcons.All.FirstOrDefault(i => i.Name.Equals(request.Icon, StringComparison.OrdinalIgnoreCase)).Name;
                 if (icon == null && !request.Icon.Equals("none", StringComparison.OrdinalIgnoreCase))
                 {
-                    return CliReply.Fail(CliCodes.Usage, $"No icon \"{request.Icon}\". Choose " +
+                    return CliReply.Fail(CliCodes.Usage, $"Unknown workspace icon \"{request.Icon}\".{Environment.NewLine}Choose " +
                         string.Join(", ", WorkspaceIcons.All.Select(i => i.Name)) + ", or none.");
                 }
 
@@ -152,15 +152,14 @@ public sealed partial class MainWindow
             case "action":
                 if (Actions.Parse(request.Action!, out var error) is not { } invocation)
                 {
-                    return CliReply.Fail(CliCodes.Usage, $"No action \"{request.Action}\" ({error}). " +
-                        "Settings > Keyboard lists the actions.");
+                    return CliReply.Fail(CliCodes.Usage, CliText.ActionError(error!));
                 }
 
                 return pane.Control.Invoke(invocation)
                     ? CliReply.Done()
-                    : CliReply.Fail(CliCodes.Failed, $"\"{request.Action}\" had nothing to do in terminal {pane.Id}.");
+                    : CliReply.Fail(CliCodes.Failed, $"Couldn't run \"{request.Action}\" in terminal {pane.Id}.");
             default:
-                return CliReply.Fail(CliCodes.Usage, $"This Zinc doesn't know \"{request.Cmd}\". Is zn newer than Zinc?");
+                return CliReply.Fail(CliCodes.Usage, $"Zinc doesn't recognize \"{request.Cmd}\".{Environment.NewLine}Check that zn and Zinc are up to date.");
         }
     }
 
@@ -221,17 +220,17 @@ public sealed partial class MainWindow
     {
         if (!_config.Global.PaneTabs)
         {
-            return CliReply.Fail(CliCodes.Failed, "\"Tabs inside panes\" is off ([window] pane-tabs), so a pane holds one terminal.");
+            return CliReply.Fail(CliCodes.Failed, $"Moving terminals between panes requires \"Tabs inside panes\".{Environment.NewLine}Turn it on in Settings > Layout > Tabs and splits.");
         }
 
         if (App.Instance.FindCliPane(request.ToPane!.Value) is not { Workspace: { } toTab, Pane: { } toGroup } to)
         {
-            return CliReply.Fail(CliCodes.Failed, $"No pane {request.ToPane}. zn list shows the open ones.");
+            return CliReply.Fail(CliCodes.Failed, CliText.MissingId("pane", request.ToPane.Value.ToString()));
         }
 
         if (toGroup == group)
         {
-            return CliReply.Fail(CliCodes.Failed, $"Terminal {pane.Id} is in pane {group.Id} already.");
+            return CliReply.Fail(CliCodes.Failed, $"Terminal {pane.Id} is already in pane {group.Id}.");
         }
 
         to.Window.MoveTerminalTab(this, pane, toTab, toGroup, null);
@@ -250,12 +249,12 @@ public sealed partial class MainWindow
 
         if (!int.TryParse(request.ToWindow, out var id) || App.Instance.FindCliWindow(id) is not { } target)
         {
-            return CliReply.Fail(CliCodes.Failed, $"No window {request.ToWindow}. zn list shows the open ones.");
+            return CliReply.Fail(CliCodes.Failed, CliText.MissingId("window", request.ToWindow!));
         }
 
         if (target == this)
         {
-            return CliReply.Fail(CliCodes.Failed, $"Workspace {tab.Id} is in window {Id} already.");
+            return CliReply.Fail(CliCodes.Failed, $"Workspace {tab.Id} is already in window {Id}.");
         }
 
         var transfer = DetachWorkspace(tab);
@@ -318,5 +317,5 @@ public sealed partial class MainWindow
         }
     }
 
-    private static CliReply NotClosed() => CliReply.Fail(CliCodes.Failed, "Nothing was closed, because a command is still running there and closing was cancelled.");
+    private static CliReply NotClosed() => CliReply.Fail(CliCodes.Failed, "Close canceled. A command was still running.");
 }

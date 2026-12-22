@@ -1,4 +1,4 @@
-// Zinc: crt. An old monitor: curved glass, scanlines, color fringes and a faint flicker.
+// Zinc: crt. Recreates the curved screen, scanlines, and faint flicker of an old CRT monitor.
 // Rounded corners, a faint RGB mask, fringes that grow toward the edges, a vignette, and a barely visible flicker.
 // Animated (the flicker uses time): for a still picture, drawn only when the terminal changes, make the line marked
 // FLICKER below `float flicker = 1.0;`.

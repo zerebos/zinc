@@ -29,7 +29,7 @@ public partial class App
             var done = new TaskCompletionSource<CliReply>(TaskCreationOptions.RunContinuationsAsynchronously);
             if (!dq.TryEnqueue(() => RunCli(request, done)))
             {
-                done.TrySetResult(CliReply.Fail(CliCodes.Failed, "Zinc is closing."));
+                done.TrySetResult(CliReply.Fail(CliCodes.Failed, "Zinc is quitting."));
             }
 
             return done.Task;
@@ -80,7 +80,7 @@ public partial class App
         catch (Exception ex)
         {
             Log.Crash($"zn {request.Cmd}", ex);
-            done.TrySetResult(CliReply.Fail(CliCodes.Failed, $"Zinc failed: {ex.Message}"));
+            done.TrySetResult(CliReply.Fail(CliCodes.Failed, $"Zinc couldn't run the command. {ex.Message}"));
         }
     }
 
@@ -97,7 +97,7 @@ public partial class App
         if (!_config.Global.RemoteControl)
         {
             return CliReply.Fail(CliCodes.Off,
-                "Remote control is off. Turn it on in Settings > Terminal > Command line, or set [cli] remote-control = true.");
+                $"Remote control is off.{Environment.NewLine}Turn it on in Settings > Advanced > Command line.");
         }
 
         if (_quitting)
@@ -121,7 +121,7 @@ public partial class App
 
         if (FindCliTarget(request) is not { } target)
         {
-            return CliReply.Fail(CliCodes.Failed, NotFound(request));
+            return CliReply.Fail(CliCodes.Failed, CliText.TargetNotFound(request));
         }
 
         var reply = await target.Window.HandleCli(request, target);
@@ -145,7 +145,7 @@ public partial class App
         : _config.FindProfile(name) ?? _config.Profiles.FirstOrDefault(p => p.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
 
     internal static CliReply NoProfile(string name) =>
-        CliReply.Fail(CliCodes.Usage, $"No profile \"{name}\". Settings > Profiles lists the profiles. Use a profile's id (wsl:Fedora) or name.");
+        CliReply.Fail(CliCodes.Usage, $"Profile \"{name}\" not found.{Environment.NewLine}Use a profile name or ID from Settings > Profiles.");
 
     /// <summary>
     /// What a command acts on. That's the thing its flag names (a window, workspace or pane brings its focused parts
@@ -203,14 +203,6 @@ public partial class App
     internal CliTarget? FindCliPane(int id) => FindCliTarget(new CliRequest { Pane = id });
 
     internal MainWindow? FindCliWindow(int id) => CliWindows.FirstOrDefault(w => w.Id == id);
-
-    private string NotFound(CliRequest request) =>
-        request.Terminal is { } t ? $"No terminal {t}. zn list shows the open ones."
-        : request.Pane is { } p ? $"No pane {p}. zn list shows the open ones."
-        : request.Workspace is { } s ? $"No workspace {s}. zn list shows the open ones."
-        : request.Window is { } w ? $"No window {w}. zn list shows the open ones."
-        : request.Caller is { } c ? $"zn's terminal ({c}) isn't in this Zinc. Name one with --terminal. zn list shows the open ones."
-        : "No window is open. zn window new opens one.";
 
     /// <summary>"pane 3 in window 1": what a command from outside Zinc acted on.</summary>
     private static string Describe(CliRequest request, CliTarget target)

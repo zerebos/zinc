@@ -1,128 +1,129 @@
-# Writing docs, comments, and commits
+# Writing for Zinc
 
-This guide is for the writing that lives around Zinc's code, which means the README, the docs, the changelog, code comments, and commit messages. Text inside the app (labels, descriptions, notices, the palette, `zn`'s output) follows [ux-writing.md](ux-writing.md) instead. The two guides share the rules in "The rules both guides share".
+In the README, show where you can put your workspaces. In the changelog, tell someone who just updated how to move them back to the top.
 
-## The voice
+Use this guide for the README, website, documentation, release notes, code comments, and commits. For text inside Zinc, including `zn` output, follow [the interface guide](ux-writing.md).
 
-Zinc's docs read like a developer who knows the code well explaining it to another developer, who is sitting next to them. They're plain and calm. They're specific about how things work, honest about what's fragile, and fair to the tools Zinc is built on. The personality is there, but it comes from word choice and rhythm, not from punctuation or jokes.
+Call the app Zinc in prose. Zinc uses libghostty, the same terminal engine that powers Ghostty. Credit Ghostty without implying that Zinc is an official Windows port.
 
-Most sentences are just clear. The voice shows in smaller things:
+## What to keep when you edit
 
-- Two short sentences where a generated text would write one long sentence with a colon in the middle.
-- Contractions ("can't", "isn't", "it's", "you'd").
-- Sentences that start with "But", "And", or "So" when that's how the thought goes.
-- Small qualifiers that carry the logic, like "also", "still", "only", "instead", and "anyway". "Nerd Fonts also show prompt icons" means something different without the "also".
-- Now and then, a soft word like "pretty", "a bit", or "something like", or an "Honestly," in front of something that's true.
-- About once in a long section, a dry aside that comes from a real detail. "Nothing fails and nothing is logged. The pane keeps its last picture, even through a resize." The humor is in the fact, not bolted on.
+Keep the details that help someone picture what happens, decide what to do, or understand why you made a choice. A sentence can be short and still leave the reader guessing.
 
-## The rules both guides share
+> `Ctrl+L` at the prompt now moves the screen into scrollback, command marks included. Commands that explicitly clear scrollback still clear it.
 
-These come from [ux-writing.md](ux-writing.md#punctuation), which is the source for them. They hold everywhere, from a setting's description to a code comment.
+You could end the second sentence with “still do.” Repeating “clear” makes the exception easier to follow.
 
-- **No semicolons.** Two short sentences read better than one long one split in the middle.
-- **A colon only before a list or code.** Inside the app, a colon can also separate a label from its value. Everywhere else, join the ideas with a word instead, like "because", "so", "which", "when", or "instead of".
-- **No em dashes, no "...", and no exclamation marks.** An aside goes in parentheses or its own sentence.
-- **A serial comma** before the last item of three or more ("tabs, splits, and folders").
-- **Name the thing instead of writing "it".** "Shows and hides the quick terminal" says more than "Shows and hides it", and the reader never has to look back to find out what "it" was.
-- **Full sentences, and shorthand spelled out.** A fragment gets a verb and a subject. "Slower." becomes "which is slower", "= none" becomes "for none", and "/" becomes "or".
+> You can mix and match, too. Zinc picks up changes as soon as you save the file. If you change a setting through the UI, Zinc leaves your comments and formatting alone.
 
-A parenthesis is fine for a short example, like "(Cascadia Code, JetBrains Mono, Fira Code)". When it carries a rule, it becomes a sentence of its own. "If the scheme doesn't set one either, it's the background color" reads better than a rule tucked into brackets.
+The first sentence connects two ways of configuring Zinc. Without it, readers have to work out for themselves whether they can use both.
 
-## How much voice each kind of text gets
+When you need to cut something, look for the second explanation of the same feature, a list that's already in the reference, or a paragraph about the implementation that doesn't change what the reader needs to do.
 
-The voice stays the same everywhere, but the room for it changes with the job.
+## README
 
-- **docs/architecture.md and the other "how it works" docs** get the most. They walk through mechanisms, so they can ask the reader's question, show the obvious approach that fails, and allow the occasional aside. The canvas lifetime section is a good model.
-- **docs/development.md** is drier, the way a reference page is drier than a tutorial. Steps and facts come first, with the reason in one clause.
-- **The README** speaks to people who use Zinc, not people who work on it. It's specific and calm, and it follows "The README, the website, the changelog, and release notes" below.
-- **The user guide on zincterminal.dev** is for people using Zinc, so it's closer to the README than to docs/architecture.md. It's task-first and in the second person: what to press or set, then what happens. It has little personality and no internals. Bold what someone clicks or switches, and quote a setting's name only when setting it to a value (set "Reopen windows" to "Start fresh"). Write shortcuts as whole chords, like Alt+Arrow and Ctrl+Wheel.
-- **The changelog** is for users too. Each entry says what changed for them, in a sentence or two, with no story behind it.
-- **Code comments** get almost none. They say what the code does or prevents, and stop.
-- **Commit messages** get none in the subject, and a few plain sentences in the body when the reason isn't obvious.
+Start with what Zinc is. Show how it works with an example someone could try. Switching between PowerShell and WSL in one pane while a dev server stays visible in another explains why each pane gets its own tabs.
 
-## The README, the website, the changelog, and release notes
+There's room for the story behind a decision. Use “I” when the maintainer is speaking from experience. Keep personal details grounded in something they've actually said or written. If you're missing the story, leave it out or ask.
 
-These keep the interface's tone, but their job is different. They explain what Zinc does and why someone might switch to it. The website means the landing page on zincterminal.dev, and its user guide has its own entry above.
+Keep installation instructions easy to scan. Put limitations that might affect someone's decision to install Zinc near the download. Keep prerequisites beside the feature they affect. Link to the guide for the full compatibility list.
 
-- **Specific over superlative.** Name the detail. "Box drawing meets without seams in any font" beats "beautiful rendering". The interface names the familiar thing instead, and that difference is deliberate.
-- **Calm.** No "blazing", "insanely", or "game-changing".
-- **Headlines can be phrases.** Taglines, page titles, and the lead under a page's main heading can be phrases instead of sentences, like "Every cell, exactly right." The copy under them follows the usual rules.
-- **Honest about limits.** Say plainly what isn't there yet. The interface leaves limits out, but the docs and release notes don't.
-- **Credit Ghostty accurately.** Say "built on libghostty", "uses Ghostty's terminal engine", or "the same core that powers Ghostty". Never say "Ghostty for Windows", "a Ghostty port", or anything that suggests an official Ghostty project.
-- **The name** follows ux-writing.md's [The product's name](ux-writing.md#the-products-name), so it's "Zinc" in prose, never "Zinc Terminal".
+## Website
 
-Older changelog entries can be reworded for clarity, as long as their headings stay exactly as they are, because the release tooling reads them.
+The homepage can lead with a reason to try Zinc. Show what the reader would see in a screenshot or a short example. “The rows get farther apart, but the borders still meet” tells someone what to look for when they change the line height.
 
-## How the docs explain things
+## Changelog and release notes
 
-### Answer the reader's question
+Write one set of notes for the changelog, GitHub release, and website. Keep ordinary patch notes terse. Most changes fit in one sentence of about 10–20 words. A simple fix can take fewer. Give a change more room when readers need to understand a tradeoff, a compatibility issue, or an upgrade step.
 
-A heading can be the question a reader would ask, like "Why would a pane stop drawing?", or it can name the thing, like "Canvas lifetime". Pick whichever is clearer for that section, so the headings don't all follow one pattern. Headings are never clever. Then answer the question plainly, in the first sentence or two.
+For a bug fix, describe the problem someone would recognize. “Fixed” usually tells them enough about the outcome. If the sentence runs together, give the action and its effect a little space.
 
-### Correct the picture the reader brings
+> Fixed an issue where pressing `Escape` to close "Find" could move focus to another pane.
 
-When there's an obvious way to think about something, or an obvious way to do it, and it's wrong, say so in the present tense and then say what's really true. "You'd expect a replaced canvas to be collected like anything else, but Win2D may still have it registered with the window" teaches more than the rule alone, because it fixes the picture the reader arrived with. The story of how that was found (what broke, what was tried, and when) stays out of the docs. Only the lesson stays.
+Keep the words that narrow a claim. In “The diagnostics report now lists the fallback fonts Zinc used,” the last two words tell readers the list only includes fonts that actually rendered a character.
 
-### Walk through it in order
+Parentheses work well for a quick example or a sense of scale. Keep a condition readers need to act on in the main sentence.
 
-A mechanism reads best as the order of events, with each sentence leaning on the one before. "A key's `WM_CHAR` arrives after its `KeyDown` and before its `KeyUp`. The terminal skips the character only when `KeyDown` already dealt with that key." "We" fits here, when the doc walks through an example with the reader.
+> Fixed quoted paths (like those copied from File Explorer) causing shells to start in the wrong folder.
 
-### Read code back
+Mention new diagnostic capabilities. Leave implementation details and troubleshooting steps in the docs unless they affect what someone needs to do after updating.
 
-After a code block, a diagram, or a sequence of steps, say in a sentence or two what it does. A reader who skims the code should still get the point.
+A milestone is worth celebrating. “Zinc's first stable release is here!” fits the occasion. A personal thank-you or a quick way to try a feature can follow. Skip the introduction when you have nothing in particular to say.
 
-### Say whose limit it is
+If people need to take action or a default changed significantly, put **Upgrade notes** first. Say who is affected, what changed, and how to get the previous behavior back when possible. Give the exact settings path. List the change once.
 
-When something can't be done, say where the limit comes from. "This is WinUI's behavior, not something Zinc can change" is clearer than a vague "this can happen". Say it once and calmly, and be fair about it. A framework that makes something hard usually made something else easy.
+### Release format
 
-### End on the consequence
+Add changes under `## Unreleased` in `CHANGELOG.md`. A dated heading looks like `## 0.1.1 (2026-12-14)`. Keep the parentheses. Put any introduction before the first section. Use hyphen bullets under headings such as `### Upgrade notes`, `### New`, `### Changed`, and `### Fixed`. Omit empty sections. For a patch with just fixes, start with `### Fixed`.
 
-A section ends when the explanation is done, often on what happens if you break the rule. It doesn't end on a sentence that sums up what was just said.
+Use backticks for keys, commands, and settings paths. Quote a UI label when it could be mistaken for an ordinary word. Keep the rest plain so it reads well in Zinc. Return the entry without an enclosing code fence.
 
-### "You", "we", and "Zinc"
+When editing past releases, preserve version headings and dates exactly. Check migration steps, measurements, compatibility limits, and fixes against the original. Keep the facts true for that release.
 
-"You" is the reader, and "Zinc" is what the app does. "We" is for walking through something together. "I" doesn't appear in `docs/`, the README, or the changelog. CONTRIBUTING.md and AI_POLICY.md are the maintainer speaking, so they use "I".
+## User guides
 
-### Shape follows the content
+Choose the style for what the reader is doing. A short example can help in any section. The difference is whether the reader needs to follow along.
 
-A chain of cause and effect is prose. A set of separate facts that a reader scans for the one they need is a list, and the list opens with a sentence that says what it holds. A simple rule gets one sentence, and a mechanism gets a short walk-through. Don't open a doc or a section with a colon, and don't add sentences that only announce what the section is about to do. "This guide is about how Zinc works inside. It covers where things live, how the pieces talk to each other, and the rules the code relies on." is a better opening than "This is the guide to Zinc's internals: layout, threads, and drawing."
+### Everyday documentation
 
-## Before and after
+Start with the action or answer someone came for. Give separate tasks their own paragraphs so readers can skim. When a feature's usefulness isn't obvious, show how it helps in a familiar situation. The example should still make sense to someone reading on their phone.
 
-These pairs come from rewrites in Zinc's own history, where the first version was generated and the second is the one that shipped.
+> Press `Ctrl+Alt+T` to open the start page. Press `Enter` to open your default profile in its usual folder.
+>
+> If you're working on a project, pick its folder and a two-pane layout before pressing `Enter`. Both terminals start in that folder, and so will any new tabs you open in the workspace.
 
-| Before | After |
-|---|---|
-| by default: a cached release list keeps | by default, because a cached release list keeps |
-| Off: it all goes | When off, all of it goes |
-| Shows and hides it. | Shows and hides the quick terminal. |
-| The focused pane's scrollbar, expanded and kept so. | Expands the focused pane's scrollbar and keeps it expanded. |
-| No window: the hotkey works. | No window opens. The hotkey works. |
-| 1: off; 4.5: the usual level | 1 turns it off, 4.5 is the usual accessibility level, and 21 makes all text black or white. |
-| (without either, the background color) | If the scheme doesn't set one either, it's the background color. |
-| Velopack couldn't show progress: a tester saw 0% for a whole download. | Velopack then can't show download progress. |
-| while Windows' Animation effects are off | while "Animation effects" is off in Windows Settings |
+Pick examples that show why a distinction matters. If you're explaining how the default profile and profile order work independently, put the default profile second in the list.
 
-Each "after" does one of a few things. It turns a colon into a sentence or a joining word, names the thing, gives a fragment its verb, turns a rule out of brackets into a sentence, drops the story but keeps the effect, or uses the name the reader sees on screen.
+Let the example do some of the explaining. Use the surrounding prose or a comment to point out something the reader might miss, like why a Windows path uses single quotes in TOML. You don't need to walk through every line.
+
+### Tutorials
+
+Use a tutorial when the reader wants to learn by trying something, as in Getting Started. Pick a small, useful goal. Establish where the reader starts, then walk through one example in an order they can follow. Let them see the result before explaining why it matters.
+
+> With the default layout, press `Alt+Shift+Plus` to split your workspace. Click the pane on the right and press `Ctrl+Shift+T`.
+>
+> See where the new tab opened? Each pane has its own tabs. You can switch between shells on the right and still see your dev server on the left.
+
+Write as if you're trying it together. Ask a question when the reader can answer it by looking at Zinc. Give them a moment to experiment where there's something worth discovering. Skip the running commentary on familiar steps.
+
+Pick one way to accomplish the task. Alternate shortcuts and configuration details can usually wait until the reader has finished the exercise.
+
+Reuse a familiar example when it gives the reader a head start. The `zn` walkthrough builds the same workspace as Getting Started, this time from a script. Someone who skipped Getting Started should still be able to follow along.
+
+### Reference
+
+Put the name, shortcut, value, or default where someone can find it quickly. Use a table for comparisons, like which shells report exit codes. Keep exceptions beside the entries they affect.
+
+Someone looking up a shortcut may already know how to change it. Keep the reference easy to scan and link to the guide for instructions. In the guide, show how to change a shortcut and link back to the full list of actions.
+
+### Formatting
+
+Use the names people see on screen. Bold a control they need to click. Use backticks for paths like `Settings > Keyboard`, commands, config keys, and versioned dependencies. Write a shortcut as one chord. Use `<kbd>Ctrl+Shift+T</kbd>` in website MDX and backticks in Markdown.
+
+Save notes and warnings for things someone might regret missing. Undo in Settings can also undo changes made in a text editor. That's worth calling out. A second way to open Settings can usually stay in the paragraph.
+
+## Development and architecture
+
+Put prerequisites before commands. After a build step, explain anything that affects the next run, like when you can skip rebuilding the native DLLs.
+
+When explaining a mechanism, follow the events in order. If an obvious approach fails, explain why. For example, a replaced canvas might still be registered with the window. That detail helps the next developer understand why removing the last reference isn't enough.
 
 ## Code comments
 
-A comment says what the code does or what it prevents, in the present tense. When it describes a member or a block, it starts with the verb ("Opens the context menu as a right-click on a cell would."). The story behind the code stays out of the comment, and only a short clause about the risk remains. "Velopack then can't show download progress" belongs in the comment, but the tester who first saw 0% for a whole download doesn't.
+Explain the behavior, constraint, or failure someone might miss when reading the code. Use the present tense. A member summary can start with a verb. A fragment is fine for a short inline note. Skip comments that repeat the code and leave the debugging history for the commit.
 
-Leave out comments that only restate the code. A short fragment is often best when it says one clear thing, and a reason that takes a few sentences gets a few sentences. Say who does what in plain verbs, like "the caller sends the message after the transaction commits", not figurative ones. Code names go in backticks. [development.md](development.md#code-style) has the rules for line width and doc summaries.
+See [Code style](development.md#code-style) for line width and documentation comments.
 
 ## Commit messages
 
-The subject is short, lowercase, active, and imperative, with no trailing period, like `fix powerline triangles` or `show real status on the error page`. Keep it short without clipping it, so an article or a short list is fine where it reads better. Add a body only when the reason isn't obvious, in a few plain sentences. This is the style the history uses, and [CONTRIBUTING.md](../CONTRIBUTING.md) says contributors don't have to match it.
+Use a short, lowercase, imperative subject with no trailing period, like `show real status on the error page`. Add a body when the reason would be hard to infer from the diff. [Contributors](../CONTRIBUTING.md) don't have to match this convention.
 
-## Signs of generated text
+## Wording and punctuation
 
-Text reads as generated when it has a template's shape rather than its content's. Watch for these.
+- Use contractions when they sound natural. Keep “now,” “still,” and “also” when they connect ideas or distinguish old behavior from new.
+- Use “you” for the reader and “Zinc” for the app. “We” works when walking through an example together.
+- Use a colon after a genuine lead-in or before a list or code block. If the relationship is cause and effect, write “because” or “so.”
+- Use the serial comma. Prefer periods or parentheses to semicolons and em dashes. Avoid trailing possessive apostrophes when there's an easy alternative, like “the Windows default terminal.”
+- An aside can earn its place by explaining a real decision. Don't add one just to make a section sound friendly.
 
-- Every section or bullet built the same way, such as a bold claim followed by an explanation, all the way down a list.
-- Bold lead-ins on every bullet, lists of exactly three, and a summary sentence at the end of each section (one that starts "This ensures").
-- Openers that only announce what follows, like "This section covers the following".
-- Filler and hedges like "it's worth noting", "note that", "essentially", "in order to", "robust", and "seamless".
-- Even polish everywhere. Real docs are short where the thing is simple and longer where it isn't.
-- Clever headings and lead-ins, like "Default colors aren't colors.", where naming the thing would be clearer.
-- Personality added on top, like a joke that isn't about anything real, or an "Honestly," in front of something that isn't a confession.
+Read the surrounding paragraphs once before you finish. If you've been working section by section, read the whole document together, too. Look for repeated explanations, missing transitions, and references to things you moved or removed.
