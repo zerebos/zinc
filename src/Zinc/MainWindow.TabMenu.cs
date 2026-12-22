@@ -34,7 +34,7 @@ public sealed partial class MainWindow
         colors.Items.Add(new MenuFlyoutSeparator());
         colors.Items.Add(new MenuFlyoutItem { Text = "No color", Command = Run(() => SetTabColor(tab, null)) });
         menu.Items.Add(colors);
-        menu.Items.Add(Item("Workspace icon…", ((char)0xE8B9).ToString(), null, () => ShowIconPicker(tab)));
+        menu.Items.Add(Item("Change workspace icon…", ((char)0xE8B9).ToString(), null, () => ShowIconPicker(tab)));
 
         // The workspace's folder. What's set shows on the first line, and Clear is enabled only while there's one.
         var folder = new MenuFlyoutSubItem { Text = "Workspace folder", Icon = Glyph(((char)0xE8B7).ToString()) };
@@ -75,7 +75,7 @@ public sealed partial class MainWindow
 
         menu.Items.Add(new MenuFlyoutSeparator());
         menu.Items.Add(Item("Close other workspaces", null, null, () => CloseWorkspaces(AllTabs().Where(t => t != tab))));
-        menu.Items.Add(Item("Close workspaces to the right", null, null, () =>
+        menu.Items.Add(Item(Actions.CloseFollowingWorkspaces(_workspaceList != null), null, null, () =>
             CloseWorkspaces(AllTabs().SkipWhile(t => t != tab).Skip(1))));
         menu.Items.Add(Item("Close workspace", "", null, () => CloseWorkspace(tab)));
 

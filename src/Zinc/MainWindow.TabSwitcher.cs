@@ -16,8 +16,8 @@ public sealed partial class MainWindow
             .Select((e, i) => (e.Workspace, e.Tab, e.Number, Order: i))
             .OrderByDescending(e => e.Tab.Attention) // failed, a program's notification, finished, then the rest
             .ThenBy(e => e.Order)
-            .Select(e => new PaletteCommand(TabLabel(e.Workspace, e.Number, e.Tab, several), null,
-                () => BringToPane(e.Workspace, e.Tab), Remember: false, Icon: e.Tab, IsTab: true));
+            .Select(e => new PaletteCommand(null, TabLabel(e.Workspace, e.Number, e.Tab, several), null,
+                () => BringToPane(e.Workspace, e.Tab), Icon: e.Tab, IsTab: true));
     }
 
     /// <summary>

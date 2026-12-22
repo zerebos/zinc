@@ -30,7 +30,8 @@ Everything else, from the windows and tabs to the settings, is Zinc's own WinUI 
 - `Input/` has key handling (`KeyDecision`, `Keybindings`, and key sequences) and the actions in `Actions.cs`.
 - `Panes/` has workspaces, the pane tree, tab groups, start layouts, and how a workspace looks. `Session/` has `session.json`, capturing and restoring layouts, recents, and closed workspaces and windows.
 - `Settings/` has the settings catalog (`SettingsCatalog*.cs`, every setting), the writer, the key binding editor, and scheme files.
-- `Shaders/` has the custom shader library, `Commands/` the palette's filtering, and `Shell/` what Zinc adds to Windows' shell (the Explorer menu entry and the jump list's content).
+- `Shaders/` has the custom shader library, `Commands/` the palette's filtering and history, and `Shell/` what Zinc adds to Windows' shell (the Explorer menu entry and the jump list's content).
+  The palette saves command IDs in `session.json`. Registered actions use `Actions.Format` so arguments like split directions count. Profile commands include the profile ID. Give palette-only commands a stable ID and leave it null for transient entries like open tabs and answers to prompts.
 - `Cli/` is `zn`'s protocol. `zn` compiles four of these files as linked source, without the rest of Core (`CliProtocol`, `CliPipe`, `CliCommandLine`, `CliText`), so those four can't use other Core types.
 - The files at the top level are app-wide pieces without a folder of their own, such as `Log.cs`, `AppFolders.cs`, `FirstRun.cs`, `UpdateFeed.cs`, `ReleaseNotes.cs`, and `ReferenceExport.cs`.
 

@@ -9,6 +9,7 @@ made from.
 
 ### Changed
 
+- The command palette remembers recent commands even if you rename a profile. This update clears the old list once.
 - Taplo (schema autocomplete) now shows what each option does when completing values in `config.toml`.
 - Settings search now finds options like "Reopen windows" and "Start fresh" regardless of which one is selected.
 - Moved startup, Windows integration, and settings backups to General. Command line, rendering, and troubleshooting are now under Advanced.

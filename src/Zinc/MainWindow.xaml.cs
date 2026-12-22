@@ -68,7 +68,7 @@ public sealed partial class MainWindow : Window
         public int? FailedExit { get; set; }
 
         /// <summary>
-        /// A color scheme chosen for this tab alone (the palette's "Color scheme for this tab…"), and its
+        /// A color scheme chosen for this tab alone (the palette's "Change tab color scheme…"), and its
         /// <see cref="Profile"/> then carries that scheme. Re-applied on reload and restore.
         /// </summary>
         public string? ColorScheme { get; set; }
@@ -357,7 +357,7 @@ public sealed partial class MainWindow : Window
 
     // ---------------------------------------------------------------- panes
 
-    /// <summary>What the next pane created types into its shell once it's ready ("New tab running…").</summary>
+    /// <summary>What the next pane created types into its shell once it's ready ("Run command in new tab…").</summary>
     private string? _startupInput;
 
     /// <param name="recent">Whether it counts as opening its profile (the jump list's recent profiles), which restored
@@ -958,7 +958,7 @@ public sealed partial class MainWindow : Window
         {
             var maximize = new ActionInvocation(TerminalAction.MaximizePane);
             var maximized = tab.Workspace.Maximized == group;
-            menu.Items.Add(Item(maximized ? "Restore panes" : "Maximize pane", maximized ? "" : "", Shortcut(maximize),
+            menu.Items.Add(Item(Actions.MaximizePaneTitle(maximized), maximized ? "" : "", Shortcut(maximize),
                 () => Run(maximize)));
         }
 
@@ -976,7 +976,7 @@ public sealed partial class MainWindow : Window
         if (group.Tabs.Count > 1)
         {
             menu.Items.Add(Item("Close other tabs", null, null, () => AskClosePaneTabs(tab, group.Tabs.Where(t => t != pane).ToList())));
-            menu.Items.Add(Item($"Close pane ({group.Tabs.Count} tabs)", null, Shortcut(TerminalAction.CloseGroup),
+            menu.Items.Add(Item(Actions.ClosePaneTitle(group.Tabs.Count), null, Shortcut(TerminalAction.CloseGroup),
                 () => AskClosePaneTabs(tab, [.. group.Tabs], "pane")));
         }
 

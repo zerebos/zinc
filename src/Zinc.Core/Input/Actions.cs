@@ -161,6 +161,15 @@ public static class Actions
 
     private const string WorkspaceTitle = "New workspace";
 
+    public static string CloseFollowingWorkspaces(bool sidebar) =>
+        sidebar ? "Close workspaces below" : "Close workspaces to the right";
+
+    public static string MaximizePaneTitle(bool maximized) =>
+        maximized ? "Restore panes" : Title(TerminalAction.MaximizePane);
+
+    public static string ClosePaneTitle(int tabs) =>
+        tabs > 1 ? $"Close pane ({tabs} tabs)" : Title(TerminalAction.CloseGroup);
+
     /// <summary>Whether a family takes an argument (a direction, a workspace, a profile…).</summary>
     public static bool TakesArgument(string family) => DefinitionOf(family).Arg != Arg.None;
 

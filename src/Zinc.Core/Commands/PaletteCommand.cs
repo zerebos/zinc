@@ -1,18 +1,37 @@
+using Zinc.Input;
+
 namespace Zinc.Commands;
 
 /// <summary>An entry in the command palette.</summary>
+/// <param name="Id">Stable history key, or null for transient entries like open tabs and answers to a prompt.</param>
 /// <param name="Title">What the user searches and sees, e.g. "Split right: Git Bash".</param>
 /// <param name="Shortcut">Key chord shown on the right, if the command has one.</param>
 /// <param name="Run">What happens when it's chosen.</param>
-/// <param name="Remember">Whether choosing it makes it a recent command (not for entries that come and go, like tabs).</param>
 /// <param name="Icon">What the palette shows before the title (the app's own type, such as a profile).</param>
 /// <param name="IsTab">A tab in the tab switcher ("@").</param>
 /// <param name="AsksArgument">Choosing it keeps the palette open to ask for its argument (its title ends in "…").</param>
 /// <param name="SearchWords">
 /// Other words that find it, not shown ("font size" for "Zoom in"). A match there ranks below title matches.
 /// </param>
-public sealed record PaletteCommand(string Title, string? Shortcut, Action Run, bool Remember = true, object? Icon = null,
-    bool IsTab = false, bool AsksArgument = false, string? SearchWords = null);
+public sealed record PaletteCommand(string? Id, string Title, string? Shortcut, Action Run, object? Icon = null,
+    bool IsTab = false, bool AsksArgument = false, string? SearchWords = null)
+{
+    public static PaletteCommand ForAction(ActionInvocation action, string? shortcut, Action run,
+        bool paneTabs = true, string? title = null, bool asksArgument = false)
+    {
+        var standard = Actions.Title(action, paneTabs);
+        var words = Actions.SearchWords(action);
+        if (title != null && title != standard)
+        {
+            words = words == null ? standard : $"{standard} {words}";
+        }
+
+        return new(Actions.Format(action), title ?? standard, shortcut, run, AsksArgument: asksArgument, SearchWords: words);
+    }
+
+    public static PaletteCommand ForProfile(ActionInvocation action, Profile profile, string? shortcut, Action run) =>
+        new($"{Actions.Format(action)} {profile.Id}", $"{Actions.Title(action)}: {profile.Name}", shortcut, run, Icon: profile);
+}
 
 /// <summary>A command that matched a query, with the matched character positions.</summary>
 public sealed record PaletteMatch(PaletteCommand Command, int Score, int[] Positions, bool Recent = false);
@@ -44,7 +63,7 @@ public static class CommandFilter
 
             if (score is { } found)
             {
-                var rank = command.Remember ? recent?.Rank(command.Title) : null;
+                var rank = command.Id is { } id ? recent?.Rank(id) : null;
                 matches.Add((new PaletteMatch(command, found + Boost(rank), positions, rank != null), order));
             }
 
@@ -58,7 +77,7 @@ public static class CommandFilter
 
         // With nothing typed, the few most recent come first (most recent on top), then everything in order.
         var leading = matches.Where(m => m.Match.Recent)
-            .OrderBy(m => recent!.Rank(m.Match.Command.Title))
+            .OrderBy(m => recent!.Rank(m.Match.Command.Id!))
             .Take(RecentShown)
             .Select(m => m.Match)
             .ToList();
@@ -73,43 +92,43 @@ public static class CommandFilter
 }
 
 /// <summary>
-/// Recently run palette commands, most recent first, by title. Shared by every window and saved
+/// Recently run palette commands, most recent first, by ID. Shared by every window and saved
 /// with the session.
 /// </summary>
 public sealed class RecentCommands
 {
     public const int Capacity = 30;
 
-    private readonly List<string> _titles = [];
+    private readonly List<string> _ids = [];
 
-    public RecentCommands(IEnumerable<string>? titles = null)
+    public RecentCommands(IEnumerable<string>? ids = null)
     {
-        foreach (var title in titles ?? [])
+        foreach (var id in ids ?? [])
         {
-            if (!_titles.Contains(title) && _titles.Count < Capacity)
+            if (!_ids.Contains(id) && _ids.Count < Capacity)
             {
-                _titles.Add(title);
+                _ids.Add(id);
             }
         }
     }
 
     /// <summary>Most recent first.</summary>
-    public IReadOnlyList<string> Titles => _titles;
+    public IReadOnlyList<string> Ids => _ids;
 
     /// <summary>0 for the most recent, or null if it isn't recent.</summary>
-    public int? Rank(string title)
+    public int? Rank(string id)
     {
-        var i = _titles.IndexOf(title);
+        var i = _ids.IndexOf(id);
         return i < 0 ? null : i;
     }
 
-    public void Note(string title)
+    public void Note(string id)
     {
-        _titles.Remove(title);
-        _titles.Insert(0, title);
-        if (_titles.Count > Capacity)
+        _ids.Remove(id);
+        _ids.Insert(0, id);
+        if (_ids.Count > Capacity)
         {
-            _titles.RemoveAt(_titles.Count - 1);
+            _ids.RemoveAt(_ids.Count - 1);
         }
     }
 }

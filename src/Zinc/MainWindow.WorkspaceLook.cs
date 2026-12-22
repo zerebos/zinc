@@ -33,18 +33,20 @@ public sealed partial class MainWindow
     private void AskWorkspaceIcon(WorkspaceTab tab)
     {
         var before = tab.Icon;
-        var choices = new List<PaletteCommand> { new("Profile's icon", null, () => SetWorkspaceIcon(tab, null), Remember: false) };
-        choices.AddRange(WorkspaceIcons.All.Select(i => new PaletteCommand(i.Name, null, () => SetWorkspaceIcon(tab, i.Name), Remember: false)));
+        var choices = new List<PaletteCommand> { new(null, "Profile's icon", null, () => SetWorkspaceIcon(tab, null)) };
+        choices.AddRange(WorkspaceIcons.All.Select(i => new PaletteCommand(null, i.Name, null, () => SetWorkspaceIcon(tab, i.Name))));
         AskPaletteArgument(new PaletteArgument("Icon for this workspace", choices,
             Highlight: choice => tab.Header.SetIcon(WorkspaceIcons.Glyph(choice.Title)),
             Cancel: () => SetWorkspaceIcon(tab, before)));
     }
 
     /// <summary>
-    /// "Set folder…", typed like "New tab in folder…" (relative to where the focused shell is, and ~ is home).
+    /// "Set folder…", typed like "Open new tab in folder…" (relative to where the focused shell is, and ~ is home).
     /// </summary>
     private void AskWorkspaceFolder(WorkspaceTab tab, string? prompt = null) =>
-        AskPaletteArgument(new PaletteArgument(prompt ?? "Folder for this workspace, where its new tabs and splits start",
+        AskPaletteArgument(new PaletteArgument(prompt ?? (_config.Global.PaneTabs
+            ? "Enter a starting folder for new tabs and splits in this workspace"
+            : "Enter a starting folder for splits in this workspace"),
             Submit: typed => SetWorkspaceFolder(tab, typed)));
 
     private void SetWorkspaceFolder(WorkspaceTab tab, string typed)

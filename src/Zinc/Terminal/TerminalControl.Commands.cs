@@ -53,7 +53,7 @@ public sealed partial class TerminalControl
     }
 
     /// <summary>
-    /// A command line typed into the shell once it's ready ("New tab running…"), as if by hand, so
+    /// A command line typed into the shell once it's ready ("Run command in new tab…"), as if by hand, so
     /// builtins, aliases and WSL programs all work, and the tab stays at the shell afterwards.
     /// Set before the pane starts.
     /// </summary>

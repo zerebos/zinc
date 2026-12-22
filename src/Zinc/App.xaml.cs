@@ -937,9 +937,9 @@ public partial class App : Application
     private void LoadRecentCommands()
     {
         var saved = _sessionPath != null && _config.Global.SaveState ? SessionStore.Load(_sessionPath) : null;
-        if (saved?.RecentCommands is { } titles)
+        if (saved?.RecentCommandIds is { } ids)
         {
-            RecentCommands = new Zinc.Commands.RecentCommands(titles);
+            RecentCommands = new Zinc.Commands.RecentCommands(ids);
         }
 
         _settingsBounds = saved?.Settings;
@@ -1059,7 +1059,7 @@ public partial class App : Application
         try
         {
             SessionStore.Save(_sessionPath, SessionStore.Serialize(
-                new SessionState(SessionState.CurrentVersion, [], [.. RecentCommands.Titles], _settingsBounds, _settingsPreviewHidden,
+                new SessionState(SessionState.CurrentVersion, [], [.. RecentCommands.Ids], _settingsBounds, _settingsPreviewHidden,
                     [.. RecentFolders.All], [.. ClosedWorkspaces.All], [.. ClosedWindows.All], [.. QuickTerminalSizes.All],
                     [.. RecentProfiles.All])));
             Log.Write("session: windows forgotten; the next start opens a new one");
@@ -1089,7 +1089,7 @@ public partial class App : Application
                 return;
             }
 
-            var json = SessionStore.Serialize(new SessionState(SessionState.CurrentVersion, windows, [.. RecentCommands.Titles], _settingsBounds,
+            var json = SessionStore.Serialize(new SessionState(SessionState.CurrentVersion, windows, [.. RecentCommands.Ids], _settingsBounds,
                 _settingsPreviewHidden, [.. RecentFolders.All], [.. ClosedWorkspaces.All], [.. ClosedWindows.All], [.. QuickTerminalSizes.All],
                 [.. RecentProfiles.All]));
             if (json != _savedSession)

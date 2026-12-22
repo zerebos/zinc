@@ -366,10 +366,6 @@ public sealed partial class MainWindow
         TerminalAction.NewWorkspace or TerminalAction.ReopenWorkspace or
         TerminalAction.ToggleSidebar or TerminalAction.ToggleTitleBar or TerminalAction.FocusMode;
 
-    /// <summary>The palette's commands that are about tabs or workspaces ("Rename workspace…", "New tab: Fedora").</summary>
-    private static bool AboutTabsOrWorkspaces(string title) =>
-        System.Text.RegularExpressions.Regex.IsMatch(title, @"\b(tabs?|workspaces?)\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-
     private void ShowHotkeyNoticeIfNeeded()
     {
         if (_hotkeyNoticeDismissed)
