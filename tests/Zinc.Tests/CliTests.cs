@@ -4,6 +4,73 @@ namespace Zinc.Tests;
 
 public class CliTests
 {
+    [Fact]
+    public void HelpGoesFromOverviewToCommandDetails()
+    {
+        var main = CliCommandLine.MainHelp();
+        Assert.Contains("Examples:", main);
+        Assert.True(main.IndexOf("Examples:", StringComparison.Ordinal) < main.IndexOf("Targets:", StringComparison.Ordinal));
+        var group = CliCommandLine.ThingHelp("workspace");
+        Assert.Contains("color COLOR", group);
+        Assert.DoesNotContain("#RRGGBB", group);
+        Assert.Contains("#RRGGBB", CliCommandLine.Parse(["workspace", "color", "--help"]).Help);
+    }
+
+    [Theory]
+    [InlineData("pane", "list", "Filters:", "Only show results in window N")]
+    [InlineData("pane", "split", "Targets:", "Split the pane containing terminal N")]
+    [InlineData("terminal", "new", "Targets:", "Open in the focused pane in workspace N")]
+    [InlineData("workspace", "new", "Targets:", "Open in the window containing terminal N")]
+    [InlineData("workspace", "close", "Targets:", "Close the active workspace in window N")]
+    public void HelpExplainsWhatASelectorDoes(string group, string command, string heading, string description)
+    {
+        var help = CliCommandLine.Parse([group, command, "--help"]).Help;
+        Assert.Contains(heading, help);
+        Assert.Contains(description, help);
+    }
+
+    [Fact]
+    public void HelpFitsEightyColumnsAndExamplesParse()
+    {
+        var main = CliCommandLine.MainHelp();
+        var pages = new List<string> { main };
+        foreach (var row in main.Split('\n').Where(line => line.Contains(" | ")))
+        {
+            var words = row.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            var group = words[1];
+            pages.Add(CliCommandLine.ThingHelp(group));
+            foreach (var command in words.Skip(2).Where(word => word != "|"))
+            {
+                pages.Add(Assert.IsType<string>(CliCommandLine.Parse([group, command, "--help"]).Help));
+            }
+        }
+
+        Assert.True(pages.Count > 1);
+        foreach (var command in new[] { "list", "action", "version" })
+        {
+            pages.Add(Assert.IsType<string>(CliCommandLine.Parse([command, "--help"]).Help));
+        }
+
+        foreach (var page in pages)
+        {
+            var examples = false;
+            foreach (var line in page.ReplaceLineEndings("\n").Split('\n'))
+            {
+                Assert.True(line.Length <= 80, line);
+                if (line is "Examples:" or "Example:" or "")
+                {
+                    examples = line.Length > 0;
+                }
+                else if (examples)
+                {
+                    var args = Zinc.Terminal.ShellIntegration.Split(line);
+                    Assert.Equal("zn", args[0]);
+                    Request([.. args.Skip(1)]);
+                }
+            }
+        }
+    }
+
     private static CliRequest Request(params string[] args)
     {
         var parsed = CliCommandLine.Parse(args);
