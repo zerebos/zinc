@@ -766,9 +766,7 @@ public sealed partial class TerminalControl : UserControl
             // tab, which then closes on a key like a failed session, rather than take the app down.
             Log.Write($"pane: couldn't start {_commandLine}: {ex.Message}");
             _exited = true;
-            session.WriteToScreen($"\e[0;31mCouldn't start {_commandLine}\e[0m\r\n{ex.Message}\r\n\r\n" +
-                "\e[0;2mShell commands (dir, ls, cd) need a shell, so run the shell and type them there. " +
-                "Press any key to close.\e[0m");
+            session.WriteToScreen(ProgramMessages.StartFailed(_commandLine, _workingDirectory, ex));
         }
     }
 
@@ -868,9 +866,7 @@ public sealed partial class TerminalControl : UserControl
         _exited = true;
         ExitCode = code;
         ExitedAndKept?.Invoke(code);
-        _session.WriteToScreen(code == 0
-            ? "\r\n\e[0;2m[Process exited. Press any key to close.]\e[0m"
-            : $"\r\n\e[0;2m[Process exited with code {ExitCodes.Format(code)}. Press any key to close.]\e[0m");
+        _session.WriteToScreen(ProgramMessages.Exited(code));
     }
 
     // Held in a field, because a timer that only a local variable references is collected and stops firing.

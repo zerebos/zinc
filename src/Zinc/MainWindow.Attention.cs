@@ -286,27 +286,22 @@ public sealed partial class MainWindow
 
     // ------------------------------------------------------------ closing
 
-    /// <summary>
-    /// Asks before closing terminals the shell says are running a command, or (<paramref name="severalTabs"/>) two or
-    /// more tabs at once even with nothing running, because a close-pane key takes every tab of a pane and shows no
-    /// count. True to go ahead (nothing to ask, or the user agreed).
-    /// </summary>
-    /// <param name="what">What closes, for the button: "tab", "pane", "workspace", "window".</param>
-    /// <param name="severalTabs">False for zn: a script gets no question unless a command is running.</param>
-    private Task<bool> ConfirmClose(IEnumerable<TerminalTab> panes, string what, bool severalTabs = true) =>
-        _config.Global.ConfirmClose ? ConfirmClose(panes, $"Closing the {what}", $"Close {what}", severalTabs) : Task.FromResult(true);
-
-    /// <param name="doing">What the answer does, with its object, to start the reason ("Closing the tab", "Quitting Zinc").</param>
-    /// <param name="button">The primary button's label, a verb and its object ("Close tab", "Quit Zinc").</param>
-    private async Task<bool> ConfirmClose(IEnumerable<TerminalTab> panes, string doing, string button, bool severalTabs = false)
+    /// <param name="severalTabs">False for zn, which only asks when a command is running.</param>
+    private Task<bool> ConfirmClose(IEnumerable<TerminalTab> panes, string what, bool severalTabs = true, int workspaces = 1)
     {
-        var all = panes.ToList();
-        var running = all.Select(p => p.Control.RunningCommand).OfType<ShellCommand>().ToList();
-        if (running.Count == 0 && !(severalTabs && all.Count > 1))
+        if (!_config.Global.ConfirmClose)
         {
-            return true;
+            return Task.FromResult(true);
         }
 
+        var all = panes.ToList();
+        var running = all.Select(p => p.Control.RunningCommand).OfType<ShellCommand>().Select(c => c.Text).ToList();
+        var prompt = ClosePrompt.ForTabs(what, all.Count, running, severalTabs, workspaces);
+        return prompt == null ? Task.FromResult(true) : ShowClosePrompt(prompt);
+    }
+
+    internal async Task<bool> ShowClosePrompt(ClosePrompt prompt)
+    {
         if (_confirmingClose || Content?.XamlRoot is not { } root)
         {
             return false; // one question at a time
@@ -315,22 +310,43 @@ public sealed partial class MainWindow
         _confirmingClose = true;
         try
         {
-            var list = string.Join("\n", running.Select(c => c.Text ?? "A command without a name"));
             var dialog = new ContentDialog
             {
                 XamlRoot = root,
-                PrimaryButtonText = button,
+                Title = prompt.Title,
+                PrimaryButtonText = prompt.Button,
                 CloseButtonText = "Cancel",
                 DefaultButton = ContentDialogButton.Close,
             };
-            if (running.Count > 0)
+            if (prompt.Message is { } message)
             {
-                dialog.Title = running.Count == 1 ? "A command is still running" : $"{running.Count} commands are still running";
-                dialog.Content = $"{list}\n\n{doing} stops {(running.Count == 1 ? "this command" : $"these {running.Count} commands")}.";
-            }
-            else
-            {
-                dialog.Title = $"Close {all.Count} tabs?";
+                var body = new StackPanel { Spacing = 12 };
+                body.Children.Add(new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap });
+                var commands = new StackPanel { Spacing = 6 };
+                var mono = new Microsoft.UI.Xaml.Media.FontFamily("Cascadia Mono, Consolas");
+                for (var i = 0; i < prompt.Commands.Count; i++)
+                {
+                    if (i == prompt.Commands.Count - prompt.QuickCount)
+                    {
+                        commands.Children.Add(new TextBlock { Text = "Quick terminal", FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
+                    }
+
+                    var text = prompt.Commands[i];
+                    commands.Children.Add(new TextBlock
+                    {
+                        Text = string.IsNullOrWhiteSpace(text) ? "Unknown command" : text,
+                        FontFamily = mono,
+                        TextWrapping = TextWrapping.Wrap,
+                    });
+                }
+
+                body.Children.Add(new ScrollViewer
+                {
+                    Content = commands,
+                    MaxHeight = 200,
+                    HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+                });
+                dialog.Content = body;
             }
 
             return await dialog.ShowAsync() == ContentDialogResult.Primary;
@@ -425,12 +441,6 @@ public sealed partial class MainWindow
     /// <summary>Terminals in this window running a command (for quitting).</summary>
     internal IEnumerable<ShellCommand> RunningCommands() =>
         AllTabs().SelectMany(t => t.Workspace.Tabs).Select(p => p.Control.RunningCommand).OfType<ShellCommand>();
-
-    /// <summary>Asks this window's question for the whole app (quitting, or restarting for an update).</summary>
-    internal Task<bool> ConfirmQuit(IEnumerable<MainWindow> windows, bool restart = false) =>
-        !_config.Global.ConfirmQuit ? Task.FromResult(true)
-            : ConfirmClose(windows.SelectMany(w => w.AllTabs()).SelectMany(t => t.Workspace.Tabs),
-                restart ? "Restarting Zinc" : "Quitting Zinc", restart ? "Restart Zinc" : "Quit Zinc");
 
     [StructLayout(LayoutKind.Sequential)]
     private struct FlashInfo

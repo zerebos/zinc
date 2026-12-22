@@ -12,7 +12,7 @@ public static partial class SettingsCatalog
     public static IReadOnlyList<TopLevelKey> TopLevel { get; } =
     [
         new("include", "Include", "Reads more config files first, by path or pattern. What this file says wins.", "A path, or a list of paths"),
-        new("default-profile", "Default profile", "New tabs open with the profile that has this id.", "A profile id",
+        new("default-profile", "Default profile", "The profile Zinc uses for new windows and workspaces.", "A profile id",
             "The first profile in the menu. That's your own first profile, or else the first shell Zinc finds, which is your default WSL distribution when you have one"),
         new("profile-order", "Profile order", "The menus list profiles in this order, by id.", "A list of profile ids"),
         new("environment", "Environment", "Sets environment variables for the programs Zinc starts. An empty value removes that variable.",

@@ -7,6 +7,19 @@ made from.
 
 ## Unreleased
 
+### Changed
+
+- The command palette remembers recent commands even if you rename a profile. This update clears the old list once.
+- Taplo (schema autocomplete) now shows what each option does when completing values in `config.toml`.
+- Settings search now finds options like "Reopen windows" and "Start fresh" regardless of which one is selected.
+- Moved startup, Windows integration, and settings backups to General. Command line, rendering, and troubleshooting are now under Advanced.
+- Open a shader directly from its compilation error or change an unavailable quick terminal shortcut from the notice.
+
+### Fixed
+
+- Fixed a clipboard permission issue where copying something while the prompt was open could send the new text to the requesting program.
+- Zinc now checks for running commands in the quick terminal before quitting (even when it’s hidden).
+
 ## 0.1.1 (2026-12-14)
 
 ### Changed

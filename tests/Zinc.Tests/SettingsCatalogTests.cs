@@ -6,6 +6,31 @@ public class SettingsCatalogTests
 {
     public static TheoryData<string> Keys() => new(SettingsCatalog.All.Select(s => s.Key));
 
+    [Theory]
+    [InlineData("window.save-state", "reopen windows")]
+    [InlineData("window.save-state", "General START fresh")]
+    [InlineData("window.save-state", "restore session")]
+    [InlineData("terminal.paste-warning", "clipboard bracketed paste")]
+    [InlineData("terminal.paste-warning", "never 5 KB")]
+    [InlineData("terminal.bell", "taskbar flashes")]
+    [InlineData("terminal.clipboard-read", "read OSC52")]
+    [InlineData("terminal.clipboard-write", "write osc52")]
+    [InlineData("quick-terminal.hotkey", "quake shortcut")]
+    [InlineData("window.low-latency-drawing", "advanced window.low-latency-drawing")]
+    public void SearchCombinesWordsFromTheSettingAndItsChoices(string key, string query)
+    {
+        Assert.True(SettingsCatalog.MatchesSearch(SettingsCatalog.Find(key)!, query.Split(' ')));
+    }
+
+    [Fact]
+    public void SearchRequiresEveryWordAndDoesNotMatchCodeFormatting()
+    {
+        var shortcut = SettingsCatalog.Find("quick-terminal.hotkey")!;
+        Assert.True(SettingsCatalog.MatchesSearch(shortcut, ["win+grave"]));
+        Assert.False(SettingsCatalog.MatchesSearch(shortcut, ["`win+grave`"]));
+        Assert.False(SettingsCatalog.MatchesSearch(shortcut, ["quake", "clipboard"]));
+    }
+
     [Fact]
     public void FoldsHoldNeighboringSettingsOfOneGroup()
     {
@@ -478,6 +503,19 @@ public class ProfileSettingsTests
         Assert.Equal(["pwsh", "mine", "wsl:Fedora", "cmd"], ConfigFile.Parse(text, discover: Three).Profiles.Select(p => p.Id));
     }
 
+    [Theory]
+    [InlineData(SettingsCardId.SettingsBackup, "export settings")]
+    [InlineData(SettingsCardId.SettingsBackup, "General IMPORT settings")]
+    [InlineData(SettingsCardId.Benchmark, "run benchmark")]
+    [InlineData(SettingsCardId.Benchmark, "advanced compare software rendering")]
+    public void SearchFindsCardsByTheirActions(SettingsCardId id, string query)
+    {
+        var words = query.Split(' ');
+        var match = Assert.Single(SettingsCatalog.Cards, card => SettingsCatalog.MatchesSearch(card, words));
+        Assert.Equal(id, match.Id);
+        Assert.False(SettingsCatalog.MatchesSearch(match, [.. words, "unrelated"]));
+    }
+
     [Fact]
     public void EveryCardIsListedOnceUnderItsOwnKey()
     {
@@ -497,10 +535,11 @@ public class ProfileSettingsTests
     public void EveryCardIsInAGroupItsPageShows()
     {
         // About and Profiles are built by hand, and these are the groups they add cards to.
-        (string Section, string? Group)[] handBuilt = [("about", null), ("about", "Troubleshooting"), ("profiles", "Default")];
+        (string Section, string? Group)[] handBuilt = [("profiles", "Default")];
 
         // Every other page shows the groups of its settings, each followed by its cards.
         var groups = SettingsCatalog.All.Where(s => !s.Unfinished).Select(s => (s.Section, (string?)s.Group)).ToHashSet();
+        groups.Add(("general", "Configuration")); // This group consists entirely of cards.
         Assert.All(SettingsCatalog.Cards, card => Assert.True(
             card.Section is "about" or "profiles" ? handBuilt.Contains((card.Section, card.Group)) : groups.Contains((card.Section, card.Group)),
             $"{card.Id} is in {card.Section} > {card.Group ?? "(no group)"}, which its page doesn't show"));

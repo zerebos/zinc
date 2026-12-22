@@ -247,7 +247,7 @@ public readonly record struct GlobalHotkey(uint Modifiers, VirtualKey Key)
         if (chord.Shift) mods |= Shift;
         if (mods == 0)
         {
-            throw new FormatException($"'{text}': a global hotkey needs a modifier");
+            throw new FormatException($"'{text}': a global shortcut needs a modifier");
         }
 
         return new GlobalHotkey(mods, chord.Key);

@@ -2,36 +2,24 @@
 
 Use this guide for text inside Zinc, including settings, menus, notices, the command palette, and `zn` output. For the README, documentation, release notes, code comments, and commit messages, follow [writing.md](writing.md).
 
-Zinc is a power tool, but its interface should still be the easiest part of it to understand.
+## Start with what's on screen
 
-## Personality
+Read the label, the current value, and the buttons together. What would someone still need to know before they change the setting or click a button?
 
-Zinc is calm and precise. It gets out of your way, but it notices things for you.
+In the Font group, **Bold weight** and a list of weights are enough. "How heavy bold text is" doesn't help anyone choose. **Size** looks just as straightforward, but "Ctrl+0 returns to this size." tells you something you can't see in the number box.
 
-When a case isn't covered here, like a new notice, a hint, or a first-run moment, write it the way that sentence sounds, so it's quiet, exact, and useful.
-
-- No hype. That means no exclamation marks, no "awesome", "blazing", "magic", "simply", or "just", and no celebrating. "Saved to config.toml and applied" is the right temperature.
-- No apologies. Say what happened and what to do. "Sorry" adds nothing.
+When you edit existing text, try leaving it alone first. If you can already tell what will happen and there's nothing important missing, keep it.
 
 ## Voice
 
-Name things from the user's side of the screen. Use the name people recognize, not the name of how it's built. "Programs may copy" is better than "OSC 52 write". The mechanism goes in the description for people who look for it, as in "Copying with OSC 52, as tmux, Neovim, and remote shells do." This is where the interface and the docs differ. The docs name the precise detail, and the interface names the familiar thing.
+Zinc is calm and precise. Write the way you'd answer someone sitting next to you. Contractions are fine. A useful detail usually does more to make the interface feel friendly than a second sentence reassuring someone how easy it is.
 
-Write plain, specific sentences. Use the active voice, and no jargon a user wouldn't search for. "The reset arrow gives one back" is better than "reverts to the inherited value". Contractions are fine.
-
-Keep the small words. Write "check that the file can be opened", not "check the file can be opened". Keep "also", "still", "only", and "instead" too. They carry the logic, as in "Nerd Fonts also show prompt icons", so they aren't padding.
-
-Name the thing instead of "it". Write "Shows and hides the quick terminal", not "Shows and hides it". When "it" or "them" could mean more than one thing, say which.
-
-Use the same words for the same idea. When the interface already has words for something, like "Inherited" and "Changed here" for a profile's settings, use those words everywhere that idea appears.
-
-Talk to the person as "you", and call the app "Zinc". Never write "we", because Zinc speaks for itself, not for a team behind it. Most descriptions don't need either, because they start with a verb, like "Expands the focused pane's scrollbar and keeps it expanded."
-
-Use sentence case for names, buttons, section titles, and menu items. Write "Tab width mode", not "Tab Width Mode". The one exception is a window title, which follows Windows' own title case, as in "Zinc Settings".
-
-Keep Zinc on its own terms. Don't compare Zinc with other terminals in the interface. Name another app only when it affects the person reading. "Windows Terminal uses Win+` for its quake mode" is fine, because it tells them who took their hotkey.
-
-Keep limitations out of the interface. Don't advertise what Zinc doesn't do yet, like "Ligatures aren't supported yet" next to the font picker. That belongs in the docs and release notes. Mention a limit only when it affects what the person is doing right now, and then name the real cause (see [State](#state)).
+- Address the person as "you" and call the app "Zinc". Most labels need neither. Avoid "we".
+- Skip the hype, apologies, and filler like "simply" or "just". "Saved to config.toml and applied" is enough.
+- Use familiar terms, including technical ones people look for. "Visual bell" and "Focus follows mouse" are easier to recognize than a description of either feature.
+- Use "shortcut" for keyboard shortcuts, including the quick terminal shortcut. Keep exact config keys like `quick-terminal.hotkey`.
+- Use sentence case for labels, buttons, headings, and menu items. Window titles follow Windows conventions, as in "Zinc Settings".
+- Describe what happens today. Mention a limitation when it affects the task at hand. Leave feature history and plans for the docs and release notes.
 
 ## The product's name
 
@@ -39,51 +27,113 @@ Keep limitations out of the interface. Don't advertise what Zinc doesn't do yet,
 - Credit Ghostty where people look for credits. The About page says Zinc is "built on libghostty". Elsewhere, name Ghostty only when it affects the person, for example when they import a Ghostty theme file.
 - Keep brand language out of settings. That means no phosphor or glow puns, and no "lit cell" metaphors in labels or descriptions. The tagline may appear on the welcome page if it fits the layout, and nowhere else in the interface.
 
-## Names
+## Settings
 
-A setting's name is the word people recognize, even if it's less exact. Write "Animated", not "moves on its own". "Visual bell" and "Focus follows mouse" are other good names. The precise meaning, like what it costs or how it works, goes in the description or a tooltip.
+### Labels
 
-Names are short noun phrases, such as "Font", "Line thickness", "Unfocused panes", or "Long command finishes". A long yes-or-no sentence as a name ("Show a confirmation dialog before closing tabs or windows") is the weakest pattern, because the nuance belongs in the description.
+Give the setting a short, positive name. A noun phrase like "Pane animations" works well for a toggle. An action like "Write to clipboard" can make the direction of a permission clearer.
 
-A few more rules for names:
+If several labels repeat the same detail, try putting it in the group heading. Under "Terminal spacing", "Left and right padding" and "Top and bottom padding" make it clear which space you're adjusting. Check that the labels still make sense in search results.
 
-- Name a setting positively, even when its config key is negative. Write "Pane animations" switched on, not "Disable animations" switched off.
-- Start an experimental setting's name with "Experimental:", instead of saying so only in the description.
-- Count from 1 wherever a person counts. "Go to workspace 3" means the third one. Never show a zero-based index.
+Check what else the label could mean in Zinc. "Session history" sounds like a list of past sessions. If the setting controls how many commands a tab remembers, call it "Command history limit".
 
-## Descriptions
+- Start experimental labels with "Experimental:".
+- Count from 1 wherever a person counts. "Go to workspace 3" means the third one.
+- Keep the config key visible. The settings window handles this.
 
-A description says what changes for the person, not how it works inside. "When off, the window resizes smoothly." and "Compact shrinks inactive tabs to their icon." are both good. If a description would only repeat the name, leave it out.
+### Descriptions
 
-Write descriptions as full sentences with a subject and a verb. "Expands the focused pane's scrollbar and keeps it expanded" reads better than "The focused pane's scrollbar, expanded and kept so". Join two thoughts with a word that says how they connect, like "because", "so", "which", "when", or "instead of", or split them into two sentences.
+Leave the description empty if the label and control already tell the whole story. Sometimes the useful detail is why a setting might appear to have no effect. The cursor shape picker shows the available shapes, but it can't tell you that programs like Vim can override your choice.
 
-A setting's description starts with a verb that says what the setting does, like "Expands the focused pane's scrollbar", or it's a sentence about the setting. An action's description, which the command palette and the key bindings show, is a command instead, like "Copy the selection.", because an action is something the person runs.
+Leave out background facts that only helped you understand the setting. If the description says programs can tell Zinc their current folder over OSC 7, stop there. You don't need to add that Zinc never sends the folder back. Keep exceptions that affect the decision, like which programs get access to the clipboard.
 
-Describe how Zinc behaves now, in the present tense. Leave out the history of how a setting came to be.
+**Default profile**
 
-Spell out shorthand. Write "or", not "/". Write "1 turns it off, 4.5 is the usual accessibility level, and 21 makes all text black or white", not "1: off, 4.5: usual". A rule in parentheses becomes its own sentence, as in "If the scheme doesn't set one either, it's the background color." A short parenthesis that only gives examples can stay, as in "(Cascadia Code, JetBrains Mono, Fira Code)".
+> New windows and workspaces use this profile. New tabs inside a pane reuse the current profile.
 
-A description also says these things:
+The second sentence matters because someone might reasonably expect a new tab to use the default too. Keep words like "only", "still", and "instead" when they change the meaning. Repeat a noun if "it" could refer to two things.
 
-- When a change doesn't apply right away, as in "Applies to windows opened from now on." or "Restart Zinc to apply." This goes in the description, so it's read before the change is made.
-- What to choose, when there's a safe answer, as in *If your shell doesn't support bracketed paste, choose "Always".*
-- Other settings and choices, by their exact label in quotes, as in *Only with the "Vintage" cursor.* For something outside Zinc, say where it is too, as in *while "Animation effects" is off in Windows Settings*.
+**Write to clipboard**
 
-## Choices
+> Allow programs like tmux and Neovim to copy text to your clipboard using OSC 52, even over SSH.
 
-Choice labels are menu items, so keep them to a word or two, like "Automatic", "Quit", or "Stay in the tray".
+The label gives the direction. The description says who gets access and how far it reaches. Keeping OSC 52 here also lets someone find the setting by protocol.
 
-When a choice needs explaining, the explanation goes under the setting's name while that choice is picked (`SettingChoice.Detail`), not in the label. For example, "While the quick terminal's hotkey is set, Zinc stays in the tray so the hotkey keeps working. Otherwise it quits." Only choices that need one get a detail.
+Settings searches the label, description, config key, page, group, and every choice's label and description. Check what would become harder to find before cutting text. Use `SearchTerms` for alternate names or spellings like "quake" or "OSC52" that people might search for. Leave out words the setting already matches.
 
-Show instead of describing where you can. A cursor shape comes with its glyph ("Bar ( ┃ )"), a color scheme is a tile in its own colors, and a path translation shows an example ("WSL (C:\ → /mnt/c)").
+Write in the present tense. When the label supplies the subject, start with a verb, as in "Builds the rest of the 256-color palette from the scheme's 16 colors." You can also describe the result directly, as in "Text turns black or white if its contrast falls below this ratio."
 
-## State
+Name Zinc when it matters who does what. For example, the description for "Fallback fonts" explains when Windows takes over.
 
-- Show where a value comes from. A profile's setting reads "Inherited from Appearance, where it's 11 pt." until the profile has its own value, and then "Changed here. In Appearance, it's 11 pt." Collapsed groups use the same two words, "Inherited" and "Changed here". Never make people hover over a disabled control to find out.
+> For missing characters, Zinc tries these fonts in order before asking Windows to pick one. Separate font names with commas.
+
+Keep a short example in parentheses if it helps. Spell out rules and exceptions, including when a change takes effect. Tell people before they make the change, as in "Applies to new windows." or "Restart Zinc to apply."
+
+Quote other settings and choices by their exact labels. For example, *If your shell doesn't support bracketed paste, choose "Always".* For a setting outside Zinc, say where it is, as in *while "Animation effects" is off in Windows Settings*.
+
+### Choices
+
+Keep choice labels short enough to scan, like "Automatic", "Quit", and "Stay in the tray". Show a preview where you can, like a cursor glyph or a scheme in its own colors.
+
+Read the choices side by side. Can you tell when you'd pick one over another? "In the background" and "Unfocused" could mean the same thing. "When another window is active" names the difference. "Always notify" works when the setting already explains which tabs qualify.
+
+Put information that applies to every choice in the setting description. Put an exception for one choice in `SettingChoice.Detail`. For "Automatic", that might be "Zinc stays in the tray if you've set a quick terminal shortcut. Otherwise it quits."
+
+Read the description with each choice selected. Settings shows the selected detail alongside the description. Check that they make sense together and that the description still works on its own in the reference.
+
+### State
+
+- Check what the interface already shows. In the shader library, a ring marks the shader in the preview. Expose "Previewing" to screen readers and keep compiler errors visible so everyone can tell why a preview failed.
+- Skip placeholder text that only fills space. A minimum card height keeps shader names and buttons aligned without saying "No description in the file." Keep an empty state when it means something, like a profile that explicitly turns off inherited shaders.
+- Show shared information once. A collapsed profile group says "Inherited" or lists the settings changed here. Expand it and the heading links to the source, as in "Inherits from Appearance". Keep the source on individual search results where there's no group heading.
 - Mark what's changed, and offer the way back in the same place. The reset arrow sits beside a setting's name and appears only while there's something to reset. After a reset, focus moves to the setting's control.
 - When a setting depends on another, disable it instead of hiding it, and say why in its description. Hide only what can't apply on this machine.
 - When something can't be used, name the real cause and whose limit it is. Write "SSH hosts are turned off", not "appears to have been uninstalled".
 - Show the value on anything collapsed, like a swatch with "#1E1E2E", "8, 8, 8, 8", or "None".
+
+### Order
+
+Put common settings first and technical ones further down. Group related controls under the one they depend on. Destructive actions go last. If there's more than one, group them under "Troubleshooting".
+
+## Actions and undo
+
+Use a command for action descriptions in the palette and key bindings, like "Copy the selection." A button should make sense when a screen reader announces it on its own. Use "Delete profile" or "Open folder" in place of "Yes" or "OK".
+
+Check the same action with its related settings on and off. A profile shortcut can open a tab in the current pane while clicking the profile opens a workspace. Only show the shortcut beside the menu item when they do the same thing.
+
+Keep a command's ID separate from its label. Renaming a command shouldn't clear its history. If people still search for the old name, keep it as a search term.
+
+Settings apply immediately. "Undo N changes" counts what Undo will put back, which can include edits made outside Zinc. There's no Save or Discard step. Say what a reset arrow restores in its tooltip. For a profile override, use the current inherited value, as in "Reset to 11 pt".
+
+## Notices and dialogs
+
+A notice takes space away from the terminal. Try reading just the title and buttons. If the title identifies the update and the buttons say "Restart Zinc" and "Install when I quit", there's no need to explain both options again.
+
+Keep the consequence someone could regret missing. Before a destructive action, identify what's affected and what will be lost. Repeat the action and its object on the confirmation button, like "Delete profile" or "Reset everything".
+
+For a permission, say who's asking and what each grant covers. "Allow once" and "Allow in this tab" sound clear until you realize other programs in the tab can also read your clipboard, even over SSH. Explain that before the person chooses. Keep "Don't allow" as the safe default. The running command gives context, but it doesn't prove which program asked.
+
+## Errors
+
+Say what failed, what's still working if it matters, and what the person can do next. A button can supply the next step. Keep a useful file name, line number, or diagnostic where someone can act on it.
+
+- If Zinc can't register a shortcut, "Another app may be using this shortcut." is as specific as the evidence allows. Name another app only when you know it's involved and that changes what to do.
+- Match the action to the failure. "Open shader" helps with a compile error. If the shader file is missing, "Open config" lets someone fix the path.
+- If a reload fails, tell someone whether their previous settings are still in effect. Check the startup case separately. There may be no previous settings to keep.
+
+## Command-line help and errors
+
+Use familiar terms like "command", "option" and "argument". Start descriptions with a verb and keep the columns readable in an 80-character terminal.
+
+- `zn --help` gives an overview. Include a few examples someone can run.
+- `zn workspace --help` helps someone find the right command. "Set the workspace color" is enough here.
+- `zn workspace color --help` shows how to use it. List the colors, show how to clear one, and quote the hex color in the example so the shell passes it through.
+
+For commands used in scripts, explain what they print. Someone using `zn workspace new` needs to know the number they get back is a terminal ID.
+
+When an argument is invalid, explain the restriction it failed. If someone typed `--size 95%`, give the accepted range. They already know how to write a percentage.
+
+Only suggest retrying when it's safe to repeat the command. If the connection closed before Zinc replied, the command may already have run.
 
 ## Attention and notifications
 
@@ -97,48 +147,21 @@ The attention dot's color and the words around it say the same thing. Use these 
 
 Start with the command or program, then say what happened, then where. Include the exit code when something fails, and leave it out when it succeeds. Windows notifications use the same words, without "Zinc" in front, because Windows already shows the app's name.
 
-## Changes and undo
-
-Settings apply as soon as they change, and say so with "Saved to config.toml and applied". "Undo N changes" counts what Undo would put back. There's no Save or Discard step.
-
-A text button is a verb phrase that names its object, like "Restore the original", "Delete profile", "Open folder", or "Open in editor". Never write "OK", "Yes", or "Delete it", because a button has to make sense when a screen reader announces it on its own. A reset arrow has no text, so its tooltip says where it goes, starting with "Back to", as in "Back to the default: no shaders".
-
-Destructive actions, like deleting a profile or resetting everything, need three things:
-
-- a button that says what it does
-- a confirmation that states the consequence ("Removes its section from config.toml.")
-- a confirm button that repeats the action with its object ("Delete profile", "Reset everything")
-
-Put destructive actions last on a page.
-
-Errors say what's wrong and what to do, as in "config.toml has an error. Fix it first. The error is shown at the top of this page." No apologies, and never a vague "something went wrong".
-
 ## Punctuation
 
 - No period on names, labels, buttons, choice labels, or single-phrase tooltips.
 - A period on descriptions, and on any text of more than one sentence.
-- Colons only introduce a list or code, separate a label from its value ("Color: automatic", "Inherited: 11 pt"), or lead into a reset arrow's destination ("Back to the default: no shaders"). A colon never stands in for "because" or "so", and text never opens with one.
+- Use colons to introduce a list or code, separate a label from its value ("Color: automatic", "Inherited: 11 pt"), or lead into a reset arrow's destination ("Back to the default: no shaders"). A colon never stands in for "because" or "so", and text never opens with one.
 - No semicolons. Write two sentences instead, as in "Zinc shows a dot on the pane's tab. The taskbar button also flashes if Zinc is in the background."
 - A comma before the last item in a list of three or more (the serial comma), as in "Tabs, splits, and folders".
-- An ellipsis has three uses, and Windows uses all three. It ends a command that asks for more before it acts ("Browse…", "Workspace folder…"), it ends a status for work that's still going ("Checking for updates…"), and it shows where text was cut to fit. Never use one as punctuation in a sentence.
+- An ellipsis has three uses, and Windows uses all three. It ends a command that asks for more before it acts ("Browse…", "Set workspace folder…"), it ends a status for work that's still going ("Checking for updates…"), and it shows where text was cut to fit. Never use one as punctuation in a sentence.
 - Use straight double quotes for quoting labels and names ("Vintage"), and straight apostrophes (Zinc's). Never use curly quotes, and never use single quotes for quoting. (In this guide, an example that itself contains a quoted label is shown in *italics* instead.)
 - Code, keys, paths, and values appear exactly as typed, never recapitalized, like `config.toml`, Ctrl+A > C, and `C:\Users`.
-- Settings descriptions can mark code with backticks, as in Markdown, and Settings draws it in a monospace font. The reference passes the backticks on, so the website can style them too. Use them for what someone types in config.toml, like an action, a key chord, a value, or a path: *A key bound to `none` goes to the program instead.* File names and keyboard shortcuts in Windows' notation stay plain.
+- Settings descriptions can mark code with backticks, as in Markdown, and Settings draws it in a monospace font. The reference passes the backticks on, so the website can style them too. Use them for what someone types in config.toml, like an action, a key chord, a value, or a path: *A key bound to `none` goes to the program instead.* File names and keyboard shortcuts in Windows notation stay plain.
 - Everywhere else (the command palette, notices, tooltips, config warnings, and `zn`'s output), text is plain. So when a word someone types in config.toml sits in a sentence where it could read as an ordinary word, put it in double quotes, as in *unknown action "teleport"*. File names, paths, and keyboard shortcuts stay bare, because they can't be misread.
-- Keyboard shortcuts use Windows' notation, like Ctrl+Shift+T and Win+`.
+- Keyboard shortcuts use Windows notation, like Ctrl+Shift+T and Win+`.
 - No em dashes and no exclamation marks.
 
-## Order
+## Before you finish
 
-Within a page, put what people change most first, technical settings after, and destructive actions last. If there's more than one destructive action, they go under "Troubleshooting".
-
-Group settings that depend on each other, and keep a group's main control at its top.
-
-## Checklist for a new setting
-
-1. A short, positive name in sentence case, with no period.
-2. A description in full sentences that says what changes, or none if the name already says it. It mentions "applies to new windows" or "restart" when that's true.
-3. Choice labels of a word or two, plus a detail for any choice that needs one.
-4. Its config key shown on the card. The settings window does this.
-5. Where its value is inherited from, if profiles can override it.
-6. Read it aloud. It should sound calm, with no hype, no apology, no shorthand, and no comparison with another terminal.
+Read the result in context, including the narrow layout and any disabled or error states. Check the wording against what the control actually does. If you removed a sentence, can someone still find the setting, predict the result, and tell how to recover?

@@ -33,7 +33,6 @@ internal sealed partial class SettingsWindow
     {
         var words = query.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         static bool All(string text, IEnumerable<string> words) => words.All(w => text.Contains(w, StringComparison.OrdinalIgnoreCase));
-        static string Text(SettingDef s) => $"{s.Label} {CodeText.Plain(s.Description)} {s.Key} {s.Group} {SectionTitle(s.Section)}";
 
         // Matching folds with a title of their own (like "Pane style") show whole, and matching settings show on their
         // own, each under the section it lives in. A setting inside a matching fold shows only in that fold.
@@ -43,8 +42,8 @@ internal sealed partial class SettingsWindow
             .ToList();
         var inFolds = folds.SelectMany(f => f.Children).ToHashSet();
         var matching = ShownSettings.Concat(SettingsCatalog.Discovery.Where(Shown)) // the Profiles page's "Find shells on this PC" switches
-            .Where(s => !inFolds.Contains(s.Key) && All(Text(s), words)).ToList();
-        var cards = SettingsCatalog.Cards.Where(c => All($"{c.Label} {c.Description} {c.Group} {SectionTitle(c.Section)}", words)).ToList();
+            .Where(s => !inFolds.Contains(s.Key) && SettingsCatalog.MatchesSearch(s, words)).ToList();
+        var cards = SettingsCatalog.Cards.Where(c => SettingsCatalog.MatchesSearch(c, words)).ToList();
         string? lastTitle = null; // the title of the group added last, so a profile's row joins a "Profiles" group that ends the page so far instead of starting another
         foreach (var section in SettingsCatalog.Sections)
         {
@@ -108,7 +107,7 @@ internal sealed partial class SettingsWindow
                 continue;
             }
 
-            var settings = ShownSettings.Where(s => s.ProfileOverridable && All(Text(s), rest)).ToList();
+            var settings = ShownSettings.Where(s => s.ProfileOverridable && SettingsCatalog.MatchesSearch(s, rest)).ToList();
             if (settings.Count == 0)
             {
                 continue;
@@ -128,9 +127,10 @@ internal sealed partial class SettingsWindow
         var lines = KeyBindingEditor.Lines(_config);
         var keyHits = KeyActions()
             .Select(a => (Action: a, Title: Actions.Title(a, PaneTabs),
+                Variant: a.Action == TerminalAction.NewTab ? Actions.NewTabVariant(_config.Global) : "",
                 Chords: _config.Keybindings.All.Where(b => b.Action == a).Select(b => b.Chord).ToList(),
                 Sequences: _config.Keybindings.Sequences.Where(s => s.Action == a).Select(s => s.Keys).ToList()))
-            .Where(k => All($"{k.Title} {Actions.Format(k.Action)} {Actions.Category(k.Action)} {string.Join(' ', k.Chords)}", words))
+            .Where(k => All($"{k.Title} {k.Variant} {Actions.Format(k.Action)} {Actions.Category(k.Action)} {string.Join(' ', k.Chords)}", words))
             .Take(8)
             .ToList();
         if (keyHits.Count > 0)
@@ -138,7 +138,8 @@ internal sealed partial class SettingsWindow
             _page.Children.Add(GroupTitle("Keyboard"));
             foreach (var hit in keyHits)
             {
-                var row = KeyRow(hit.Action, hit.Title, hit.Chords, hit.Sequences, lines);
+                var label = hit.Variant.Length == 0 ? hit.Title : $"{hit.Title} ({hit.Variant})";
+                var row = KeyRow(hit.Action, label, hit.Chords, hit.Sequences, lines);
                 _page.Children.Add(row);
                 var title = hit.Title;
                 AddGoTo(row, "Show in Keyboard", () => GoTo("keyboard", null, null, keyFilter: title));
@@ -154,9 +155,10 @@ internal sealed partial class SettingsWindow
     /// <summary>Adds <paramref name="setting"/>'s card to the page and returns it.</summary>
     private Border AddSettingCard(SettingDef setting, string? profile)
     {
-        var card = setting.Kind == SettingKind.Scheme ? SchemeCard(setting, profile)
-            : setting.Kind == SettingKind.Files ? ShaderFilesCard(setting, profile)
-            : profile == null ? Card(setting) : OverrideCard(setting, profile);
+        var card = profile != null ? ProfileSettingCard(setting, profile, grouped: false)
+            : setting.Kind == SettingKind.Scheme ? SchemeCard(setting, null)
+            : setting.Kind == SettingKind.Files ? ShaderFilesCard(setting, null)
+            : Card(setting);
         _page.Children.Add(card);
         return card;
     }

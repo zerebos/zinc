@@ -87,6 +87,60 @@ public class ConfigSchemaTests
     }
 
     [Fact]
+    public void ChoiceHintsFollowTheirValuesEvenInsideAnAlternativeForm()
+    {
+        foreach (var setting in SettingsCatalog.All.Where(s => s.Choices.Count > 0))
+        {
+            var property = SchemaNode["definitions"]![setting.Path[0]]!["properties"]![setting.Path[1]]!;
+            Assert.False(string.IsNullOrWhiteSpace(property["description"]?.GetValue<string>()), setting.Key);
+            if (setting.Binding?.Accepts.Any(form => form is Accepts.ChoiceForm) != true)
+            {
+                continue;
+            }
+
+            var form = property["anyOf"]?.AsArray().Single(node => node!["enum"] != null) ?? property;
+            var values = form["enum"]!.AsArray();
+            var hints = form["x-taplo"]!["docs"]!["enumValues"]!.AsArray();
+            Assert.Equal(values.Count, hints.Count);
+            for (var i = 0; i < values.Count; i++)
+            {
+                var choice = setting.Choices.Single(c => c.Value != null && JsonNode.DeepEquals(Json(c.Value), values[i]));
+                var hint = hints[i]!.GetValue<string>();
+                Assert.StartsWith(choice.Label, hint);
+                if (choice.Detail != null)
+                {
+                    Assert.Contains(choice.Detail, hint);
+                }
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData("paste-warning", "Always", "multiline", "bracketed paste")]
+    [InlineData("bell", "Tab dot", "attention", "taskbar button")]
+    public void ChoiceOnlySettingsExplainTomlValuesInPlainTextAndMarkdown(string key, string label, string value, string detail)
+    {
+        var property = SchemaNode["definitions"]!["terminal"]!["properties"]![key]!;
+        var plain = property["description"]!.GetValue<string>();
+        Assert.Contains($"{label} (\"{value}\")", plain);
+        Assert.Contains(detail, plain);
+        Assert.DoesNotContain('`', plain);
+        Assert.Contains($"`\"{value}\"`", property["markdownDescription"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public void AutomaticQuitMeansOmittingTheKey()
+    {
+        var quit = SchemaNode["definitions"]!["window"]!["properties"]!["quit-after-last-window-closed"]!;
+        Assert.Equal("boolean", quit["type"]!.GetValue<string>());
+        Assert.Null(quit["enum"]);
+        var description = quit["description"]!.GetValue<string>();
+        Assert.Contains("Automatic (omit this key)", description);
+        Assert.Contains("Quit (true)", description);
+        Assert.Contains("Stay in the tray (false)", description);
+    }
+
+    [Fact]
     public void EveryDefaultAndChoiceFits()
     {
         foreach (var setting in SettingsCatalog.All.Concat(SettingsCatalog.Discovery))

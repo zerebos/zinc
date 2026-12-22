@@ -13,7 +13,7 @@ namespace Zinc.Session;
 /// reported lately and the workspaces closed lately (the new-workspace page lists both), and the
 /// windows closed lately.
 /// </summary>
-public sealed record SessionState(int Version, List<WindowState> Windows, List<string>? RecentCommands = null, WindowBounds? Settings = null,
+public sealed record SessionState(int Version, List<WindowState> Windows, List<string>? RecentCommandIds = null, WindowBounds? Settings = null,
     bool SettingsPreviewHidden = false, List<Zinc.Terminal.RecentFolder>? RecentFolders = null,
     List<ClosedWorkspace>? ClosedWorkspaces = null, List<ClosedWindow>? ClosedWindows = null,
     List<QuickTerminalSize>? QuickTerminalSizes = null, List<string>? RecentProfiles = null)

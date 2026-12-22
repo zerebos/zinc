@@ -33,7 +33,7 @@ public sealed record ProcessReading(string Name, long PrivateBytes, IReadOnlyLis
 }
 
 /// <summary>
-/// Where this process's memory goes, for Settings > About. It covers the process's own private memory, with the .NET
+/// Where this process's memory goes, for Settings > Advanced. It covers the process's own private memory, with the .NET
 /// heap's share of it (the rest is native, such as WinUI, Direct3D and the graphics driver, and libghostty's screens),
 /// and the programs it started (shells and their console hosts), which Task Manager adds to Zinc's row. The app passes
 /// in what Core can't read: the windows, the display adapter, and the private memory from before the Settings window
@@ -64,25 +64,24 @@ public sealed record MemoryReport(
     private static string MbOrGb(long bytes) =>
         bytes < 1L << 30 ? Mb(bytes) : string.Create(CultureInfo.InvariantCulture, $"{bytes / (double)(1L << 30):0.#} GB");
 
-    /// <summary>A few sentences for the About row.</summary>
+    /// <summary>A few sentences for the Advanced row.</summary>
     public string Summary
     {
         get
         {
             var windows = TerminalWindows.ToList();
-            var text = new StringBuilder($"Zinc uses {Mb(PrivateBytes)}, including {Mb(ManagedHeapBytes)} for .NET, ");
+            var text = new StringBuilder($"Zinc uses {Mb(PrivateBytes)} ");
             text.Append(windows.Count == 0
-                ? "with no windows open."
+                ? "with no terminal windows open."
                 : $"across {Plural(windows.Sum(w => w.Panes), "pane")} in {Plural(windows.Count, "window")}.");
-            text.Append(" Most of Zinc's memory goes to Windows' UI framework, the graphics driver, and your terminals' screens and scrollback.");
             if (PrivateBytesBeforeSettings is { } before)
             {
                 text.Append($" Before Settings opened, Zinc used {Mb(before)}.");
             }
 
             text.Append(ChildCount == 0
-                ? " Zinc hasn't started any programs."
-                : $" Programs Zinc started use {Mb(ChildBytes)} in {Plural(ChildCount, "process", "processes")}.");
+                ? " No child processes are running."
+                : $" {Plural(ChildCount, "child process", "child processes")} {(ChildCount == 1 ? "uses" : "use")} another {Mb(ChildBytes)}.");
             return text.ToString();
         }
     }

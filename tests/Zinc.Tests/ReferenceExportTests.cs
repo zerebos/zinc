@@ -40,6 +40,7 @@ public class ReferenceExportTests
         foreach (var def in SettingsCatalog.All.Where(s => !s.Unfinished))
         {
             var setting = settings[def.Key];
+            Assert.Equal(def.SearchTerms, Text(setting, "searchTerms"));
             Assert.True(SettingsCatalog.Same(def.Default, Plain(setting["default"])), def.Key);
             Assert.Equal(def.Choices.Select(c => c.Value), setting["choices"]!.AsArray().Select(c => Plain(c!["value"])));
             Assert.Equal(def.Maximum == double.MaxValue ? null : def.Maximum, setting["maximum"]?.GetValue<double>());

@@ -12,7 +12,7 @@ If you're fixing a bug nobody has reported yet, a short issue alongside the pull
 
 Use the bug report form. It asks for the version from Settings > About, your Windows build, and the shell you were using, because most of Zinc's bugs depend on at least one of those.
 
-A debug log helps more than anything else. Turn it on in Settings > About > Troubleshooting, make the bug happen, then copy the log from the same place and paste it into the report. For a pointer that flickers or shows the wrong shape, also run "Trace the pointer (15 s)" from the command palette while it happens, because that's the only way to see those bugs in a log.
+A debug log helps more than anything else. Turn it on in Settings > Advanced > Troubleshooting, make the bug happen, then copy the log from the same place and paste it into the report. For a pointer that flickers or shows the wrong shape, also run "Trace the pointer (15 s)" from the command palette while it happens, because that's the only way to see those bugs in a log.
 
 Security problems don't go in public issues. [SECURITY.md](SECURITY.md) says where they go.
 
