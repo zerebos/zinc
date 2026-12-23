@@ -4,6 +4,10 @@ Versions like `0.1.0-dev.198` are test builds from before Zinc's first stable re
 
 ## Unreleased
 
+## 0.1.2 (2026-12-22)
+
+You can now select a column of text, extend a selection with `Shift`, and scroll through long output without letting go of the mouse. Zinc's terminal engine got an update, and Settings got a "slight" revamp.
+
 ### New
 
 - Drag past the top or bottom of a pane to scroll while selecting text.
@@ -13,11 +17,14 @@ Versions like `0.1.0-dev.198` are test builds from before Zinc's first stable re
 ### Changed
 
 - Press `Ctrl+Enter` to confirm a paste when Zinc warns that commands may run immediately.
-- Zinc used about 7 MB less memory and 65 fewer threads on the NVIDIA system we tested with low-latency drawing enabled.
+- With low-latency drawing enabled, Zinc used about 7 MB less memory and 65 fewer threads on our NVIDIA test system.
 - The command palette remembers recent commands even if you rename a profile. This update clears the old list once.
-- Taplo (schema autocomplete) now shows what each option does when completing values in `config.toml`.
+- The tab switcher now finds tabs by folder even while a command is running.
+- Editors that use Zinc's config schema can now show what each option does when suggesting values.
+- Reworked the descriptions throughout Settings and the help and error messages in `zn`.
 - Settings search now finds options like "Reopen windows" and "Start fresh" regardless of which one is selected.
 - Moved startup, Windows integration, and settings backups to General. Command line, rendering, and troubleshooting are now under Advanced.
+- Right-click a profile setting to jump to the setting it inherits from.
 - Open a shader directly from its compilation error or change an unavailable quick terminal shortcut from the notice.
 - Updated libghostty-vt to 1.1.0.
 - Commands that only clear the screen (like `clear` on Fedora) no longer move its contents into scrollback. `Ctrl+L` at the prompt still does.
@@ -25,6 +32,8 @@ Versions like `0.1.0-dev.198` are test builds from before Zinc's first stable re
 ### Fixed
 
 - Fixed a clipboard permission issue where copying something while the prompt was open could send the new text to the requesting program.
+- Paste warnings now tell you when the preview only shows part of the text.
+- Reopening Welcome no longer overwrites custom tab layouts or notification settings you haven't changed.
 - Zinc now checks for running commands in the quick terminal before quitting (even when it’s hidden).
 - Fixed shortcuts like `Shift+Enter` and `Ctrl+Space` in PowerShell, cmd, and other Windows console programs. `Alt+Escape` now does nothing in those programs.
 - Programs that request key releases through the Kitty keyboard protocol now get them for keys like `A` and `Ctrl+A`.
