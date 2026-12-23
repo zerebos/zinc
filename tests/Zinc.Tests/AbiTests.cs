@@ -45,6 +45,7 @@ public unsafe partial class AbiTests
         [typeof(KeyEncoderOption)] = "GhosttyKeyEncoderOption",
         [typeof(MouseEncoderOption)] = "GhosttyMouseEncoderOption",
         [typeof(SelectionGestureData)] = "GhosttySelectionGestureData",
+        [typeof(SelectionGestureBehavior)] = "GhosttySelectionGestureBehavior",
         [typeof(SelectionGestureAutoscroll)] = "GhosttySelectionGestureAutoscroll",
         [typeof(SelectionGestureEventType)] = "GhosttySelectionGestureEventType",
         [typeof(SelectionGestureEventOption)] = "GhosttySelectionGestureEventOption",

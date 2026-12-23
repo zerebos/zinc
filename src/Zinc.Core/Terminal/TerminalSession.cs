@@ -1712,6 +1712,9 @@ public sealed unsafe partial class TerminalSession : IDisposable
         }
     }
 
+    // Access under Lock. Selecting command output replaces the selection without moving the mouse anchor.
+    internal bool SelectionHasMouseAnchor { get; set; }
+
     public void ClearSelection()
     {
         lock (Lock)
@@ -1719,6 +1722,7 @@ public sealed unsafe partial class TerminalSession : IDisposable
             if (!_disposed)
             {
                 Native.TerminalSet(_terminal, TerminalOption.Selection, null);
+                SelectionHasMouseAnchor = false;
             }
         }
     }

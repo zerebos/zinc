@@ -150,6 +150,136 @@ public class SelectionTests
     }
 
     [Fact]
+    public void ShiftClickMovesTheEndpointAcrossTheOriginalAnchor()
+    {
+        var (session, g) = Create();
+        using (session)
+        using (g)
+        {
+            const ulong t = 1_000_000_000;
+            At(g, GesturePhase.Press, 6, 0, t);
+            At(g, GesturePhase.Drag, 11, 0, t);
+            At(g, GesturePhase.Release, 11, 0, t);
+            At(g, GesturePhase.ShiftPress, 4, 1, t + 1);
+            At(g, GesturePhase.Release, 4, 1, t + 1);
+            Assert.Equal("world foo\nsecon", session.GetSelectionText());
+            At(g, GesturePhase.ShiftPress, 9, 0, t + 2);
+            Assert.Equal("worl", session.GetSelectionText());
+            At(g, GesturePhase.Drag, 6, 0, t + 2);
+            Assert.Equal("w", session.GetSelectionText());
+            At(g, GesturePhase.Drag, 1, 0, t + 3);
+            At(g, GesturePhase.Release, 1, 0, t + 3);
+            Assert.Equal("ello", session.GetSelectionText());
+            session.ClearSelection();
+            At(g, GesturePhase.ShiftPress, 0, 2, t + 4);
+            Assert.Null(session.GetSelectionText());
+            At(g, GesturePhase.Drag, 3, 2, t + 5);
+            Assert.Equal("thi", session.GetSelectionText());
+        }
+    }
+
+    [Fact]
+    public void ShiftDragIncludesEachCellAsThePointerEntersIt()
+    {
+        var (session, g) = Create();
+        using (session)
+        using (g)
+        {
+            const ulong t = 1_000_000_000;
+            At(g, GesturePhase.Press, 6, 0, t);
+            At(g, GesturePhase.Drag, 11, 0, t);
+            At(g, GesturePhase.Release, 11, 0, t);
+            g.Handle(GesturePhase.ShiftPress, 2, 0, 2 * CellW + 7, 8, Geometry, t + 1, 8, CellH);
+            Assert.Equal("llo", session.GetSelectionText());
+            g.Handle(GesturePhase.Drag, 1, 0, 1 * CellW + 7, 8, Geometry, t + 1, 8, CellH);
+            Assert.Equal("ello", session.GetSelectionText());
+            At(g, GesturePhase.Release, 1, 0, t + 1);
+            At(g, GesturePhase.ShiftPress, 6, 0, t + 2);
+            Assert.Equal("w", session.GetSelectionText());
+            At(g, GesturePhase.Drag, 6, 0, t + 3);
+            Assert.Equal("w", session.GetSelectionText());
+            At(g, GesturePhase.Drag, 7, 0, t + 4);
+            Assert.Equal("wo", session.GetSelectionText());
+            At(g, GesturePhase.Drag, 9, 0, t + 5);
+            Assert.Equal("worl", session.GetSelectionText());
+            At(g, GesturePhase.Release, 9, 0, t + 6);
+            At(g, GesturePhase.Press, 6, 0, t + 2_000_000_000);
+            At(g, GesturePhase.Drag, 9, 0, t + 2_000_000_000);
+            Assert.Equal("wor", session.GetSelectionText());
+        }
+    }
+
+    [Fact]
+    public void ShiftDragIncludesTheCellAfterAutoscroll()
+    {
+        using var session = new TerminalSession(40, 5, TerminalTheme.Default);
+        using var g = new SelectionGesture(session);
+        session.WriteToScreen("aaaa\r\nbbbb\r\ncccc\r\ndddd\r\neeee\r\nffff\r\ngggg");
+        const ulong t = 1_000_000_000;
+        At(g, GesturePhase.Press, 0, 2, t);
+        At(g, GesturePhase.Drag, 3, 2, t);
+        At(g, GesturePhase.Release, 3, 2, t);
+        Assert.True(Edge(g, GesturePhase.ShiftPress));
+        Assert.True(Edge(g, GesturePhase.AutoscrollTick));
+        Assert.StartsWith("bb\n", session.GetSelectionText());
+        Assert.True(Edge(g, GesturePhase.Drag, top: false));
+        Assert.False(Edge(g, GesturePhase.AutoscrollTick, top: false));
+        Assert.EndsWith("\nggg", session.GetSelectionText());
+    }
+
+    [Fact]
+    public void ShiftDragStartsFreshWhenTheAppTracksTheMouse()
+    {
+        var (session, g) = Create();
+        using (session)
+        using (g)
+        {
+            session.WriteToScreen("\e[?1000h");
+            Assert.True(session.IsMouseTracking);
+            const ulong t = 1_000_000_000;
+            At(g, GesturePhase.ShiftPress, 0, 0, t);
+            At(g, GesturePhase.Drag, 5, 0, t);
+            At(g, GesturePhase.Release, 5, 0, t);
+            Assert.Equal("hello", session.GetSelectionText());
+            At(g, GesturePhase.ShiftPress, 6, 0, t + 1);
+            Assert.Null(session.GetSelectionText());
+            At(g, GesturePhase.Drag, 11, 0, t + 2);
+            Assert.Equal("world", session.GetSelectionText());
+        }
+    }
+
+    [Theory]
+    [InlineData(2, "world foo\nsecond")]
+    [InlineData(3, "hello world foo\nsecond line here")]
+    public void ShiftClickKeepsWordOrLineSelection(int clicks, string expected)
+    {
+        var (session, g) = Create();
+        using (session)
+        using (g)
+        {
+            for (ulong i = 0; i < (ulong)clicks; i++)
+            {
+                Click(g, 8, 0, 1_000_000_000 + i * 100_000_000);
+            }
+
+            At(g, GesturePhase.ShiftPress, 2, 1, 2_000_000_000);
+            Assert.Equal(expected, session.GetSelectionText());
+        }
+    }
+
+    [Fact]
+    public void ShiftClickUsesTheStartOfCommandOutputInsteadOfAnOlderClick()
+    {
+        using var session = new TerminalSession(40, 5, TerminalTheme.Default);
+        using var g = new SelectionGesture(session);
+        session.WriteToScreen("\e]133;A\a$ \e]133;B\als\r\n\e]133;C\aa.txt\r\nb.txt\r\n\e]133;D;0\a\e]133;A\a$ ");
+        Click(g, 2, 0, 1_000_000_000);
+        Assert.True(session.SelectOutput(session.CommandInView()!));
+        At(g, GesturePhase.ShiftPress, 2, 2, 2_000_000_000);
+        Assert.Equal("a.txt\nb.t", session.GetSelectionText());
+    }
+
+    [Fact]
     public void DragSelectsAcrossLines()
     {
         var (session, g) = Create();

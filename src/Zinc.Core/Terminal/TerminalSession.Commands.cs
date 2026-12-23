@@ -800,7 +800,12 @@ public sealed unsafe partial class TerminalSession
                 return false;
             }
 
-            Native.TerminalSet(_terminal, TerminalOption.Selection, &selection);
+            if (Native.TerminalSet(_terminal, TerminalOption.Selection, &selection) != GhosttyResult.Success)
+            {
+                return false;
+            }
+
+            SelectionHasMouseAnchor = false;
             return true;
         }
     }

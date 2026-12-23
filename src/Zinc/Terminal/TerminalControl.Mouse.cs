@@ -102,7 +102,7 @@ public sealed partial class TerminalControl
             _clickCell = wasFocused && (e.KeyModifiers & (VirtualKeyModifiers.Shift | VirtualKeyModifiers.Control | VirtualKeyModifiers.Menu)) == 0
                 ? CellAt(point.Position)
                 : null;
-            Select(GesturePhase.Press, point.Position);
+            Select(e.KeyModifiers == VirtualKeyModifiers.Shift ? GesturePhase.ShiftPress : GesturePhase.Press, point.Position);
         }
     }
 
@@ -123,7 +123,6 @@ public sealed partial class TerminalControl
 
         if (_selectionPointer == e.Pointer.PointerId)
         {
-            _dragPosition = point.Position;
             Select(GesturePhase.Drag, point.Position);
             e.Handled = true;
         }
@@ -434,6 +433,7 @@ public sealed partial class TerminalControl
         };
         var nowNs = (ulong)(Stopwatch.GetTimestamp() * (1_000_000_000.0 / Stopwatch.Frequency));
 
+        _dragPosition = pos;
         var scroll = _selection.Handle(phase, (ushort)col, (uint)row, pos.X * m.Scale, pos.Y * m.Scale,
             geometry, nowNs, 4.0 * m.Scale, m.HeightPx);
         if (!scroll)

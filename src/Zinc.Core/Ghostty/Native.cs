@@ -703,6 +703,13 @@ public enum MouseEncoderOption : int
 public enum SelectionGestureData : int
 {
     Autoscroll = 3,
+    Behavior = 4,
+    Anchor = 5,
+}
+
+public enum SelectionGestureBehavior : int
+{
+    Cell = 0,
 }
 
 public enum SelectionGestureAutoscroll : int

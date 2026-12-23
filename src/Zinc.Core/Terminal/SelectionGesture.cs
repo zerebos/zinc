@@ -5,6 +5,7 @@ namespace Zinc.Terminal;
 public enum GesturePhase
 {
     Press,
+    ShiftPress,
     Drag,
     Release,
     AutoscrollTick,
@@ -24,6 +25,7 @@ public sealed unsafe class SelectionGesture : IDisposable
     private readonly nint _gesture, _press, _drag, _release, _tick;
     private ulong _stationarySinceNs;
     private double _dragY;
+    private bool _includePointerCell;
     private bool _disposed;
 
     public SelectionGesture(TerminalSession session)
@@ -78,14 +80,6 @@ public sealed unsafe class SelectionGesture : IDisposable
     public bool Handle(GesturePhase phase, ushort col, uint row, double xPx, double yPx,
         GhosttySelectionGestureGeometry geometry, ulong timestampNs, double repeatDistancePx, double cellHeightPx)
     {
-        var ev = phase switch
-        {
-            GesturePhase.Press => _press,
-            GesturePhase.Drag => _drag,
-            GesturePhase.AutoscrollTick => _tick,
-            _ => _release,
-        };
-
         lock (_session.Lock)
         {
             if (_disposed || _session.IsDisposed)
@@ -94,7 +88,33 @@ public sealed unsafe class SelectionGesture : IDisposable
             }
 
             var terminal = _session.Handle;
+            var shiftPress = phase == GesturePhase.ShiftPress;
+            if (phase is GesturePhase.Press or GesturePhase.Release)
+            {
+                _includePointerCell = false;
+            }
 
+            if (shiftPress)
+            {
+                // Apps that track the mouse already use Shift to start a local selection.
+                phase = !_session.IsMouseTracking && ResumeSelection(terminal, geometry)
+                    ? GesturePhase.Drag : GesturePhase.Press;
+                var behavior = default(SelectionGestureBehavior);
+                _includePointerCell = phase == GesturePhase.Drag &&
+                    Native.SelectionGestureGet(_gesture, terminal, SelectionGestureData.Behavior, &behavior) == GhosttyResult.Success &&
+                    behavior == SelectionGestureBehavior.Cell;
+            }
+
+            var ev = phase switch
+            {
+                GesturePhase.Press => _press,
+                GesturePhase.Drag => _drag,
+                GesturePhase.AutoscrollTick => _tick,
+                _ => _release,
+            };
+
+            var gridRef = default(GhosttyGridRef);
+            var point = new GhosttyPoint { Tag = PointTag.Viewport, X = col, Y = row };
             if (phase == GesturePhase.AutoscrollTick)
             {
                 // Ghostty scrolls one row before looking up the cell under the pointer.
@@ -104,8 +124,6 @@ public sealed unsafe class SelectionGesture : IDisposable
             else
             {
                 // A grid ref only lasts until the next terminal mutation. Resolve and use it under one lock.
-                var gridRef = default(GhosttyGridRef);
-                var point = new GhosttyPoint { Tag = PointTag.Viewport, X = col, Y = row };
                 if (Native.TerminalGridRef(terminal, point, &gridRef) != GhosttyResult.Success)
                 {
                     return false;
@@ -127,7 +145,7 @@ public sealed unsafe class SelectionGesture : IDisposable
                 Native.SelectionGestureEventSet(ev, SelectionGestureEventOption.RepeatDistance, &repeatDistancePx);
             }
 
-            if (phase == GesturePhase.Press || (phase == GesturePhase.Drag && yPx != _dragY))
+            if (shiftPress || phase == GesturePhase.Press || (phase == GesturePhase.Drag && yPx != _dragY))
             {
                 _stationarySinceNs = timestampNs;
                 _dragY = yPx;
@@ -141,14 +159,29 @@ public sealed unsafe class SelectionGesture : IDisposable
             {
                 var selection = default(GhosttySelection);
                 var result = Native.SelectionGestureEvent(_gesture, terminal, ev, &selection);
+                // Shift extends through the cell under the pointer, even at its leading edge.
+                if (_includePointerCell && phase == GesturePhase.Drag && result == GhosttyResult.NoValue)
+                {
+                    selection.Start = gridRef;
+                    result = GhosttyResult.Success;
+                }
+
                 if (result == GhosttyResult.Success)
                 {
-                    Native.TerminalSet(terminal, TerminalOption.Selection, &selection);
+                    // A tick moves the viewport before selecting, so look up its endpoint after the scroll.
+                    if (_includePointerCell && (phase == GesturePhase.Drag ||
+                        Native.TerminalGridRef(terminal, point, &gridRef) == GhosttyResult.Success))
+                    {
+                        selection.End = gridRef;
+                    }
+
+                    _session.SelectionHasMouseAnchor =
+                        Native.TerminalSet(terminal, TerminalOption.Selection, &selection) == GhosttyResult.Success;
                 }
-                else if (phase == GesturePhase.Press && result == GhosttyResult.NoValue)
+                else if (phase is GesturePhase.Press or GesturePhase.Drag && result == GhosttyResult.NoValue)
                 {
-                    // A plain click clears any existing selection.
-                    Native.TerminalSet(terminal, TerminalOption.Selection, null);
+                    // A plain click or a drag back to the anchor leaves nothing selected.
+                    _session.ClearSelection();
                 }
 
                 if (phase is not (GesturePhase.Drag or GesturePhase.AutoscrollTick) || !CanAutoscroll(terminal))
@@ -159,6 +192,31 @@ public sealed unsafe class SelectionGesture : IDisposable
 
             return true;
         }
+    }
+
+    private bool ResumeSelection(nint terminal, GhosttySelectionGestureGeometry geometry)
+    {
+        var selection = default(GhosttySelection);
+        if (Native.TerminalGet(terminal, TerminalData.Selection, &selection) != GhosttyResult.Success)
+        {
+            return false;
+        }
+
+        // Release keeps Ghostty's tracked anchor and word/line granularity intact.
+        var anchor = default(GhosttyGridRef);
+        if (_session.SelectionHasMouseAnchor &&
+            Native.SelectionGestureGet(_gesture, terminal, SelectionGestureData.Anchor, &anchor) == GhosttyResult.Success)
+        {
+            return true;
+        }
+
+        // A command selection has no mouse press. Start at its first cell, even if it's offscreen.
+        Native.SelectionGestureReset(_gesture, terminal);
+        var position = new GhosttySurfacePosition { X = geometry.PaddingLeft + selection.Start.X * geometry.CellWidth };
+        Native.SelectionGestureEventSet(_press, SelectionGestureEventOption.Ref, &selection.Start);
+        Native.SelectionGestureEventSet(_press, SelectionGestureEventOption.Position, &position);
+        Native.SelectionGestureEventSet(_press, SelectionGestureEventOption.Geometry, &geometry);
+        return Native.SelectionGestureEvent(_gesture, terminal, _press, null) == GhosttyResult.NoValue;
     }
 
     private int AutoscrollRows(double y, uint height, double cellHeight, ulong nowNs)
@@ -194,6 +252,7 @@ public sealed unsafe class SelectionGesture : IDisposable
             if (!_disposed && !_session.IsDisposed)
             {
                 Native.SelectionGestureReset(_gesture, _session.Handle);
+                _includePointerCell = false;
             }
         }
     }
