@@ -8,6 +8,7 @@ Versions like `0.1.0-dev.198` are test builds from before Zinc's first stable re
 
 - Drag past the top or bottom of a pane to scroll while selecting text.
 - Hold `Shift` and click or drag to move the end of a selection.
+- Hold `Alt` and drag to select a rectangle (like a column in a table).
 
 ### Changed
 

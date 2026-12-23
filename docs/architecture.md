@@ -196,6 +196,10 @@ Ghostty remembers where the drag started after you release the mouse button. Wit
 
 When you extend a character selection with <kbd>Shift</kbd>, the selection includes the cell under the pointer throughout the drag. When a program tracks the mouse, <kbd>Shift</kbd> bypasses mouse reporting and starts a fresh selection.
 
+Holding <kbd>Alt</kbd> when you press the mouse button starts a rectangle. <kbd>Shift</kbd> keeps an existing rectangle, and <kbd>Alt+Shift</kbd> turns an ordinary selection into one. In a program that tracks the mouse, <kbd>Alt+Shift</kbd> starts a new rectangle.
+
+Zinc uses Ghostty's tracked anchor and the cell under the pointer as opposite corners. Including both cells lets you drag straight down to select a single column. When copying a rectangle, the formatter keeps each visible row on its own line, even if the text wrapped.
+
 At the top or bottom edge, Ghostty asks for autoscroll. Each tick takes a viewport coordinate because Ghostty scrolls one row *before* looking up the cell under the pointer. A grid reference from the previous frame would point at the wrong row.
 
 Dragging farther past the edge sends more ticks per frame. A maximized pane can leave no room to do that, so holding the pointer at the edge also speeds up scrolling after a second.

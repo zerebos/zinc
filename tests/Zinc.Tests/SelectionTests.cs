@@ -20,8 +20,92 @@ public class SelectionTests
         return (session, new SelectionGesture(session));
     }
 
-    private static void At(SelectionGesture g, GesturePhase phase, ushort col, uint row, ulong timeNs) =>
-        g.Handle(phase, col, row, col * CellW + 2, row * CellH + 8, Geometry, timeNs, repeatDistancePx: 8, cellHeightPx: 16);
+    private static void At(SelectionGesture g, GesturePhase phase, ushort col, uint row, ulong timeNs, bool rectangle = false) =>
+        g.Handle(phase, col, row, col * CellW + 2, row * CellH + 8, Geometry, timeNs, 8, CellH, rectangle);
+
+    private static void Block(SelectionGesture g, ushort x, uint y, ushort endX, uint endY)
+    {
+        At(g, GesturePhase.Press, x, y, 1_000_000_000, rectangle: true);
+        At(g, GesturePhase.Drag, endX, endY, 1_000_000_001);
+        At(g, GesturePhase.Release, endX, endY, 1_000_000_002);
+    }
+
+    [Theory]
+    [InlineData(1, 0, 3, 2)]
+    [InlineData(3, 0, 1, 2)]
+    [InlineData(1, 2, 3, 0)]
+    [InlineData(3, 2, 1, 0)]
+    public void RectanglesIncludeBothCorners(ushort x, uint y, ushort endX, uint endY)
+    {
+        using var session = new TerminalSession(40, 5, TerminalTheme.Default);
+        using var g = new SelectionGesture(session);
+        session.WriteToScreen("a123z\r\nb456z\r\nc789z");
+        Block(g, x, y, endX, endY);
+        Assert.Equal("123\n456\n789", session.GetSelectionText());
+        var html = session.GetSelectionHtml("Consolas", 11)!;
+        Assert.Contains("123", html);
+        Assert.Contains("789", html);
+        Assert.DoesNotContain("456z", html);
+    }
+
+    [Fact]
+    public void RectanglesKeepVisibleRowsAndInternalWhitespace()
+    {
+        using var session = new TerminalSession(40, 5, TerminalTheme.Default);
+        using var g = new SelectionGesture(session);
+        session.WriteToScreen("x 1 2".PadRight(40, '-') + "x3   -\r\nx    -\r\nx4   -");
+        Block(g, 1, 0, 4, 3);
+        Assert.Equal(" 1 2\n3\n\n4", session.GetSelectionText());
+    }
+
+    [Fact]
+    public void SingleColumnCopyKeepsWideCharactersWhole()
+    {
+        using var session = new TerminalSession(40, 5, TerminalTheme.Default);
+        using var g = new SelectionGesture(session);
+        session.WriteToScreen("x界z\r\ny12z");
+        Block(g, 1, 0, 1, 1);
+        Assert.Equal("界\n1", session.GetSelectionText());
+        Block(g, 2, 0, 2, 1);
+        Assert.Equal("界\n2", session.GetSelectionText());
+    }
+
+    [Fact]
+    public void ShiftPreservesRectanglesAndAltShiftConvertsAnOrdinarySelection()
+    {
+        var (session, g) = Create();
+        using (session)
+        using (g)
+        {
+            const ulong t = 1_000_000_000;
+            Click(g, 1, 0, t);
+            Block(g, 1, 0, 1, 2);
+            Assert.Equal("e\ne\nh", session.GetSelectionText());
+            At(g, GesturePhase.ShiftPress, 2, 1, t + 3);
+            At(g, GesturePhase.Release, 2, 1, t + 4);
+            Assert.Equal("el\nec", session.GetSelectionText());
+            At(g, GesturePhase.Press, 1, 0, t + 5);
+            At(g, GesturePhase.Drag, 3, 0, t + 6);
+            At(g, GesturePhase.Release, 3, 0, t + 7);
+            Assert.Equal("el", session.GetSelectionText());
+            At(g, GesturePhase.ShiftPress, 3, 1, t + 8, rectangle: true);
+            Assert.Equal("ell\neco", session.GetSelectionText());
+        }
+    }
+
+    [Fact]
+    public void AltShiftStartsFreshInMouseModeAndScrollsAsAColumn()
+    {
+        using var session = new TerminalSession(40, 5, TerminalTheme.Default);
+        using var g = new SelectionGesture(session);
+        session.WriteToScreen("aaa\r\nbbb\r\nccc\r\nddd\r\neee\r\nfff\r\nggg\e[?1000h");
+        Block(g, 0, 0, 1, 1);
+        At(g, GesturePhase.ShiftPress, 2, 2, 5_000_000_000, rectangle: true);
+        Assert.Null(session.GetSelectionText());
+        Assert.True(Edge(g, GesturePhase.Drag));
+        Assert.True(Edge(g, GesturePhase.AutoscrollTick));
+        Assert.Equal("b\nc\nd\ne", session.GetSelectionText());
+    }
 
     private static void Click(SelectionGesture g, ushort col, uint row, ulong timeNs)
     {

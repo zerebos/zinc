@@ -1517,7 +1517,7 @@ public sealed unsafe partial class TerminalSession : IDisposable
                 return null;
             }
 
-            var text = Format(emit, unwrap: true, trim: true, &selection);
+            var text = Format(emit, unwrap: selection.Rectangle == 0, trim: true, &selection);
             return text.Length == 0 ? null : text;
         }
     }

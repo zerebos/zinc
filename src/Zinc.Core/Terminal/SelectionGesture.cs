@@ -26,6 +26,7 @@ public sealed unsafe class SelectionGesture : IDisposable
     private ulong _stationarySinceNs;
     private double _dragY;
     private bool _includePointerCell;
+    private bool _rectangle;
     private bool _disposed;
 
     public SelectionGesture(TerminalSession session)
@@ -78,7 +79,8 @@ public sealed unsafe class SelectionGesture : IDisposable
     /// <param name="repeatDistancePx">Max pointer travel between clicks of a multi-click.</param>
     /// <returns>Whether another autoscroll tick is needed while the pointer stays here.</returns>
     public bool Handle(GesturePhase phase, ushort col, uint row, double xPx, double yPx,
-        GhosttySelectionGestureGeometry geometry, ulong timestampNs, double repeatDistancePx, double cellHeightPx)
+        GhosttySelectionGestureGeometry geometry, ulong timestampNs, double repeatDistancePx, double cellHeightPx,
+        bool rectangle = false)
     {
         lock (_session.Lock)
         {
@@ -89,20 +91,26 @@ public sealed unsafe class SelectionGesture : IDisposable
 
             var terminal = _session.Handle;
             var shiftPress = phase == GesturePhase.ShiftPress;
-            if (phase is GesturePhase.Press or GesturePhase.Release)
-            {
-                _includePointerCell = false;
-            }
-
-            if (shiftPress)
+            if (shiftPress || phase == GesturePhase.Press)
             {
                 // Apps that track the mouse already use Shift to start a local selection.
-                phase = !_session.IsMouseTracking && ResumeSelection(terminal, geometry)
+                phase = shiftPress && !_session.IsMouseTracking && ResumeSelection(terminal, geometry, ref rectangle)
                     ? GesturePhase.Drag : GesturePhase.Press;
+                if (phase == GesturePhase.Press && (rectangle || _rectangle))
+                {
+                    // A rectangle neither starts nor continues a double-click.
+                    Native.SelectionGestureReset(_gesture, terminal);
+                }
+
+                _rectangle = rectangle;
                 var behavior = default(SelectionGestureBehavior);
-                _includePointerCell = phase == GesturePhase.Drag &&
+                _includePointerCell = !rectangle && phase == GesturePhase.Drag &&
                     Native.SelectionGestureGet(_gesture, terminal, SelectionGestureData.Behavior, &behavior) == GhosttyResult.Success &&
                     behavior == SelectionGestureBehavior.Cell;
+            }
+            else if (phase == GesturePhase.Release)
+            {
+                _includePointerCell = false;
             }
 
             var ev = phase switch
@@ -159,6 +167,21 @@ public sealed unsafe class SelectionGesture : IDisposable
             {
                 var selection = default(GhosttySelection);
                 var result = Native.SelectionGestureEvent(_gesture, terminal, ev, &selection);
+                if (_rectangle && phase is GesturePhase.Drag or GesturePhase.AutoscrollTick &&
+                    result is GhosttyResult.Success or GhosttyResult.NoValue)
+                {
+                    // Use both cells in full. Ghostty's normal drag can exclude either one, even the
+                    // entire column on a vertical drag. Resolve both corners after any viewport scroll.
+                    if (Native.SelectionGestureGet(_gesture, terminal, SelectionGestureData.Anchor, &selection.Start) != GhosttyResult.Success ||
+                        Native.TerminalGridRef(terminal, point, &selection.End) != GhosttyResult.Success)
+                    {
+                        return false;
+                    }
+
+                    selection.Rectangle = 1;
+                    result = GhosttyResult.Success;
+                }
+
                 // Shift extends through the cell under the pointer, even at its leading edge.
                 if (_includePointerCell && phase == GesturePhase.Drag && result == GhosttyResult.NoValue)
                 {
@@ -194,7 +217,7 @@ public sealed unsafe class SelectionGesture : IDisposable
         }
     }
 
-    private bool ResumeSelection(nint terminal, GhosttySelectionGestureGeometry geometry)
+    private bool ResumeSelection(nint terminal, GhosttySelectionGestureGeometry geometry, ref bool rectangle)
     {
         var selection = default(GhosttySelection);
         if (Native.TerminalGet(terminal, TerminalData.Selection, &selection) != GhosttyResult.Success)
@@ -202,6 +225,7 @@ public sealed unsafe class SelectionGesture : IDisposable
             return false;
         }
 
+        rectangle |= selection.Rectangle != 0;
         // Release keeps Ghostty's tracked anchor and word/line granularity intact.
         var anchor = default(GhosttyGridRef);
         if (_session.SelectionHasMouseAnchor &&
@@ -253,6 +277,7 @@ public sealed unsafe class SelectionGesture : IDisposable
             {
                 Native.SelectionGestureReset(_gesture, _session.Handle);
                 _includePointerCell = false;
+                _rectangle = false;
             }
         }
     }

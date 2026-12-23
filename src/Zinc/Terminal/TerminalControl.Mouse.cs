@@ -21,7 +21,7 @@ public sealed partial class TerminalControl
     private bool _arrowCursor;
     private InputSystemCursorShape _cursorShape;
 
-    // A link pressed with link-click = click, and the cell it was pressed on. It's opened on release if it wasn't dragged.
+    // A plain or Alt click opens a link on release so a drag can select text instead.
     private (LinkMatch Link, (int Col, int Row)? Cell)? _pendingLink;
 
     protected override void OnPointerPressed(PointerRoutedEventArgs e)
@@ -40,16 +40,20 @@ public sealed partial class TerminalControl
         var props = point.Properties;
         e.Handled = true;
         _pendingLink = null;
+        var report = ShouldReportMouse(session, e);
+        const VirtualKeyModifiers altShift = VirtualKeyModifiers.Menu | VirtualKeyModifiers.Shift;
+        var rectangle = e.KeyModifiers is VirtualKeyModifiers.Menu or altShift;
         if (props.IsLeftButtonPressed && LinkUnder(point.Position) is { } link)
         {
-            if (_config.LinkClick != LinkClick.Click && LinkKeyHeld(e.KeyModifiers))
+            if (_config.LinkClick == LinkClick.Ctrl && LinkKeyHeld(e.KeyModifiers))
             {
                 // Links win over app mouse reporting, like selecting with Shift.
                 OpenLink(link.Uri);
                 return;
             }
 
-            if (_config.LinkClick == LinkClick.Click && e.KeyModifiers == VirtualKeyModifiers.None && !ShouldReportMouse(session, e))
+            if (!report && ((_config.LinkClick == LinkClick.Click && e.KeyModifiers == VirtualKeyModifiers.None) ||
+                (_config.LinkClick == LinkClick.Alt && e.KeyModifiers == VirtualKeyModifiers.Menu)))
             {
                 _pendingLink = (link, CellAt(point.Position)); // opened on release, unless it became a drag
             }
@@ -57,7 +61,7 @@ public sealed partial class TerminalControl
 
         var captured = CapturePointer(e.Pointer);
 
-        if (ShouldReportMouse(session, e))
+        if (report)
         {
             var button = props.IsLeftButtonPressed ? MouseButton.Left
                 : props.IsRightButtonPressed ? MouseButton.Right
@@ -102,7 +106,8 @@ public sealed partial class TerminalControl
             _clickCell = wasFocused && (e.KeyModifiers & (VirtualKeyModifiers.Shift | VirtualKeyModifiers.Control | VirtualKeyModifiers.Menu)) == 0
                 ? CellAt(point.Position)
                 : null;
-            Select(e.KeyModifiers == VirtualKeyModifiers.Shift ? GesturePhase.ShiftPress : GesturePhase.Press, point.Position);
+            var extend = e.KeyModifiers is VirtualKeyModifiers.Shift or altShift;
+            Select(extend ? GesturePhase.ShiftPress : GesturePhase.Press, point.Position, rectangle);
         }
     }
 
@@ -123,6 +128,19 @@ public sealed partial class TerminalControl
 
         if (_selectionPointer == e.Pointer.PointerId)
         {
+            if (_pendingLink is { } pending)
+            {
+                if (CellAt(point.Position) != pending.Cell)
+                {
+                    _pendingLink = null;
+                }
+                else if (_config.LinkClick == LinkClick.Alt)
+                {
+                    e.Handled = true;
+                    return;
+                }
+            }
+
             Select(GesturePhase.Drag, point.Position);
             e.Handled = true;
         }
@@ -171,7 +189,7 @@ public sealed partial class TerminalControl
                 ClipboardText.Set(selected, _config.CopyFormatting ? SelectionHtml() : null);
             }
 
-            // A link that was clicked (link-click = click) and not dragged across opens, and that's all the click does.
+            // A link click shouldn't also move the shell cursor.
             if (_pendingLink is var (link, linkCell) && selected == null && CellAt(position) == linkCell)
             {
                 _pendingLink = null;
@@ -415,7 +433,7 @@ public sealed partial class TerminalControl
         return timer;
     }
 
-    private void Select(GesturePhase phase, Windows.Foundation.Point pos)
+    private void Select(GesturePhase phase, Windows.Foundation.Point pos, bool rectangle = false)
     {
         if (_selection == null)
         {
@@ -435,7 +453,7 @@ public sealed partial class TerminalControl
 
         _dragPosition = pos;
         var scroll = _selection.Handle(phase, (ushort)col, (uint)row, pos.X * m.Scale, pos.Y * m.Scale,
-            geometry, nowNs, 4.0 * m.Scale, m.HeightPx);
+            geometry, nowNs, 4.0 * m.Scale, m.HeightPx, rectangle);
         if (!scroll)
         {
             _selectionTimer?.Stop();
