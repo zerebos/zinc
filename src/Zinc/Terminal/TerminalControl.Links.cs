@@ -38,7 +38,7 @@ public sealed partial class TerminalControl
     /// </summary>
     private void UpdateHoverLink(bool linkKey)
     {
-        var link = linkKey && !_selecting && _pointerPosition is { } pos ? LinkUnder(pos) : null;
+        var link = linkKey && _selectionPointer == null && _pointerPosition is { } pos ? LinkUnder(pos) : null;
         if (link == _renderer.HoverLink)
         {
             return;

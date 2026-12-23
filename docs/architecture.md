@@ -188,6 +188,14 @@ Press Enter to accept a rename and the text box closes on `KeyDown`. By the time
 
 When the terminal gets focus, it records any held Enter, Escape, Tab, or Backspace keys in `_foreignKeys`. It ignores their characters and releases. A fresh `KeyDown` in the terminal clears that key from the set. This also covers the command palette. Posted input leaves keyboard state unchanged, so it doesn't trigger this guard.
 
+## Selecting text
+
+[TerminalControl.Mouse.cs](../src/Zinc/Terminal/TerminalControl.Mouse.cs) captures the pointer when a drag starts. [SelectionGesture](../src/Zinc.Core/Terminal/SelectionGesture.cs) passes Ghostty both the pointer position in pixels and the nearest cell in the viewport. The cell stays inside the grid even when the pointer moves past the pane.
+
+At the top or bottom edge, Ghostty asks for autoscroll. Each tick takes a viewport coordinate because Ghostty scrolls one row *before* looking up the cell under the pointer. A grid reference from the previous frame would point at the wrong row.
+
+Dragging farther past the edge sends more ticks per frame. A maximized pane can leave no room to do that, so holding the pointer at the edge also speeds up scrolling after a second.
+
 ## ConPTY
 
 ### Which ConPTY is running?

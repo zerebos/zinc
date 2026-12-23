@@ -21,12 +21,103 @@ public class SelectionTests
     }
 
     private static void At(SelectionGesture g, GesturePhase phase, ushort col, uint row, ulong timeNs) =>
-        g.Handle(phase, col, row, col * CellW + 2, row * CellH + 8, Geometry, timeNs, repeatDistancePx: 8);
+        g.Handle(phase, col, row, col * CellW + 2, row * CellH + 8, Geometry, timeNs, repeatDistancePx: 8, cellHeightPx: 16);
 
     private static void Click(SelectionGesture g, ushort col, uint row, ulong timeNs)
     {
         At(g, GesturePhase.Press, col, row, timeNs);
         At(g, GesturePhase.Release, col, row, timeNs);
+    }
+
+    private static bool Edge(SelectionGesture gesture, GesturePhase phase, bool top = true) =>
+        gesture.Handle(phase, 2, top ? 0u : 4u, 18, top ? -8 : 88, Geometry, 6_000_000_000, 8, cellHeightPx: 16);
+
+    [Fact]
+    public void StationaryDragExtendsSelectionAndStopsAtEitherEnd()
+    {
+        using var session = new TerminalSession(40, 5, TerminalTheme.Default);
+        using var gesture = new SelectionGesture(session);
+        session.WriteToScreen("aaa\r\nbbb\r\nccc\r\nddd\r\neee\r\nfff\r\nggg");
+        At(gesture, GesturePhase.Press, 0, 2, 5_000_000_000);
+        Assert.True(Edge(gesture, GesturePhase.Drag));
+        Assert.True(Edge(gesture, GesturePhase.AutoscrollTick));
+        Assert.Equal(1ul, session.GetScrollbar().Offset);
+        Assert.StartsWith("b", session.GetSelectionText());
+        Assert.False(Edge(gesture, GesturePhase.AutoscrollTick));
+        Assert.Equal(0ul, session.GetScrollbar().Offset);
+        Assert.StartsWith("a", session.GetSelectionText());
+
+        Assert.True(Edge(gesture, GesturePhase.Drag, top: false));
+        Assert.True(Edge(gesture, GesturePhase.AutoscrollTick, top: false));
+        Assert.False(Edge(gesture, GesturePhase.AutoscrollTick, top: false));
+        Assert.Equal(2ul, session.GetScrollbar().Offset);
+        Assert.Contains("eee\nfff\ng", session.GetSelectionText());
+    }
+
+    [Fact]
+    public void DraggingFartherSpeedsUpAndReturningToTheEdgeSlowsDown()
+    {
+        using var session = new TerminalSession(40, 5, TerminalTheme.Default);
+        using var gesture = new SelectionGesture(session);
+        session.WriteToScreen(string.Join("\r\n", Enumerable.Range(0, 45).Select(n => $"row {n}")));
+        At(gesture, GesturePhase.Press, 0, 2, 5_000_000_000);
+
+        void DragAndTick(double y, ulong time)
+        {
+            Assert.True(gesture.Handle(GesturePhase.Drag, 0, 0, 2, y, Geometry, time, 8, CellH));
+            Assert.True(gesture.Handle(GesturePhase.AutoscrollTick, 0, 0, 2, y, Geometry, time + 50_000_000, 8, CellH));
+        }
+
+        DragAndTick(-3 * CellH, 6_000_000_000);
+        Assert.Equal(36ul, session.GetScrollbar().Offset);
+        DragAndTick(-100 * CellH, 7_000_000_000);
+        Assert.Equal(26ul, session.GetScrollbar().Offset);
+        DragAndTick(0, 8_000_000_000);
+        Assert.Equal(25ul, session.GetScrollbar().Offset);
+        Assert.StartsWith("row 25\n", session.GetSelectionText());
+
+        // At the monitor edge the pointer can't travel any farther.
+        Assert.True(gesture.Handle(GesturePhase.AutoscrollTick, 0, 0, 2, 0, Geometry, 10_000_000_000, 8, CellH));
+        Assert.Equal(21ul, session.GetScrollbar().Offset);
+        DragAndTick(-1, 11_000_000_000);
+        Assert.Equal(20ul, session.GetScrollbar().Offset);
+    }
+
+    [Fact]
+    public void SwitchingScreensInvalidatesTheDragAnchor()
+    {
+        using var session = new TerminalSession(40, 5, TerminalTheme.Default);
+        using var gesture = new SelectionGesture(session);
+        session.WriteToScreen("aaa\r\nbbb\r\nccc\r\nddd\r\neee\r\nfff");
+        At(gesture, GesturePhase.Press, 0, 2, 5_000_000_000);
+        Assert.True(Edge(gesture, GesturePhase.Drag));
+        session.WriteToScreen("\e[?1049h");
+        Assert.False(Edge(gesture, GesturePhase.AutoscrollTick));
+        session.WriteToScreen("\e[?1049l");
+        Assert.False(Edge(gesture, GesturePhase.AutoscrollTick));
+        Assert.Equal(1ul, session.GetScrollbar().Offset);
+    }
+
+    [Fact]
+    public void ReturningInsideReleasingOrLosingCaptureStopsAutoscroll()
+    {
+        using var session = new TerminalSession(40, 5, TerminalTheme.Default);
+        using var gesture = new SelectionGesture(session);
+        session.WriteToScreen("aaa\r\nbbb\r\nccc\r\nddd\r\neee\r\nfff");
+        At(gesture, GesturePhase.Press, 0, 2, 5_000_000_000);
+        Assert.True(Edge(gesture, GesturePhase.Drag));
+        Assert.False(gesture.Handle(GesturePhase.Drag, 2, 1, 18, 24, Geometry, 6_000_000_000, 8, cellHeightPx: 16));
+        Assert.True(Edge(gesture, GesturePhase.Drag));
+        Assert.False(Edge(gesture, GesturePhase.Release));
+        Assert.False(Edge(gesture, GesturePhase.AutoscrollTick));
+
+        At(gesture, GesturePhase.Press, 0, 2, 8_000_000_000);
+        Assert.True(Edge(gesture, GesturePhase.Drag));
+        var text = session.GetSelectionText();
+        gesture.Cancel();
+        Assert.False(Edge(gesture, GesturePhase.AutoscrollTick));
+        Assert.Equal(text, session.GetSelectionText());
+        Assert.Equal(1ul, session.GetScrollbar().Offset);
     }
 
     [Fact]

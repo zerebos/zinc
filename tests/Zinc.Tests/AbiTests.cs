@@ -44,6 +44,8 @@ public unsafe partial class AbiTests
         [typeof(ColorScheme)] = "GhosttyColorScheme",
         [typeof(KeyEncoderOption)] = "GhosttyKeyEncoderOption",
         [typeof(MouseEncoderOption)] = "GhosttyMouseEncoderOption",
+        [typeof(SelectionGestureData)] = "GhosttySelectionGestureData",
+        [typeof(SelectionGestureAutoscroll)] = "GhosttySelectionGestureAutoscroll",
         [typeof(SelectionGestureEventType)] = "GhosttySelectionGestureEventType",
         [typeof(SelectionGestureEventOption)] = "GhosttySelectionGestureEventOption",
         [typeof(ClipboardLocation)] = "GhosttyClipboardLocation",

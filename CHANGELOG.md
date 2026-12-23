@@ -4,6 +4,10 @@ Versions like `0.1.0-dev.198` are test builds from before Zinc's first stable re
 
 ## Unreleased
 
+### New
+
+- Drag past the top or bottom of a pane to scroll while selecting text.
+
 ### Changed
 
 - Press `Ctrl+Enter` to confirm a paste when Zinc warns that commands may run immediately.

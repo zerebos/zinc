@@ -700,6 +700,18 @@ public enum MouseEncoderOption : int
     TrackLastCell = 5,
 }
 
+public enum SelectionGestureData : int
+{
+    Autoscroll = 3,
+}
+
+public enum SelectionGestureAutoscroll : int
+{
+    None = 0,
+    Up = 1,
+    Down = 2,
+}
+
 public enum SelectionGestureEventType : int
 {
     Press = 0,
@@ -720,6 +732,7 @@ public enum SelectionGestureEventOption : int
     /// <summary>Characters that end a word (GhosttyCodepoints*), or Ghostty's defaults when unset.</summary>
     WordBoundaryCodepoints = 6,
     Geometry = 9,
+    Viewport = 10,
 }
 
 /// <summary>What <see cref="Native.BuildInfo"/> reports (GhosttyBuildInfo). The comment on each is the output's type.</summary>
@@ -975,6 +988,9 @@ public static unsafe partial class Native
 
     [LibraryImport(Lib, EntryPoint = "ghostty_selection_gesture_reset")]
     public static partial void SelectionGestureReset(nint gesture, nint terminal);
+
+    [LibraryImport(Lib, EntryPoint = "ghostty_selection_gesture_get")]
+    public static partial GhosttyResult SelectionGestureGet(nint gesture, nint terminal, SelectionGestureData data, void* value);
 
     [LibraryImport(Lib, EntryPoint = "ghostty_selection_gesture_event")]
     public static partial GhosttyResult SelectionGestureEvent(nint gesture, nint terminal, nint gestureEvent, GhosttySelection* outSelection);

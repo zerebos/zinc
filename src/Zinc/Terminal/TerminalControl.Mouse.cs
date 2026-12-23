@@ -11,7 +11,9 @@ namespace Zinc.Terminal;
 // selection, right-click copy/paste and scrollback.
 public sealed partial class TerminalControl
 {
-    private bool _selecting;
+    private uint? _selectionPointer;
+    private Microsoft.UI.Dispatching.DispatcherQueueTimer? _selectionTimer;
+    private Windows.Foundation.Point _dragPosition;
 
     /// <summary>Where a plain left press landed, for click-to-move on its release.</summary>
     private (int Col, int Row)? _clickCell;
@@ -53,7 +55,7 @@ public sealed partial class TerminalControl
             }
         }
 
-        CapturePointer(e.Pointer);
+        var captured = CapturePointer(e.Pointer);
 
         if (ShouldReportMouse(session, e))
         {
@@ -94,9 +96,9 @@ public sealed partial class TerminalControl
             return;
         }
 
-        if (props.IsLeftButtonPressed)
+        if (props.IsLeftButtonPressed && captured)
         {
-            _selecting = true;
+            _selectionPointer = e.Pointer.PointerId;
             _clickCell = wasFocused && (e.KeyModifiers & (VirtualKeyModifiers.Shift | VirtualKeyModifiers.Control | VirtualKeyModifiers.Menu)) == 0
                 ? CellAt(point.Position)
                 : null;
@@ -108,7 +110,7 @@ public sealed partial class TerminalControl
     {
         NoteShaderMouse(e);
         var session = _session;
-        if (session == null || (!_selecting && (IsFromScrollBar(e.OriginalSource) || IsFromSearch(e.OriginalSource))))
+        if (session == null || (_selectionPointer == null && (IsFromScrollBar(e.OriginalSource) || IsFromSearch(e.OriginalSource))))
         {
             return;
         }
@@ -116,11 +118,12 @@ public sealed partial class TerminalControl
         var point = e.GetCurrentPoint(Surface);
         _pointerPosition = point.Position;
         UpdateHoverLink(LinkKeyHeld(e.KeyModifiers));
-        var reporting = !_selecting && ShouldReportMouse(session, e);
+        var reporting = _selectionPointer == null && ShouldReportMouse(session, e);
         UpdatePointerCursor(arrow: reporting || _nearScrollBar || !_config.TextPointer);
 
-        if (_selecting)
+        if (_selectionPointer == e.Pointer.PointerId)
         {
+            _dragPosition = point.Position;
             Select(GesturePhase.Drag, point.Position);
             e.Handled = true;
         }
@@ -135,6 +138,14 @@ public sealed partial class TerminalControl
     {
         NoteShaderMouse(e);
         var session = _session;
+        // Releasing capture can raise PointerCaptureLost before we finish processing the release.
+        var finishSelection = _selectionPointer == e.Pointer.PointerId;
+        if (finishSelection)
+        {
+            _selectionPointer = null;
+            _selectionTimer?.Stop();
+        }
+
         ReleasePointerCapture(e.Pointer);
         if (session == null)
         {
@@ -149,9 +160,8 @@ public sealed partial class TerminalControl
             return;
         }
 
-        if (_selecting)
+        if (finishSelection)
         {
-            _selecting = false;
             var position = e.GetCurrentPoint(Surface).Position;
             Select(GesturePhase.Release, position);
 
@@ -359,6 +369,53 @@ public sealed partial class TerminalControl
         }
     }
 
+    protected override void OnPointerCaptureLost(PointerRoutedEventArgs e)
+    {
+        if (_selectionPointer == e.Pointer.PointerId)
+        {
+            CancelSelectionDrag();
+        }
+        base.OnPointerCaptureLost(e);
+    }
+
+    protected override void OnPointerCanceled(PointerRoutedEventArgs e)
+    {
+        if (_selectionPointer == e.Pointer.PointerId)
+        {
+            CancelSelectionDrag();
+        }
+        base.OnPointerCanceled(e);
+    }
+
+    private void CancelSelectionDrag()
+    {
+        if (_selectionPointer == null)
+        {
+            return;
+        }
+
+        _selectionPointer = null;
+        _selectionTimer?.Stop();
+        _selection?.Cancel();
+        _clickCell = null;
+        _pendingLink = null;
+    }
+
+    private Microsoft.UI.Dispatching.DispatcherQueueTimer CreateSelectionTimer()
+    {
+        var timer = DispatcherQueue.CreateTimer();
+        timer.IsRepeating = true;
+        timer.Interval = SelectionGesture.AutoscrollInterval;
+        timer.OnTick(t =>
+        {
+            if (t.IsRunning && _selectionPointer != null)
+            {
+                Select(GesturePhase.AutoscrollTick, _dragPosition);
+            }
+        });
+        return timer;
+    }
+
     private void Select(GesturePhase phase, Windows.Foundation.Point pos)
     {
         if (_selection == null)
@@ -377,7 +434,18 @@ public sealed partial class TerminalControl
         };
         var nowNs = (ulong)(Stopwatch.GetTimestamp() * (1_000_000_000.0 / Stopwatch.Frequency));
 
-        _selection.Handle(phase, (ushort)col, (uint)row, pos.X * m.Scale, pos.Y * m.Scale, geometry, nowNs, 4.0 * m.Scale);
+        var scroll = _selection.Handle(phase, (ushort)col, (uint)row, pos.X * m.Scale, pos.Y * m.Scale,
+            geometry, nowNs, 4.0 * m.Scale, m.HeightPx);
+        if (!scroll)
+        {
+            _selectionTimer?.Stop();
+        }
+        else if (_selectionTimer?.IsRunning != true)
+        {
+            _selectionTimer ??= CreateSelectionTimer();
+            _selectionTimer.Start();
+        }
+
         Redraw();
     }
 

@@ -117,6 +117,7 @@ public sealed partial class TerminalControl : UserControl
         _swap?.SetWindowHidden(hidden);
         if (hidden)
         {
+            CancelSelectionDrag();
             _blinkTimer.Stop();
             _blinkOn = true;
             _animationTimer?.Stop();
@@ -378,6 +379,8 @@ public sealed partial class TerminalControl : UserControl
 
         _blinkTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(530) };
         _blinkTimer.Tick += OnBlink;
+
+        Unloaded += (_, _) => CancelSelectionDrag();
 
         // Hosts like TabView unload hidden content and reload it when shown again, and
         // pane layouts re-parent panes, so the pane's lifetime is explicit (Close) rather
@@ -953,6 +956,7 @@ public sealed partial class TerminalControl : UserControl
         }
 
         StopShaders();
+        CancelSelectionDrag();
         _blinkTimer.Stop();
         _blinkTimer.Tick -= OnBlink; // left on, it would keep the closed pane alive
         _animationTimer?.Stop();

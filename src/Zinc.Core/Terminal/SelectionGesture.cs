@@ -7,6 +7,7 @@ public enum GesturePhase
     Press,
     Drag,
     Release,
+    AutoscrollTick,
 }
 
 /// <summary>
@@ -17,9 +18,12 @@ public sealed unsafe class SelectionGesture : IDisposable
 {
     /// <summary>Max interval between clicks of a double/triple click.</summary>
     public static readonly TimeSpan RepeatInterval = TimeSpan.FromMilliseconds(500);
+    public static readonly TimeSpan AutoscrollInterval = TimeSpan.FromMilliseconds(50);
 
     private readonly TerminalSession _session;
-    private readonly nint _gesture, _press, _drag, _release;
+    private readonly nint _gesture, _press, _drag, _release, _tick;
+    private ulong _stationarySinceNs;
+    private double _dragY;
     private bool _disposed;
 
     public SelectionGesture(TerminalSession session)
@@ -29,6 +33,7 @@ public sealed unsafe class SelectionGesture : IDisposable
         Check(Native.SelectionGestureEventNew(0, out _press, SelectionGestureEventType.Press));
         Check(Native.SelectionGestureEventNew(0, out _drag, SelectionGestureEventType.Drag));
         Check(Native.SelectionGestureEventNew(0, out _release, SelectionGestureEventType.Release));
+        Check(Native.SelectionGestureEventNew(0, out _tick, SelectionGestureEventType.AutoscrollTick));
     }
 
     /// <summary>Ghostty's own word boundaries (its <c>selection-word-chars</c> default), spelled out so "back to the default" is exact.</summary>
@@ -51,12 +56,13 @@ public sealed unsafe class SelectionGesture : IDisposable
                 return;
             }
 
-            // Copied by libghostty into each event (word selection happens on press and drag).
+            // A tick extends a double-click selection by word, just like a drag.
             fixed (uint* p = codepoints)
             {
                 var list = new GhosttyCodepoints { Ptr = p, Len = (nuint)codepoints.Length };
                 Native.SelectionGestureEventSet(_press, SelectionGestureEventOption.WordBoundaryCodepoints, &list);
                 Native.SelectionGestureEventSet(_drag, SelectionGestureEventOption.WordBoundaryCodepoints, &list);
+                Native.SelectionGestureEventSet(_tick, SelectionGestureEventOption.WordBoundaryCodepoints, &list);
             }
         }
     }
@@ -68,13 +74,15 @@ public sealed unsafe class SelectionGesture : IDisposable
     /// <param name="xPx">Pointer position in surface pixels (including padding).</param>
     /// <param name="timestampNs">Monotonic time, which enables multi-click detection on press.</param>
     /// <param name="repeatDistancePx">Max pointer travel between clicks of a multi-click.</param>
-    public void Handle(GesturePhase phase, ushort col, uint row, double xPx, double yPx,
-        GhosttySelectionGestureGeometry geometry, ulong timestampNs, double repeatDistancePx)
+    /// <returns>Whether another autoscroll tick is needed while the pointer stays here.</returns>
+    public bool Handle(GesturePhase phase, ushort col, uint row, double xPx, double yPx,
+        GhosttySelectionGestureGeometry geometry, ulong timestampNs, double repeatDistancePx, double cellHeightPx)
     {
         var ev = phase switch
         {
             GesturePhase.Press => _press,
             GesturePhase.Drag => _drag,
+            GesturePhase.AutoscrollTick => _tick,
             _ => _release,
         };
 
@@ -82,21 +90,30 @@ public sealed unsafe class SelectionGesture : IDisposable
         {
             if (_disposed || _session.IsDisposed)
             {
-                return;
+                return false;
             }
 
             var terminal = _session.Handle;
 
-            // Grid refs are untracked and only valid until the next terminal
-            // mutation, so resolve, run the gesture and apply it under one lock.
-            var gridRef = default(GhosttyGridRef);
-            var point = new GhosttyPoint { Tag = PointTag.Viewport, X = col, Y = row };
-            if (Native.TerminalGridRef(terminal, point, &gridRef) != GhosttyResult.Success)
+            if (phase == GesturePhase.AutoscrollTick)
             {
-                return;
+                // Ghostty scrolls one row before looking up the cell under the pointer.
+                var viewport = new GhosttyPointCoordinate { X = col, Y = row };
+                Native.SelectionGestureEventSet(ev, SelectionGestureEventOption.Viewport, &viewport);
+            }
+            else
+            {
+                // A grid ref only lasts until the next terminal mutation. Resolve and use it under one lock.
+                var gridRef = default(GhosttyGridRef);
+                var point = new GhosttyPoint { Tag = PointTag.Viewport, X = col, Y = row };
+                if (Native.TerminalGridRef(terminal, point, &gridRef) != GhosttyResult.Success)
+                {
+                    return false;
+                }
+
+                Native.SelectionGestureEventSet(ev, SelectionGestureEventOption.Ref, &gridRef);
             }
 
-            Native.SelectionGestureEventSet(ev, SelectionGestureEventOption.Ref, &gridRef);
             var position = new GhosttySurfacePosition { X = xPx, Y = yPx };
             Native.SelectionGestureEventSet(ev, SelectionGestureEventOption.Position, &position);
             Native.SelectionGestureEventSet(ev, SelectionGestureEventOption.Geometry, &geometry);
@@ -110,16 +127,73 @@ public sealed unsafe class SelectionGesture : IDisposable
                 Native.SelectionGestureEventSet(ev, SelectionGestureEventOption.RepeatDistance, &repeatDistancePx);
             }
 
-            var selection = default(GhosttySelection);
-            var result = Native.SelectionGestureEvent(_gesture, terminal, ev, &selection);
-            if (result == GhosttyResult.Success)
+            if (phase == GesturePhase.Press || (phase == GesturePhase.Drag && yPx != _dragY))
             {
-                Native.TerminalSet(terminal, TerminalOption.Selection, &selection);
+                _stationarySinceNs = timestampNs;
+                _dragY = yPx;
             }
-            else if (phase == GesturePhase.Press && result == GhosttyResult.NoValue)
+
+            // Ghostty advances one row per tick. Apply the whole batch before the next redraw.
+            var rows = phase == GesturePhase.AutoscrollTick
+                ? AutoscrollRows(yPx, geometry.ScreenHeight, cellHeightPx, timestampNs)
+                : 1;
+            for (var i = 0; i < rows; i++)
             {
-                // A plain click clears any existing selection.
-                Native.TerminalSet(terminal, TerminalOption.Selection, null);
+                var selection = default(GhosttySelection);
+                var result = Native.SelectionGestureEvent(_gesture, terminal, ev, &selection);
+                if (result == GhosttyResult.Success)
+                {
+                    Native.TerminalSet(terminal, TerminalOption.Selection, &selection);
+                }
+                else if (phase == GesturePhase.Press && result == GhosttyResult.NoValue)
+                {
+                    // A plain click clears any existing selection.
+                    Native.TerminalSet(terminal, TerminalOption.Selection, null);
+                }
+
+                if (phase is not (GesturePhase.Drag or GesturePhase.AutoscrollTick) || !CanAutoscroll(terminal))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+    }
+
+    private int AutoscrollRows(double y, uint height, double cellHeight, ulong nowNs)
+    {
+        var distance = Math.Max(-y, y - height);
+        var byDistance = 1 + (int)Math.Clamp(distance / Math.Max(1, cellHeight), 0, 9);
+
+        // A maximized pane can leave no room to drag farther. After a second at the edge,
+        // ramp up to four rows per tick. Moving back toward the pane restores fine control.
+        var heldMs = (nowNs - _stationarySinceNs) / 1_000_000;
+        var byTime = (int)Math.Clamp(heldMs / 500, 1UL, 4UL);
+        return Math.Max(byDistance, byTime);
+    }
+
+    private bool CanAutoscroll(nint terminal)
+    {
+        var direction = SelectionGestureAutoscroll.None;
+        if (Native.SelectionGestureGet(_gesture, terminal, SelectionGestureData.Autoscroll, &direction) != GhosttyResult.Success ||
+            direction == SelectionGestureAutoscroll.None)
+        {
+            return false;
+        }
+
+        // At the end of scrollback Ghostty still reports the direction until the pointer moves.
+        var bar = _session.GetScrollbar();
+        return direction == SelectionGestureAutoscroll.Up ? bar.Offset > 0 : bar.Offset + bar.Len < bar.Total;
+    }
+
+    public void Cancel()
+    {
+        lock (_session.Lock)
+        {
+            if (!_disposed && !_session.IsDisposed)
+            {
+                Native.SelectionGestureReset(_gesture, _session.Handle);
             }
         }
     }
@@ -137,6 +211,7 @@ public sealed unsafe class SelectionGesture : IDisposable
             Native.SelectionGestureEventFree(_press);
             Native.SelectionGestureEventFree(_drag);
             Native.SelectionGestureEventFree(_release);
+            Native.SelectionGestureEventFree(_tick);
             Native.SelectionGestureFree(_gesture, _session.Handle);
         }
     }

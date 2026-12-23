@@ -12,8 +12,8 @@ public class ClipboardHtmlTests
         using var session = new TerminalSession(40, 5, TerminalTheme.Default);
         session.WriteToScreen(output);
         using var g = new SelectionGesture(session);
-        g.Handle(GesturePhase.Press, 0, 0, 2, 8, Geometry, 1_000_000_000, repeatDistancePx: 8);
-        g.Handle(GesturePhase.Drag, toCol, toRow, toCol * 8 + 2, toRow * 16 + 8, Geometry, 1_000_000_000, repeatDistancePx: 8);
+        g.Handle(GesturePhase.Press, 0, 0, 2, 8, Geometry, 1_000_000_000, repeatDistancePx: 8, cellHeightPx: 16);
+        g.Handle(GesturePhase.Drag, toCol, toRow, toCol * 8 + 2, toRow * 16 + 8, Geometry, 1_000_000_000, repeatDistancePx: 8, cellHeightPx: 16);
         return session.GetSelectionHtml("Cascadia Mono NF", 10.5);
     }
 

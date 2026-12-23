@@ -103,7 +103,9 @@ public class ClosedSessionTests
         var gesture = new SelectionGesture(session);
         session.Dispose();
         var geometry = new GhosttySelectionGestureGeometry { Columns = 40, CellWidth = 8, ScreenHeight = 5 * 16 };
-        gesture.Handle(GesturePhase.Press, 0, 0, 2, 8, geometry, 1_000_000_000, repeatDistancePx: 8);
+        gesture.Handle(GesturePhase.Press, 0, 0, 2, 8, geometry, 1_000_000_000, repeatDistancePx: 8, cellHeightPx: 16);
+        gesture.Cancel();
+        Assert.False(gesture.Handle(GesturePhase.AutoscrollTick, 0, 0, 2, -8, geometry, 1_100_000_000, 8, cellHeightPx: 16));
         Assert.Null(session.GetSelectionText());
     }
 }
